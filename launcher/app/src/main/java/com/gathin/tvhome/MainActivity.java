@@ -1413,7 +1413,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
+        Drawable up = shelfPicture();
         heroArt.setImageDrawable(null);
+        free(up);
         shelfTile = null;
         shelfUp = null;
         wallpaperPlayer.releaseForMemoryPressure();
@@ -2141,7 +2143,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         shelf.picture(item, bitmap -> {
             // The arrow keys may have moved on while the picture was read.
-            if (isDestroyed() || !heroShown || shelfItems.isEmpty() || shelfItems.get(shelfIndex) != item) return;
+            if (isDestroyed() || !heroShown || shelfItems.isEmpty() || shelfItems.get(shelfIndex) != item) {
+                if (bitmap != null) bitmap.recycle();
+                return;
+            }
             if (bitmap != null) {
                 shelfUp = item;
                 showShelfPicture(new BitmapDrawable(getResources(), bitmap));
@@ -2152,21 +2157,35 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** Blends from the picture that is up to the next one. */
     private void showShelfPicture(Drawable next) {
-        Drawable now = heroArt.getDrawable();
-        if (now instanceof TransitionDrawable) now = ((TransitionDrawable) now).getDrawable(1);
-        if (now == null || heroArt.getAlpha() == 0f || !animations || reducedMotion) {
+        Drawable old = shelfPicture();
+        if (old == null || heroArt.getAlpha() == 0f || !animations || reducedMotion) {
             heroArt.setImageDrawable(next);
+            free(old);
         } else {
-            TransitionDrawable blend = new TransitionDrawable(new Drawable[]{now, next});
+            TransitionDrawable blend = new TransitionDrawable(new Drawable[]{old, next});
             blend.setCrossFadeEnabled(true);   // both have soft edges, so the old one has to go while the new one comes
             heroArt.setImageDrawable(blend);
             blend.startTransition(SHELF_FADE_MS);
-            // Afterwards only the new picture: the pair would go on drawing, and holding, both.
+            // Afterwards only the new picture: the pair would go on drawing, and holding, both. A blend that started
+            // in the meantime is made of the two newer pictures, so the old one can go in any case.
             handler.postDelayed(() -> {
                 if (heroArt.getDrawable() == blend) heroArt.setImageDrawable(next);
+                free(old);
             }, SHELF_FADE_MS + 100);
         }
         fadeHeroArt(heroArtAlpha);
+    }
+
+    /** The picture that is up, or is coming up. */
+    private Drawable shelfPicture() {
+        Drawable up = heroArt.getDrawable();
+        return up instanceof TransitionDrawable ? ((TransitionDrawable) up).getDrawable(1) : up;
+    }
+
+    /** Gives the 4 MB of a picture back at once. The garbage collector takes its time, and a hidden Home gives it no
+     *  reason to run while a film needs the memory. */
+    private static void free(Drawable picture) {
+        if (picture != null) ((BitmapDrawable) picture).getBitmap().recycle();
     }
 
     private void fadeHeroArt(float alpha) {

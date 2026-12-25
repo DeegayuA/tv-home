@@ -114,8 +114,9 @@ final class Shelf {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
-    private volatile Map<String, List<Item>> tiles;
+    private Map<String, List<Item>> tiles = Collections.emptyMap();   // main thread
     private volatile Item wanted;
+    private volatile boolean asking;
     private long askedAt = -RETRY_MS;
 
     /** @param changed runs on the main thread when a tile has new videos. */
@@ -125,7 +126,7 @@ final class Shelf {
         dir.mkdirs();
         Config.packageMap(Arrays.asList(ctx.getResources().getStringArray(R.array.shelf_feeds)))
                 .forEach((tile, lists) -> feeds.put(tile, Arrays.asList(lists.split("\\s+"))));
-        tiles = load();
+        network.execute(this::show);   // not here: Home's first frame would wait for it
     }
 
     /** The tile's videos, newest first; empty when it has none. */
@@ -133,12 +134,20 @@ final class Shelf {
         return tiles.getOrDefault(tile, Collections.emptyList());
     }
 
-    /** Asks for what is old. Cheap when nothing is, so Home calls it on every return and once a minute. */
+    /** Asks for what is old. Cheap when nothing is, so Home calls it on every return and once a minute. One round at a
+     *  time: on a line that answers nothing a round takes long, and the next ones would queue up behind it. */
     void refresh() {
         long now = SystemClock.elapsedRealtime();
-        if (now - askedAt < RETRY_MS) return;
+        if (asking || now - askedAt < RETRY_MS) return;
         askedAt = now;
-        network.execute(this::update);
+        asking = true;
+        network.execute(() -> {
+            try {
+                update();
+            } finally {
+                asking = false;
+            }
+        });
     }
 
     /** Reads a picture away from the main thread, straight into graphics memory, and hands it over on the main
@@ -189,6 +198,15 @@ final class Shelf {
 
     private File list(String feed) {
         return new File(dir, feed + ".tsv");
+    }
+
+    /** Hands what is stored to the main thread. */
+    private void show() {
+        Map<String, List<Item>> loaded = load();
+        main.post(() -> {
+            tiles = loaded;
+            changed.run();
+        });
     }
 
     private Map<String, List<Item>> load() {
@@ -242,6 +260,7 @@ final class Shelf {
                         items = newest(all);
                         StringBuilder lines = new StringBuilder();
                         for (Item i : items) {
+                            used.add(i.id + ".jpg");   // first: if a later one fails, the next round has this one already
                             fetchPicture(i);
                             lines.append(i.id).append('\t').append(i.date).append('\t').append(i.channel).append('\t')
                                     .append(i.title).append('\n');
@@ -259,11 +278,7 @@ final class Shelf {
         if (!news) return;
         File[] files = dir.listFiles();
         if (files != null) for (File f : files) if (f.getName().endsWith(".jpg") && !used.contains(f.getName())) f.delete();
-        Map<String, List<Item>> loaded = load();
-        main.post(() -> {
-            tiles = loaded;
-            changed.run();
-        });
+        show();
     }
 
     private static List<Item> ask(String feed) throws IOException {
