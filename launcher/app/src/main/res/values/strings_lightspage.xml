@@ -78,8 +78,8 @@
     <string name="lightspage_youtube_about">Videos on YouTube</string>
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
-    <string name="lightspage_films">Films</string>
-    <string name="lightspage_films_about">Netflix, Prime Video, Apple TV, HBO Max and your own films</string>
+    <string name="lightspage_films">Netflix and films</string>
+    <string name="lightspage_films_about">Also Prime Video, Apple TV, HBO Max and your own films. Off keeps the lights dark there.</string>
     <string name="lightspage_dark_only">Only after dark</string>
     <string name="lightspage_dark_only_about">Switched on by hand here, they shine until the TV goes to sleep.</string>
     <string name="lightspage_app">Open the WLED app</string>
