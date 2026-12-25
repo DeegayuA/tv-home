@@ -1174,7 +1174,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateGreeting();
         updatePanel();
         shelf.refresh();
-        scheduleShelf();   // the pictures go on where they stopped
+        loadShelfPicture();   // the picture that belongs to the title, then they go on where they stopped
         // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
         // when the network or the inputs change, so this refresh only catches anything missed. Its binder calls
         // (about 7 ms on a TCL C755, most of it WifiManager.getConnectionInfo) would hold up the first frame back
@@ -2135,6 +2135,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void loadShelfPicture() {
+        if (!heroShown) return;   // down in the list of apps by now
         if (shelfItems.isEmpty()) {
             shelfUp = null;
             fadeHeroArt(0f);
