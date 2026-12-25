@@ -2158,6 +2158,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             heroArt.setImageDrawable(next);
         } else {
             TransitionDrawable blend = new TransitionDrawable(new Drawable[]{now, next});
+            blend.setCrossFadeEnabled(true);   // both have soft edges, so the old one has to go while the new one comes
             heroArt.setImageDrawable(blend);
             blend.startTransition(SHELF_FADE_MS);
             // Afterwards only the new picture: the pair would go on drawing, and holding, both.
@@ -2231,12 +2232,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         Paint paint = new Paint();
         paint.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0,
-                new int[]{0xB3060406, 0x66060406, 0x00060406}, new float[]{0f, 0.36f, 0.7f}, Shader.TileMode.CLAMP));
+                new int[]{0xB3060406, 0x66060406, 0x00060406}, new float[]{0f, 0.3f, 0.5f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
-        // A little shade behind the clock, none over the middle of the picture, most of it behind the tiles.
+        // A little shade behind the clock, none over the picture, most of it behind the tiles.
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0x80060406, 0x00060406, 0x00060406, 0x99060406, 0xE6060406},
-                new float[]{0f, 0.22f, 0.4f, 0.68f, 0.9f}, Shader.TileMode.CLAMP));
+                new int[]{0x40060406, 0x00060406, 0x00060406, 0xCC060406, 0xE6060406},
+                new float[]{0f, 0.18f, 0.6f, 0.74f, 0.9f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         BitmapDrawable scrim = new BitmapDrawable(getResources(), bmp);
         scrim.setGravity(Gravity.FILL);

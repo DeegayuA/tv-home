@@ -3,6 +3,12 @@ package com.gathin.tvhome;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -142,10 +148,32 @@ final class Shelf {
         decoder.execute(() -> {
             if (wanted != item) return;
             BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inPreferredConfig = Bitmap.Config.HARDWARE;
-            Bitmap bitmap = BitmapFactory.decodeFile(picture(item).getPath(), options);
+            options.inMutable = true;
+            Bitmap bitmap = softEdges(BitmapFactory.decodeFile(picture(item).getPath(), options));
             main.post(() -> done.accept(bitmap));
         });
+    }
+
+    /** Fades the picture out towards the text on the left and the tiles below, once and here, so that Home only has
+     *  to draw it. The result lives in the graphics memory. */
+    private static Bitmap softEdges(Bitmap bitmap) {
+        if (bitmap == null) return null;
+        int w = bitmap.getWidth(), h = bitmap.getHeight();
+        bitmap.setHasAlpha(true);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        paint.setShader(new LinearGradient(0, 0, w, 0,
+                new int[]{0, 0x1C000000, 0x80000000, 0xEB000000, 0xFF000000}, new float[]{0f, 0.14f, 0.3f, 0.48f, 0.56f},
+                Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, h, paint);
+        paint.setShader(new LinearGradient(0, 0, 0, h,
+                new int[]{0xFF000000, 0x78000000, 0}, new float[]{0.72f, 0.9f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, h, paint);
+        Bitmap ready = bitmap.copy(Bitmap.Config.HARDWARE, false);
+        if (ready == null) return bitmap;
+        bitmap.recycle();
+        return ready;
     }
 
     void close() {

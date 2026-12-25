@@ -12,11 +12,13 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <!-- The picture of a new trailer or episode for the selected tile of the first row (Shelf). -->
+    <!-- The picture of a new trailer or episode for the selected tile of the first row (Shelf). On the right and down
+         to the tiles, so the text on the left stays readable and nothing of the picture hides behind the tiles. -->
     <ImageView
         android:id="@+id/heroArt"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_width="704dp"
+        android:layout_height="396dp"
+        android:layout_gravity="top|right"
         android:scaleType="fitXY"
         android:alpha="0"
         android:visibility="gone"
@@ -147,10 +149,10 @@
             android:layout_height="wrap_content"
             android:textColor="#FFFFFFFF"
             android:textSize="48sp"
-            android:fontFamily="@string/font_light"
+            android:fontFamily="@string/font_regular"
             android:letterSpacing="-0.02"
             android:includeFontPadding="false"
-            android:maxWidth="600dp"
+            android:maxWidth="400dp"
             android:maxLines="2"
             android:ellipsize="end" />
 
@@ -162,9 +164,9 @@
             android:layout_marginStart="4dp"
             android:layout_marginTop="12dp"
             android:singleLine="true"
-            android:textColor="#D9FFFFFF"
+            android:textColor="#E6FFFFFF"
             android:textSize="19sp"
-            android:fontFamily="@string/font_body"
+            android:fontFamily="@string/font_regular"
             android:visibility="gone" />
 
         <LinearLayout
