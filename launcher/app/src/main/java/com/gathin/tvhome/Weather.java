@@ -96,7 +96,10 @@ final class Weather {
 
     private static JSONObject ask(String place) throws IOException, JSONException {
         JSONArray towns = get(TOWN + URLEncoder.encode(place, "UTF-8")).optJSONArray("results");
-        if (towns == null || towns.length() == 0) return null;
+        if (towns == null || towns.length() == 0) {   // "Galle Sri Lanka": the service wants the town alone, or a comma
+            int last = place.trim().lastIndexOf(' ');
+            return last < 0 ? null : ask(place.trim().substring(0, last));
+        }
         JSONObject town = towns.getJSONObject(0);
         String zone = TimeZone.getDefault().getID();
         for (int i = 0; i < towns.length(); i++) {   // many towns share a name: the one where this TV stands
