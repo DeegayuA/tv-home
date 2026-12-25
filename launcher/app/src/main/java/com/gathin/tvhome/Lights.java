@@ -56,6 +56,9 @@ final class Lights {
     static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
     /** The brightness goes up and down with the TV's (TvLight). */
     static final String FOLLOW_KEY = "lights_follow_tv";
+    /** So many times as bright as the TV. At night the TV is so dark that nobody sees the colours of its LEDs change. */
+    static final String OVER_KEY = "lights_over";
+    static final int[] OVER = {1, 2, 4, 8};
     /** How the lights move (Strip.Move, in small letters). */
     static final String MOVE_KEY = "lights_move";
     /** So many changes of the LEDs a second; 0: as the TV can. */
@@ -278,7 +281,8 @@ final class Lights {
     /** How bright the lights are: as bright as the TV, or as chosen. */
     int percent() {
         int chosen = settings.getInt(BRIGHTNESS_KEY, 50);
-        return settings.getBoolean(FOLLOW_KEY, true) ? TvLight.percent(chosen, TvLight.now()) : chosen;
+        return settings.getBoolean(FOLLOW_KEY, true) ? Math.min(100,
+                TvLight.percent(chosen, TvLight.now()) * OVER[Math.floorMod(settings.getInt(OVER_KEY, 0), OVER.length)]) : chosen;
     }
 
     private boolean wide() {

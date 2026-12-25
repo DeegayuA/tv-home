@@ -195,7 +195,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final long SHELF_SETTLE_MS = 160, SHELF_STAY_MS = 9_000;
     private static final int SHELF_FADE_MS = 400;
     /** After a press or a new picture the lights follow the screen for LOOK_MS (tellLights). */
-    private static final long LOOK_MS = 1_500, LOOK_EVERY_MS = 60;
+    private static final long LOOK_MS = 1_500, LOOK_EVERY_MS = 25;
     private final Bitmap screenSeen = Bitmap.createBitmap(96, 54, Bitmap.Config.ARGB_8888);   // as LightColors
     private int[] insteadOfScreen;
     private long lookUntil;

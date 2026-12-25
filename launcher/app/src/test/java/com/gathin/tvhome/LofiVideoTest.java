@@ -44,4 +44,11 @@ public class LofiVideoTest {
         assertEquals("without own clips", 0, LofiVideo.after(4, 1, 0, bad(1, 2, 3, 4)));
         assertEquals("an empty list", -1, LofiVideo.after(0, 1, 0, new boolean[0]));
     }
+
+    @Test public void aSlowInternetGetsASmallerVideoAndLaterAnotherTry() {
+        assertEquals(1, LofiVideo.size(0, 1, false));
+        assertEquals("720p is the least", 3, LofiVideo.size(3, 1, false));
+        assertEquals(2, LofiVideo.size(3, 0, true));
+        assertEquals("4K is the most", 0, LofiVideo.size(0, -1, true));
+    }
 }

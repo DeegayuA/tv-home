@@ -171,4 +171,11 @@
     <string name="lightspage_late_1000">1 second later</string>
     <string name="lightspage_late_500">0.5 seconds later</string>
     <string name="lightspage_late_200">0.2 seconds later</string>
+    <string name="lightspage_over">Against the TV</string>
+    <string name="lightspage_over_about">While the lights follow the TV. At night the TV is dark, and stronger lights show the colours better.</string>
+    <string name="lightspage_over_says">How bright they are, next to the TV.</string>
+    <string name="lightspage_over_1">As bright as the TV</string>
+    <string name="lightspage_over_2">Twice as bright</string>
+    <string name="lightspage_over_4">4 times as bright</string>
+    <string name="lightspage_over_8">8 times as bright</string>
 </resources>

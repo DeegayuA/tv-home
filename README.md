@@ -58,7 +58,7 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 - **Something to watch.** New episodes, trailers and videos above the tiles, with dates and age ratings, for your country and your
   taste. What it learns stays on the TV.
 - **Your own films.** Scan a code with the phone and send a film, without a cable. It can delete itself after you have watched it.
-- **A screen saver worth looking at.** Drawn scenes, one of them the weather outside your window, your own videos, or 4K videos from YouTube: colourful, calm, on black for OLED,
+- **A screen saver worth looking at.** Drawn scenes, one of them the weather outside your window, your own videos, or videos from YouTube in up to 4K, as good as your internet allows: colourful, calm, on black for OLED,
   nature, cities at night, drives, ocean, space, fireplaces, lofi. Another one each time, with the lights.
 
 ## How it looks

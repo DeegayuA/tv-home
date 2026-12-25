@@ -187,6 +187,9 @@ public final class LightsActivity extends Activity {
         full = new Row(R.id.lightsFull, R.drawable.lights_bulb, R.string.lightspage_full_about, null).names(Lights.FULL_KEY,
                 R.string.lightspage_full_natural, R.string.lightspage_full_soft, R.string.lightspage_full_strong);
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
+        Row over = new Row(R.id.lightsOver, R.drawable.lights_sun, R.string.lightspage_over_about, null).names(Lights.OVER_KEY,
+                R.string.lightspage_over_1, R.string.lightspage_over_2, R.string.lightspage_over_4, R.string.lightspage_over_8);
+        if (TvLight.now() < 0) over.view.setVisibility(View.GONE);
         new Row(R.id.lightsSoft, R.drawable.lights_video, R.string.lightspage_soft_about, null).names(Lights.SOFT_KEY,
                 R.string.lightspage_speed_auto, R.string.lightspage_soft_once, R.string.lightspage_soft_soft,
                 R.string.lightspage_soft_very);
@@ -466,6 +469,7 @@ public final class LightsActivity extends Activity {
         if (selected == move) return R.string.lightspage_move_says;
         if (selected == follow) return R.string.lightspage_follow_says;
         if (selected == byTime) return R.string.lightspage_by_time_says;
+        if (Lights.OVER_KEY.equals(selected.number)) return R.string.lightspage_over_says;
         if (selected.names != null) return Lights.SOFT_KEY.equals(selected.number) ? R.string.lightspage_soft_says : R.string.lightspage_early_says;
         // Where the picture is not among the choices, the page says why.
         boolean hidden = look == Look.SOUND && !Arrays.asList(selected.looks).contains(Look.PICTURE);

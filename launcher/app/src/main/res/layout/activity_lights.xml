@@ -183,6 +183,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsOver" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_over" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsSoft" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_soft" />
                 <TextView style="@style/LightsValue" />

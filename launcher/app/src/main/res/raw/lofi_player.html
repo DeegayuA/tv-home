@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   The page of LofiVideo: YouTube's own player and nothing else. The app calls once, with the first video and the end of
-  a line that no other script here can reach. On that line it says "video <id>", "sound on" or "sound off", and the page
+  a line that no other script here can reach. On that line it says "video <id>", "sound on" or "sound off", or "size <times>", and the page
   answers "ready", "state <number>" or "error <number>": https://developers.google.com/youtube/iframe_api_reference
 -->
 <meta charset="utf-8">
@@ -10,8 +10,11 @@
 <title>Lofi videos</title>
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; background: #000 }
-  /* YouTube chooses the quality by the size of its player: at twice the size of the page it may send 4K. */
-  iframe { display: block; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0 }
+  /* YouTube chooses the quality by the size of its player: at twice the size of the page it may send 4K. LofiVideo
+     makes it smaller where the internet is too slow for that. */
+  html { --size: 2 }
+  iframe { display: block; width: calc(100% * var(--size)); height: calc(100% * var(--size));
+    transform: scale(calc(1 / var(--size))); transform-origin: 0 0 }
 </style>
 <div id="player"></div>
 <script>
@@ -24,7 +27,10 @@
     line.onmessage = ({data}) => {   // not before "ready"
       const [word, value] = data.split(' ');
       if (word === 'sound') player[value === 'on' ? 'unMute' : 'mute']();
-      else if (value === shown) player.playVideo();
+      else if (word === 'size') {
+        document.documentElement.style.setProperty('--size', value);
+        if (player.getPlayerState() === YT.PlayerState.BUFFERING) player.loadVideoById(shown, player.getCurrentTime());
+      } else if (value === shown) player.playVideo();
       else player.loadVideoById(shown = value);
     };
     /* No subtitles: YouTube switches them on by itself for a video without sound. */

@@ -40,6 +40,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -84,6 +85,11 @@ final class LofiVideo extends FrameLayout {
     private static final int SEEN_WIDTH = 96, SEEN_HEIGHT = 54;   // as LightColors
     private static final long STILL_MS = 1_000L, SHOW_MS = 250L;
     private static final int SEEN = 200;
+    /** YouTube sends the quality that fits the size of its player: up to 4K, 1440p, 1080p, 720p. When the video stands
+     *  still for SLOW_MS the internet is too slow for this one. The next video, or the next day, tries a better one. */
+    static final String SIZE_KEY = "saver_size", SIZE_DAY_KEY = "saver_size_day";
+    private static final String[] SIZES = {"2", "1.34", "1", "0.67"};
+    private static final long SLOW_MS = 5_000L;
     private static final int TIMEOUT_MS = 5_000;
 
     private final Window window;
@@ -97,7 +103,8 @@ final class LofiVideo extends FrameLayout {
     /** One opens and closes the decoder, which can take a while, always one after the other: the TV may have only one
      *  for 4K. The other looks into films and waits for the network, and must not keep the decoder waiting. */
     private final ExecutorService decoder = thread("saver-clip"), slow = thread("saver-look");
-    private final Runnable look = this::look, follow = this::follow, change = this::change;
+    private final Runnable look = this::look, follow = this::follow, change = this::change,
+            smaller = () -> size(1);
     /** The colours that were found out so far. null: being looked for, or there are none. */
     private final Map<String, int[]> known = new HashMap<>();
 
@@ -225,8 +232,21 @@ final class LofiVideo extends FrameLayout {
         settings.edit().putString(SEEN_KEY, String.join("\n", seen)).apply();
     }
 
-    /** Another video, unless this is the only one that plays. */
+    /** The size of the player, for this internet. @param by 1: a smaller one, -1: a larger one, 0: the one that is right */
+    private void size(int by) {
+        long today = LocalDate.now().toEpochDay();
+        int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today));
+        settings.edit().putInt(SIZE_KEY, now).putLong(SIZE_DAY_KEY, today).apply();
+        if (ready) say("size " + SIZES[now]);
+    }
+
+    static int size(int before, int by, boolean anotherDay) {
+        return Math.max(0, Math.min(SIZES.length - 1, before + by - (anotherDay ? 1 : 0)));
+    }
+
+    /** Another video, unless this is the only one that plays. This one played for a long time: perhaps a better one does too. */
     private void change() {
+        size(-1);
         int next = after(at, 1, clips, bad);
         if (next != at) show(next);
         else main.postDelayed(change, TUBE_MS);
@@ -539,6 +559,7 @@ final class LofiVideo extends FrameLayout {
                 ready = true;
                 web.animate().alpha(1).setDuration(SHOW_MS);
                 sound(sound);
+                size(0);
                 say("video " + videos[at]);
                 until(ANSWER_MS, this::noTube);
                 break;
@@ -549,6 +570,7 @@ final class LofiVideo extends FrameLayout {
                 show(after(at, 1, clips, bad));
                 break;
             case "state 1":   // it plays
+                main.removeCallbacks(smaller);
                 main.removeCallbacks(late);
                 main.removeCallbacks(look);
                 waiting = error = false;
@@ -564,6 +586,8 @@ final class LofiVideo extends FrameLayout {
                 if (word.startsWith("quality")) break;   // for the log
                 error |= word.startsWith("error");
                 paused = word.equals("state 2");
+                main.removeCallbacks(smaller);
+                if (word.equals("state 3")) main.postDelayed(smaller, SLOW_MS);
                 if (!waiting) until(OFFLINE_MS, this::noTube);
                 if (!waiting || error) {
                     main.removeCallbacks(look);
