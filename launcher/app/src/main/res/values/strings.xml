@@ -182,4 +182,10 @@
     <string name="season_esala">Kandy Esala Perahera</string>
     <string name="season_deepavali">Deepavali</string>
     <string name="lofi_weather">Weather outside</string>
+    <string name="house_title">Home Assistant</string>
+    <string name="house_state">Home Assistant: %1$s</string>
+    <string name="house_ask">Where is your Home Assistant?</string>
+    <string name="house_hint" translatable="false">192.168.1.20</string>
+    <string name="house_about">Its address in your home network, or on the internet. Your dashboard then opens from a button on Home. You sign in once on its own page; this app does not see your password.</string>
+    <string name="house_silent">Home Assistant does not answer at this address.</string>
 </resources>

@@ -461,6 +461,14 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnHouse"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/house_title"
+                    android:drawableStart="@drawable/ic_house"
+                    android:nextFocusDown="@+id/grid"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/btnSaver"
                     style="@style/TopButtonIcon"
                     android:contentDescription="@string/saver_start"

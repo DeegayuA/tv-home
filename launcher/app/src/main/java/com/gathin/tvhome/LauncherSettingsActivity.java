@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.AsyncTask;
 import android.os.Bundle;
+import android.text.InputType;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.TextView;
@@ -142,6 +143,7 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
                 LofiDream.SOUND_KEY, LofiDream.SOUNDS, LofiDream.SOUND_NAMES));
         findViewById(R.id.weatherChoice).setOnClickListener(v -> askPlace());
+        findViewById(R.id.houseChoice).setOnClickListener(v -> askHouse());
         findViewById(R.id.seasonChoice).setOnClickListener(v -> pickSaver(R.string.season_state,
                 Seasons.KEY, Seasons.KEYS, Seasons.NAMES));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
@@ -354,7 +356,33 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
     }
 
+    /** Where somebody's own Home Assistant is. */
+    private void askHouse() {
+        EditText address = new EditText(this);
+        address.setSingleLine();
+        address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint(R.string.house_hint);
+        address.setText(HouseActivity.address(this));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.house_ask)
+                .setMessage(R.string.house_about)
+                .setView(address)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> houseAt(HouseActivity.address(address.getText().toString())))
+                .setNeutralButton(R.string.off, (dialog, which) -> houseAt(""))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void houseAt(String address) {
+        choices.edit().putString(HouseActivity.ADDRESS_KEY, address).apply();
+        refresh();
+        if (!address.isEmpty()) open(new Intent(this, HouseActivity.class));   // to sign in
+    }
+
     private void refresh() {
+        String house = HouseActivity.address(this);
+        this.<TextView>findViewById(R.id.houseChoice).setText(getString(R.string.house_state,
+                house.isEmpty() ? getString(R.string.off) : house));
         this.<TextView>findViewById(R.id.seasonChoice).setText(getString(R.string.season_state,
                 getString(Seasons.NAMES[saver(Seasons.KEY, Seasons.KEYS)])));
         String town = Weather.place(this);

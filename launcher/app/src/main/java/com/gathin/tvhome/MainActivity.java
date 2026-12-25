@@ -933,6 +933,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateLightsButton();
             return true;
         });
+        findViewById(R.id.btnHouse).setOnClickListener(v -> open(new Intent(this, HouseActivity.class)));
         View btnSaver = findViewById(R.id.btnSaver);
         btnSaver.setOnClickListener(v -> open(new Intent(this, SaverActivity.class)));
         btnReorder = findViewById(R.id.btnReorder);
@@ -1205,6 +1206,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onResume();
         resumed = true;
         inFront = true;
+        findViewById(R.id.btnHouse).setVisibility(HouseActivity.address(this).isEmpty() ? View.GONE : View.VISIBLE);
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now()) || !season.equals(Seasons.now(this))) {
             recreate();
