@@ -6,6 +6,7 @@ import android.hardware.display.DisplayManager;
 import android.net.ConnectivityManager;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -30,6 +31,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 /**
  * The lights behind the TV: LEDs on a WLED controller in the same Wi-Fi. A TV cannot look at the film it plays (copy
@@ -61,6 +64,7 @@ final class Lights {
     private static final int TIMEOUT_MS = 3_000, WIFI_SECONDS = 30, MAX_BYTES = 64 * 1024;
     /** In place of a message: put the lights back as they were. */
     private static final String BACK = "back";
+    private static final Pattern LENGTH = Pattern.compile("(?i)\r\ncontent-length: *(\\d{1,7})\r\n");
 
     private static Lights instance;
 
@@ -335,7 +339,10 @@ final class Lights {
             @Override public void onStartDiscoveryFailed(String type, int error) { }
             @Override public void onStopDiscoveryFailed(String type, int error) { }
         };
+        // Without it many TVs do not hear the answer: their Wi-Fi drops what is not addressed to them alone.
+        WifiManager.MulticastLock ear = application.getSystemService(WifiManager.class).createMulticastLock("lights");
         try {
+            ear.acquire();
             nsd = application.getSystemService(NsdManager.class);   // not on the main thread: it connects first
             nsd.discoverServices("_wled._tcp.", NsdManager.PROTOCOL_DNS_SD, listener);
             String known = settings.getString(NAME_KEY, null);
@@ -360,12 +367,13 @@ final class Lights {
                 nsd.stopServiceDiscovery(listener);
             } catch (RuntimeException ignored) {   // it never started
             }
+            if (ear.isHeld()) ear.release();
         }
     }
 
     /**
      * One question (POST with a body, else GET) and the answer, or null. By hand, as Android blocks HttpURLConnection
-     * without encryption, which the controller does not have. HTTP/1.0: the answer ends when the line closes.
+     * without encryption, which the controller does not have. HTTP/1.0: the answer comes in one piece.
      */
     private String ask(String path, String body) {
         String address = settings.getString(ADDRESS_KEY, null);
@@ -380,13 +388,22 @@ final class Lights {
             InputStream in = line.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
-            for (int n; out.size() < MAX_BYTES && (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            for (int n; out.size() < MAX_BYTES && !complete(out) && (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
             String answer = out.toString("UTF-8");
             int head = answer.indexOf("\r\n\r\n");
             return answer.matches("(?s)HTTP/1\\.\\d 200 .*") && head > 0 ? answer.substring(head + 4) : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    /** The answer is here, as long as it says it is. WLED 16 promises to close the line then, and leaves it open. */
+    static boolean complete(ByteArrayOutputStream answer) {
+        String text = new String(answer.toByteArray(), StandardCharsets.ISO_8859_1);   // one character per byte
+        int head = text.indexOf("\r\n\r\n");
+        Matcher length = LENGTH.matcher(text);
+        return head > 0 && length.find() && length.start() < head
+                && text.length() - head - 4 >= Integer.parseInt(length.group(1));
     }
 
     // ---- the controller's language (LightColorsTest) ----------------------------------------------

@@ -244,6 +244,8 @@ public final class LightsActivity extends Activity {
     private void select(Row row) {
         selected = row;
         // Not before the row has its place: Android selects it earlier when it brings this page back.
+        less.setVisibility(row == app ? View.INVISIBLE : View.VISIBLE);   // nothing to choose there
+        more.setVisibility(row == app ? View.INVISIBLE : View.VISIBLE);
         row.view.post(() -> frame.animate().translationY(row.view.getTop()).setDuration(motion).setInterpolator(ease));
         icon.setImageResource(row.icon);
         rise(icon, 0);

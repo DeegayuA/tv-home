@@ -113,4 +113,17 @@ public class LightColorsTest {
         assertEquals("{\"tt\":30,\"on\":false,\"bri\":128,\"udpn\":{\"nn\":true,\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}",
                 Lights.asBefore("{\"on\":false,\"bri\":128,\"udpn\":{\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}"));
     }
+
+    @Test public void anAnswerEndsWhereItSaysAndNotWhenTheLineCloses() throws java.io.IOException {
+        java.io.ByteArrayOutputStream answer = new java.io.ByteArrayOutputStream();
+        answer.write("HTTP/1.0 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\n{\"on\":".getBytes("UTF-8"));
+        assertFalse(Lights.complete(answer));
+        answer.write("true}".getBytes("UTF-8"));
+        assertFalse(Lights.complete(answer));
+        answer.write('\n');
+        assertTrue(Lights.complete(answer));
+        answer.reset();
+        answer.write("HTTP/1.0 200 OK\r\n\r\n{}".getBytes("UTF-8"));
+        assertFalse("without a length the line has to close", Lights.complete(answer));
+    }
 }
