@@ -7,9 +7,10 @@ app=com.gathin.tvhome
 out=$PWD/shots; mkdir -p "$out"
 bad=0
 fail() { echo "::error::$1"; bad=1; }
+tv() { timeout 60 adb shell "$@" </dev/null | tr -d '\r'; }   # never waits for ever, neither for an answer nor for a text
 shot() { adb exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
-key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.7; done; }
-front() { adb shell dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
+key() { for k in "$@"; do tv input keyevent "$k"; sleep 0.7; done; }
+front() { tv dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
 expect() { # package, what it proves: waits up to six seconds
   t=$(date +%s%3N)
   for _ in $(seq 1 30); do front | grep -q "$1" && { echo "ok: $2 ($(($(date +%s%3N) - t)) ms)"; return; }; sleep 0.2; done
@@ -17,9 +18,17 @@ expect() { # package, what it proves: waits up to six seconds
 }
 # A press on the real button: "input keyevent" goes past the helper that takes the Home button, the kernel does not.
 home_button() {
-  for v in 1 0; do adb shell "sendevent $pad 1 $home $v; sendevent $pad 0 0 0"; done
+  for v in 1 0; do tv "sendevent $pad 1 $home $v; sendevent $pad 0 0 0"; done
 }
-
+# The keyboard that has a Home button, and the number of that button: the layout file says which number means Home, the
+# kernel says which keyboard has it.
+find_home() {
+  tv dumpsys input | awk '$1=="Path:"{p=$2} $1=="KeyLayoutFile:" && $2 ~ /^\//{print p, $2}' | sort -u | while read -r d file; do
+    for n in $(tv cat "$file" | awk '$1=="key" && $3=="HOME"{print $2}'); do
+      tv getevent -p "$d" | grep -qiE "(^| )$(printf %04x "$n")( |$)" && echo "$d $n"
+    done
+  done
+}
 go_home() { home_button; for _ in $(seq 1 25); do front | grep -q "$app" && break; sleep 0.2; done; sleep 1; }
 
 # Stand-ins for the apps of the first row: they have the real package names and only show an empty screen.
@@ -54,27 +63,36 @@ adb root > /dev/null; sleep 3; adb wait-for-device   # only to look into the app
 adb install -r app-release.apk || fail "the app cannot be installed"
 adb logcat -c
 # As on the real TV: Google's home stays switched on, and the helper brings this home up instead of it.
-echo '{"stock_home_redirect": "com.google.android.tvlauncher"}' | adb shell content write --uri content://$app.theme/config.json
-adb shell settings put secure enabled_accessibility_services $app/.HomeKeyService
-adb shell settings put secure accessibility_enabled 1
-layout=$(adb shell dumpsys input | grep -A 25 'qwerty2' | grep -m1 -oE 'KeyLayoutFile: [^ ]+' | cut -d' ' -f2 | tr -d '\r')
-home=$(adb shell cat "$layout" | awk '$1=="key" && $3 ~ /^HOME/ {print $2; exit}'); home=${home:-172}
-pad=$(adb shell getevent -pl | tr -d '\r' | awk '/add device/{d=$NF} /name:.*qwerty2/{print d; exit}')
-echo "the Home button is key $home of $pad ($layout)"
-adb shell am start -W -n $app/.MainActivity | grep -E 'TotalTime|Status'
+echo '{"stock_home_redirect": "com.google.android.tvlauncher"}' | timeout 60 adb shell content write --uri content://$app.theme/config.json
+echo "its settings: $(tv content read --uri content://$app.theme/config.json)"
+tv settings put secure enabled_accessibility_services $app/.HomeKeyService
+tv settings put secure accessibility_enabled 1
+find_home > home.txt; echo "keyboards with a Home button:"; cat home.txt
+read -r pad home < home.txt || { tv dumpsys input | grep -E 'Path:|KeyLayoutFile:'; fail "no keyboard with a Home button"; }
+for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done
+tv dumpsys accessibility | grep -E 'Bound services|Crashed services'
+tv am start -W -n $app/.MainActivity | grep -E 'TotalTime|Status'
 sleep 4; shot 01-first-start
 for _ in $(seq 1 20); do   # the lists load by themselves, at most 100 seconds
-  n=$(adb shell ls /data/data/$app/files/shelf 2>/dev/null | grep -c tsv); [ "$n" -ge 10 ] && break; sleep 5
+  n=$(tv ls /data/data/$app/files/shelf 2>/dev/null | grep -c tsv); [ "$n" -ge 10 ] && break; sleep 5
 done
 sleep 12; shot 02-tv
 expect "$app" "Home is in front"
 key DPAD_UP; sleep 2; shot 03-button
 key DPAD_RIGHT; sleep 2; shot 04-next-episode
 key DPAD_CENTER; sleep 2; expect com.google.android.youtube.tv "OK on the button opens YouTube"
-adb shell dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
+tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
 home_button; expect "$app" "the Home button brings the home screen back"; sleep 2; shot 05-after-home
 key DPAD_RIGHT DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile opens YouTube"
-adb shell input keyevent HOME; expect "$app" "when Google's home comes up, this home takes its place"
+tv input keyevent HOME; expect "$app" "when Google's home comes up, this home takes its place"
+# Standby and back, then the screensaver: Home has to end it, although Android never sees the press.
+key SLEEP; sleep 3; key WAKEUP; expect "$app" "this home is there after standby"
+tv settings put secure screensaver_enabled 1; tv settings put secure screensaver_components $app/.ClockDream
+tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 3
+awake() { tv dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; }
+[ "$(awake)" = mWakefulness=Dreaming ] || fail "the screensaver does not start: $(awake)"
+shot 05b-screensaver; home_button; sleep 2
+[ "$(awake)" = mWakefulness=Awake ] && echo "ok: the Home button ends the screensaver" || fail "the screensaver stays: $(awake)"
 key DPAD_DOWN DPAD_DOWN; shot 06-all-apps; key BACK; sleep 1; shot 07-after-back
 go_home; i=8
 for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$(printf %02d $i)-$tile"; i=$((i+1)); done
@@ -82,10 +100,10 @@ key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
 key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
 
-echo "--- memory"; adb shell dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
-echo "--- frames"; adb shell dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
+echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
+echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
 echo "--- 1500 random presses on the remote"
-adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 | tail -4
+timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
 home_button; expect "$app" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
 adb logcat -d > "$out/log.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A 12 "$out/log.txt" | grep -A 12 -E "$app|FATAL|ANR" | head -40 > "$out/crashes.txt"

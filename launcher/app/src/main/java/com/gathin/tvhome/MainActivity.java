@@ -2001,7 +2001,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int color = adapter.ambientColorAt(position);
         // The shelf hangs from the bottom of the screen (activity_main.xml), so a longer title grows upwards.
         float y = dockTopInRoot - 40 * density - root.getHeight();
-        boolean changed = selectShelf(position);
+        // Also when the text is not the tile's: a second Home press stops the fade that was to change it.
+        boolean changed = selectShelf(position)
+                || !(shelfItems.isEmpty() ? label : shelfItems.get(shelfIndex).name).contentEquals(heroName.getText());
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
@@ -2097,7 +2099,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     if (event.getRepeatCount() == 0) stepShelf(code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    firstTopButton().requestFocus();
+                    if (event.getRepeatCount() == 0) firstTopButton().requestFocus();   // a held Up stops here
                     return true;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     focusTile(lastFocused);
@@ -2143,13 +2145,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         shelf.picture(item, bitmap -> {
             // The arrow keys may have moved on while the picture was read.
-            if (isDestroyed() || !heroShown || shelfItems.isEmpty() || shelfItems.get(shelfIndex) != item) {
+            if (isDestroyed() || !heroShown || shelfItems.isEmpty() || !item.equals(shelfItems.get(shelfIndex))) {
                 if (bitmap != null) bitmap.recycle();
                 return;
             }
             if (bitmap != null) {
                 shelfUp = item;
                 showShelfPicture(new BitmapDrawable(getResources(), bitmap));
+            } else {
+                fadeHeroArt(0f);   // better none than the picture of another video
             }
             scheduleShelf();
         });
@@ -2215,7 +2219,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         shelfIndex = Math.max(0, at);
         if (!heroShown) return;
         fillHero(lastFocused, adapter.labelAt(lastFocused));
-        if (at < 0 && resumed) loadShelfPicture();
+        if (at < 0 && resumed) {
+            handler.removeCallbacks(shelfLoad);
+            loadShelfPicture();
+        }
     }
 
     // ---- cinematic shelf -------------------------------------------------------------------------
@@ -2777,7 +2784,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The first top-bar button after Inputs that is shown, in bar order (top_bar_apps, the network pill, ...); Settings is always there. */
     private View firstTopButton() {
         ViewGroup bar = findViewById(R.id.topButtons);
-        // The Hebrew layout (layout-iw) lists the bar mirrored, Settings first and Inputs last, so bar order
+        // A mirrored layout (rtl_menu_bar) lists the bar with Settings first and Inputs last, so bar order
         // runs from the end there. Walking it forwards returned Settings, and the pill key guard then treated
         // Settings as both ends of the bar: Right from Settings was swallowed and never reached Wi-Fi.
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);

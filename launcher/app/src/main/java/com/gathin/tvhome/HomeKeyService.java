@@ -335,7 +335,10 @@ public class HomeKeyService extends AccessibilityService {
                 RemoteKeys.handle(this, event, null, hold);
                 if (RemoteKeys.held(event)) return true;
             }
-            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) openHome();
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                openHome();
+                endScreensaver();
+            }
             return true;
         }
         if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && !stockHome.isEmpty()) {
@@ -396,7 +399,7 @@ public class HomeKeyService extends AccessibilityService {
                 // cancels it.
                 handler.postDelayed(stockHomeBack, STOCK_HOME_DELAY_MS);
             }
-        } else if (opensStockHome(window, stockHomePackage) && (ASSISTANT_PACKAGE.equals(window) || isActivity(pkg, cls))) {
+        } else if (opensStockHome(window, cls.toString(), stockHomePackage) && (ASSISTANT_PACKAGE.equals(window) || isActivity(pkg, cls))) {
             stockDeepLinkUntil = now + DEEP_LINK_WINDOW_MS;
             handler.removeCallbacks(stockHomeBack);
             otherWindowSinceRedirect = true;
@@ -419,9 +422,11 @@ public class HomeKeyService extends AccessibilityService {
     /** After the first stock home window opened on purpose, how long its repeats still count as the same opening. */
     static final long DEEP_LINK_BURST_MS = 1_500L;
 
-    /** A window from the Assistant, or from the stock launcher itself (its deep link trampoline). */
-    static boolean opensStockHome(String pkg, String stockHomePackage) {
-        return ASSISTANT_PACKAGE.equals(pkg) || stockHomePackage.equals(pkg);
+    /** A window from the Assistant, or from the stock launcher itself (its deep link trampoline). Not launcherx's start
+     *  screen, coreservices.bootmode.DispatchActivity: after standby it comes up a second before the stock home (TCL
+     *  C645), and nobody asked for that one. */
+    static boolean opensStockHome(String pkg, String cls, String stockHomePackage) {
+        return ASSISTANT_PACKAGE.equals(pkg) || stockHomePackage.equals(pkg) && !cls.contains(".bootmode.");
     }
 
     static boolean deepLinked(long now, long deepLinkUntil) {
@@ -620,6 +625,15 @@ public class HomeKeyService extends AccessibilityService {
      */
     static boolean holdOnlyHome(boolean homeLongPressHome, int keyCode, String tap, String hold) {
         return homeLongPressHome && keyCode == KeyEvent.KEYCODE_HOME && tap == null && hold != null;
+    }
+
+    /** Android ends the screensaver on a Home press, but with home_long_press_home it never sees the press. Does
+     *  nothing in standby: there Home stays a dead button, as before. */
+    private void endScreensaver() {
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power.isInteractive()) {
+            power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "tvhome:home").acquire(1);
+        }
     }
 
     private void openHome() {

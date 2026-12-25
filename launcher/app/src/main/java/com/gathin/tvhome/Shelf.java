@@ -237,6 +237,7 @@ final class Shelf {
         File part = new File(file.getPath() + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) {
             out.write(data);
+            out.getFD().sync();   // or a power cut leaves an empty file under the final name
         }
         if (!part.renameTo(file)) throw new IOException("Cannot write " + file);
     }
@@ -272,7 +273,7 @@ final class Shelf {
                     }
                 }
                 for (Item i : items) used.add(i.id + ".jpg");
-                if (Thread.interrupted()) return;   // Home was closed
+                if (network.isShutdown()) return;   // Home was closed; a new one may be loading the same lists
             }
         }
         if (!news) return;

@@ -47,6 +47,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -64,6 +65,7 @@ jobs:
           arch: x86
           profile: tv_1080p
           ram-size: 2048M
+          disable-animations: false   # the real TV has them too
           script: bash tools/virtual-tv/try.sh
       - name: Keep the pictures
         if: always()

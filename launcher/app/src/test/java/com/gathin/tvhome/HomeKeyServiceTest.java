@@ -124,9 +124,11 @@ public class HomeKeyServiceTest {
 
     @Test public void voiceSearchResultsInTheStockHomeStay() {
         String stock = "com.google.android.apps.tv.launcherx";
-        assertTrue(HomeKeyService.opensStockHome(HomeKeyService.ASSISTANT_PACKAGE, stock));
-        assertTrue(HomeKeyService.opensStockHome(stock, stock));
-        assertFalse(HomeKeyService.opensStockHome("com.google.android.youtube.tv", stock));
+        assertTrue(HomeKeyService.opensStockHome(HomeKeyService.ASSISTANT_PACKAGE, "Search", stock));
+        assertTrue(HomeKeyService.opensStockHome(stock, stock + ".coreservices.launcherdeeplink.LauncherDeepLink", stock));
+        // The start screen after standby is no deep link: the home that follows it is sent back.
+        assertFalse(HomeKeyService.opensStockHome(stock, stock + ".coreservices.bootmode.DispatchActivity", stock));
+        assertFalse(HomeKeyService.opensStockHome("com.google.android.youtube.tv", "Main", stock));
         assertTrue(HomeKeyService.deepLinked(SOON, SOON + HomeKeyService.DEEP_LINK_WINDOW_MS));
     }
 
