@@ -127,6 +127,9 @@ public class StripTest {
         assertEquals(200, Strip.fade(red, black));
         assertTrue(Strip.fade(red, almost) > 400);
         assertEquals(500, Strip.fade(black, black));
+        assertEquals("a cut is there at once", 60, Strip.fade(red, blue, 5_000));
+        assertEquals("in a video a change ends when the next one comes", 100, Strip.fade(red, almost, 100));
+        assertEquals("one change alone is soft", Strip.fade(red, almost), Strip.fade(red, almost, 5_000));
     }
 
     @Test public void fullerAndPaler() {

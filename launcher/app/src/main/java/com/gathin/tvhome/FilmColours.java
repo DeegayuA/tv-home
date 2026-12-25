@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 final class FilmColours {
     /** A film that has just begun has the TV to itself. */
     private static final long SETTLE_MS = 1_500L;
-    private static final long STEP_MS = 200L, EARLY_MS = 300L, AHEAD_MS = 15_000L;
+    private static final long STEP_MS = 100L, EARLY_MS = 150L, AHEAD_MS = 15_000L;
     /** Some files have only whole pictures: not every one of them is read. */
     private static final long CLOSEST_MS = 500L;
     /** A file without an index is read from its beginning for every jump: too much beside a film. */

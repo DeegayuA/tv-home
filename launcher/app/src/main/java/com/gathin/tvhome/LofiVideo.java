@@ -80,7 +80,7 @@ final class LofiVideo extends FrameLayout {
     /** Where there are several own clips, each is repeated for at least this time. A video of YouTube makes room after. */
     private static final long CLIP_MS = 300_000L, TUBE_MS = 1_800_000L;
     /** How often the lights look at the picture, and how long after its start for the first time. */
-    private static final long LOOK_AT_IT_MS = 200L, FIRST_LOOK_MS = 500L;
+    private static final long LOOK_AT_IT_MS = 80L, FIRST_LOOK_MS = 500L;
     private static final int SEEN_WIDTH = 96, SEEN_HEIGHT = 54;   // as LightColors
     private static final long STILL_MS = 1_000L, SHOW_MS = 250L;
     private static final int SEEN = 200;

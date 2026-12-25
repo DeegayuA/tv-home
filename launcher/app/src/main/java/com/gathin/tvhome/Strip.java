@@ -22,7 +22,7 @@ final class Strip {
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FADE_MS = 500L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+    private static final long FADE_MS = 500L, CUT_MS = 200L, OFTEN_MS = 400L, LEAST_MS = 60L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
@@ -69,8 +69,8 @@ final class Strip {
         long now = System.nanoTime() / 1_000_000L;
         from = fade && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
+        this.fade = fade ? fade(from, leds, now - since) : 1;
         since = now;
-        this.fade = fade ? fade(from, leds) : 1;
         this.address = address;
         if (sender == null) {
             sender = new Thread(this::send, "strip");
@@ -276,6 +276,14 @@ final class Strip {
             }
         }
         return Math.max(CUT_MS, FADE_MS - (FADE_MS - CUT_MS) * 2 * change / light);   // half of the light is another: a cut
+    }
+
+    /** @param since the colours before these. In a video the next ones come at once: then the change has ended when they
+     *  do, or the lights would lag behind the picture. */
+    static long fade(int[] from, int[] to, long since) {
+        long alone = fade(from, to);
+        if (alone <= CUT_MS) alone = LEAST_MS;
+        return since > OFTEN_MS ? alone : Math.min(alone, Math.max(LEAST_MS, since));
     }
 
     /** White, as bright as the strongest part of this colour. */

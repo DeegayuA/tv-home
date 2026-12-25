@@ -60,12 +60,12 @@ final class TubeColours {
 
     /** A video that has just begun has the TV and the network to itself, and one that is skipped is never asked for. */
     private static final long SETTLE_MS = 1_000L;
-    /** The lights blend into the next colours, so they start a little before the picture. */
-    private static final long EARLY_MS = 300L;
+    /** The lights blend into the next colours for STEP_MS, and the packets need a moment: so they start before the picture. */
+    private static final long EARLY_MS = 150L;
     /** The next sheet is there before it is needed. */
     private static final long AHEAD_MS = 20_000L;
     /** So often the lights follow the video. */
-    private static final long STEP_MS = 200L;
+    private static final long STEP_MS = 100L;
     /** A change that the lights make as fast as this is a cut (Strip.fade). */
     private static final long CUT_MS = 300L;
     /** After this time without a connection it is tried again. */
