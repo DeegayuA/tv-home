@@ -430,6 +430,13 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnSaver"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/saver_start"
+                    android:drawableStart="@drawable/ic_saver"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
                     android:id="@+id/btnSettings"
                     style="@style/TopButton"
                     android:text="@string/settings"

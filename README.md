@@ -32,7 +32,7 @@ Free and open source. No account, no advertisements, no tracking.
 - On TCL TVs the lights can be exactly as bright as the picture.
 - They go off with the TV.
 
-**A screen saver** with calm scenes or your own videos, with or without sound, and with the lights.
+**A screen saver** (the moon button on the home screen) with calm scenes or your own videos, with or without sound, and with the lights.
 
 **Your own films:** scan a code with the phone, upload a film, rename or delete it. It can delete a film by itself after
 you have watched it.
