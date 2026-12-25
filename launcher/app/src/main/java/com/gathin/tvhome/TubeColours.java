@@ -64,12 +64,14 @@ final class TubeColours {
     private static final long EARLY_MS = 300L;
     /** The next sheet is there before it is needed. */
     private static final long AHEAD_MS = 20_000L;
-    /** One change a second at most. A timer is never quite on time, so a little less counts as a second too. */
-    private static final long SECOND_MS = 1_000L, NEARLY_MS = 950L;
+    /** So often the lights follow the video. */
+    private static final long STEP_MS = 200L;
+    /** A change that the lights make as fast as this is a cut (Strip.fade). */
+    private static final long CUT_MS = 300L;
     /** After this time without a connection it is tried again. */
     private static final long AGAIN_MS = 10_000L;
     /** A smaller step than this, out of 255, nobody sees on a wall. */
-    private static final int SEEN = 16;
+    private static final int SEEN = 3;
 
     /** One video in the answer to a search. The page has changed the name of this part more than once. */
     private static final Pattern RESULT = Pattern.compile(
@@ -94,7 +96,7 @@ final class TubeColours {
         /** Picture n shows the video after n times this, in ms. */
         private final long interval;
         /** For each sheet the three colours of every picture on it. No pictures: the sheet was refused. */
-        private final Map<Integer, int[][]> colours = new HashMap<>();
+        final Map<Integer, int[][]> colours = new HashMap<>();
         /** "UC...", or "" when the page does not say it. */
         String channel = "";
         boolean song;
@@ -155,9 +157,17 @@ final class TubeColours {
             return (int) Math.max(0, Math.min(count - 1, (ms + interval / 2) / interval));
         }
 
-        /** From this moment on it is the nearest one. */
-        long from(int picture) {
-            return picture * interval - interval / 2;
+        /** The colours of this moment, or null: within a scene they glide from one picture to the next, and a cut is a
+         *  cut, in the middle between the two. */
+        int[] moment(long ms) {
+            int first = (int) Math.max(0, Math.min(count - 1, ms / interval));
+            int[] a = colours(first), b = first + 1 < count ? colours(first + 1) : null;
+            if (a == null || b == null) return colours(at(ms));
+            float part = Math.min(1, (ms - first * interval) / (float) interval);
+            if (a.length != b.length || Strip.fade(a, b) < CUT_MS) return part < 0.5f ? a : b;
+            int[] out = new int[a.length];
+            for (int i = 0; i < out.length; i++) out[i] = Strip.mix(a[i], b[i], part);
+            return out;
         }
 
         /** Whether there are pictures, and of a video as long as this one: not for an advertisement under its title. */
@@ -212,7 +222,6 @@ final class TubeColours {
     /** The cover of what plays. An app may tell a new title still with the cover of the song before. */
     private Story cover = new Story(null);
     private int[] shown;
-    private long shownAt = -SECOND_MS;
 
     /** @param lights gets the colours of LightColors.all(), as 0xRRGGBB on the main thread: when the picture has
      *                changed enough to see it, and when a video goes on after a pause.
@@ -295,26 +304,14 @@ final class TubeColours {
         }
         Story story = story();
         if (story == null) return;
-        long at = playing.positionMs() + EARLY_MS, rest = shownAt + NEARLY_MS - now;
-        int picture = story.at(at);
-        load(story, picture);
+        long at = playing.positionMs() + EARLY_MS;
+        load(story, story.at(at));
         load(story, story.at(at + AHEAD_MS));
-        int[] colours = story.colours(picture);
-        boolean news = colours != null && (shown == null || differ(shown, colours)), due = news && rest <= 0;
-        if (due) {
-            shown = colours;
-            shownAt = now;
-            rest = NEARLY_MS;
-        }
-        if (news && !due) {
-            main.postDelayed(show, rest);
-        } else if (picture + 1 < story.count && playing.speed > 0) {
-            long wait = 1L + Math.round((story.from(picture + 1) - at) / playing.speed);
-            long step = Math.max(1, Math.min(SECOND_MS, Math.round(story.interval / playing.speed)));
-            while (wait < rest) wait += step;   // rather leaves one picture out than being late with every one
-            main.postDelayed(show, wait);
-        }
-        if (due) lights.accept(colours);
+        int[] colours = story.moment(at);
+        boolean news = colours != null && (shown == null || differ(shown, colours));
+        if (news) shown = colours;
+        if (story.count > 1 && playing.speed > 0) main.postDelayed(show, STEP_MS);   // a cover stays as it is
+        if (news) lights.accept(colours);
     }
 
     /** The id of the track's video. "": it is none of YouTube's, or it was not found. null: nobody has looked yet. */

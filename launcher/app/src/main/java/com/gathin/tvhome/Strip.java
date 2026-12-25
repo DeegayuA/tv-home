@@ -22,7 +22,7 @@ final class Strip {
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FADE_MS = 1_200L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+    private static final long FADE_MS = 500L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};

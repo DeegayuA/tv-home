@@ -125,8 +125,8 @@ public class StripTest {
         int[] red = {0xC00000, 0xC00000}, almost = {0xB80000, 0xC00800}, blue = {0x0000C0, 0x0000C0}, black = new int[2];
         assertEquals(200, Strip.fade(red, blue));
         assertEquals(200, Strip.fade(red, black));
-        assertTrue(Strip.fade(red, almost) > 1_000);
-        assertEquals(1_200, Strip.fade(black, black));
+        assertTrue(Strip.fade(red, almost) > 400);
+        assertEquals(500, Strip.fade(black, black));
     }
 
     @Test public void fullerAndPaler() {

@@ -50,10 +50,6 @@ public class TubeColoursTest {
         assertEquals(1, episode.at(5_000));
         assertEquals(12, episode.at(124_999));
         assertEquals(104, episode.at(1_037_142));
-        for (int i = 1; i < episode.count; i++) {
-            assertEquals(i, episode.at(episode.from(i)));
-            assertEquals(i - 1, episode.at(episode.from(i) - 1));
-        }
     }
 
     @Test public void anAdvertisementUnderTheSameTitleDoesNotFit() {
@@ -182,8 +178,21 @@ public class TubeColoursTest {
     @Test public void leavesOutWhatNobodySees() {
         int[] a = {0x804020, 0x000000, 0xFFFFFF};
         assertFalse(TubeColours.differ(a, a));
-        assertFalse(TubeColours.differ(a, new int[]{0x903010, 0x101010, 0xEFEFEF}));
+        assertFalse(TubeColours.differ(a, new int[]{0x833D23, 0x030303, 0xFCFCFC}));
         assertTrue(TubeColours.differ(a, new int[]{0x804020, 0x000000, 0xFFFFEE}));
         assertTrue(TubeColours.differ(a, new int[]{0x914020, 0x000000, 0xFFFFFF}));
+    }
+
+    @Test public void withinASceneTheColoursGlideAndACutIsACut() {
+        TubeColours.Story story = TubeColours.Story.of("https://i.ytimg.com/sb/x/storyboard3_L$L/$N.jpg|48#27#100#10#10#0#default#rs$a"
+                + "|80#45#3#10#10#2000#M$M#rs$b");
+        assertEquals(3, story.count);
+        int[] red = {0xC00000}, almost = {0xB00000}, blue = {0x0000C0};
+        story.colours.put(0, new int[][]{red, almost, blue});
+        assertArrayEquals(red, story.moment(0));
+        assertArrayEquals(new int[]{0xB80000}, story.moment(1_000));
+        assertArrayEquals(almost, story.moment(2_900));
+        assertArrayEquals(blue, story.moment(3_100));
+        assertArrayEquals(blue, story.moment(99_000));
     }
 }
