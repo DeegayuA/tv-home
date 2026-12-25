@@ -6,11 +6,16 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.BitmapShader;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
@@ -159,7 +165,7 @@ final class Shelf {
     private final Context ctx;
     private final File dir;
     /** Tile (a package, or the kind of an input tile) and the lists it shows. */
-    private final Map<String, List<String>> feeds = new HashMap<>();
+    private final Map<String, List<String>> feeds = new ConcurrentHashMap<>();
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
@@ -182,9 +188,64 @@ final class Shelf {
         dir = new File(ctx.getFilesDir(), "shelf");
         dir.mkdirs();
         here(Config.packageMap(Arrays.asList(ctx.getResources().getStringArray(R.array.shelf_feeds))), country())
-                .forEach((tile, lists) -> feeds.put(tile, Arrays.asList(lists.split("\\s+"))));
+                .forEach((tile, lists) -> {
+                    if (!tile.contains(".") || installed(tile)) feeds.put(tile, Arrays.asList(lists.split("\\s+")));
+                });
         for (String app : dock) if (app.contains(".")) feeds.putIfAbsent(app, Collections.singletonList(OWN));
         network.execute(this::show);   // not here: Home's first frame would wait for it
+    }
+
+    private boolean installed(String app) {
+        try {
+            ctx.getPackageManager().getPackageInfo(app, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException no) {
+            return false;
+        }
+    }
+
+    /** The tile is in the first row now, whoever put it there: from now on it shows what its app suggests. */
+    void add(String tile) {
+        if (tile == null || !tile.contains(".") || feeds.putIfAbsent(tile, Collections.singletonList(OWN)) != null) return;
+        askedAt = -RETRY_MS;
+        refresh();
+    }
+
+    /** For an app that suggests nothing: a picture made of its own banner, or of its icon and colour, so that no tile of
+     *  the first row leaves the screen black. */
+    void poster(Drawable art, int colour, BiConsumer<Bitmap, int[]> done) {
+        Drawable.ConstantState state = art.getConstantState();
+        Drawable mine = state == null ? art : state.newDrawable(ctx.getResources()).mutate();   // the tile goes on using its own
+        wanted = null;
+        decoder.execute(() -> {
+            int w = 1280, h = 720;
+            Bitmap plain = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(plain);
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            paint.setShader(new RadialGradient(w * 0.74f, h * 0.36f, w * 0.7f, 0xFF000000 | colour, 0xFF08090B, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            boolean banner = mine.getIntrinsicWidth() > mine.getIntrinsicHeight() * 1.3f;
+            int wide = banner ? 512 : 240, high = banner ? 288 : 240, left = (int) (w * 0.74f) - wide / 2, top = (int) (h * 0.38f) - high / 2;
+            Bitmap sharp = Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888);
+            mine.setBounds(0, 0, wide, high);
+            mine.draw(new Canvas(sharp));
+            if (banner) {   // the same picture behind it, as large as the screen and quite out of focus
+                paint.setShader(null);
+                paint.setAlpha(150);
+                Bitmap soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(sharp, 16, 9, true), 160, 90, true);
+                canvas.drawBitmap(soft, null, new Rect(0, 0, w, h), paint);
+                paint.setAlpha(255);
+            }
+            BitmapShader card = new BitmapShader(sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            Matrix place = new Matrix();
+            place.setTranslate(left, top);
+            card.setLocalMatrix(place);
+            paint.setShader(card);
+            canvas.drawRoundRect(left, top, left + wide, top + high, 28, 28, paint);
+            int[] colours = LightColors.of(plain);
+            Bitmap ready = softEdges(plain);
+            main.post(() -> done.accept(ready, colours));
+        });
     }
 
     /** What the tile suggests, the best first; empty when it has nothing. */

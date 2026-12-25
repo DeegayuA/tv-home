@@ -2311,6 +2311,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean changed = !Objects.equals(tile, shelfTile);
         if (changed) {
             shelfTile = tile;
+            shelf.add(tile);
             shelfItems = shelf.items(tile);
             shelfIndex = 0;
         }
@@ -2329,10 +2330,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void loadShelfPicture() {
         if (!heroShown) return;   // down in the list of apps by now
         if (shelfItems.isEmpty()) {
-            shelfUp = null;
-            fadeHeroArt(0f);
-            int colour = adapter.ambientColorAt(lastFocused);
-            tellLights(LightColors.rich(new int[]{colour, colour, colour}, 3));   // and its neighbours
+            showPoster();
             return;
         }
         Shelf.Item item = shelfItems.get(shelfIndex);
@@ -2352,9 +2350,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 showShelfPicture(new BitmapDrawable(getResources(), bitmap));
                 tellLights(colours);
             } else {
-                fadeHeroArt(0f);   // better none than the picture of another video
+                showPoster();   // not the picture of another video
             }
             scheduleShelf();
+        });
+    }
+
+    /** The app's own banner stands in where there is no picture of a video, so the screen is never empty. */
+    private void showPoster() {
+        shelfUp = null;
+        int colour = adapter.ambientColorAt(lastFocused);
+        Drawable art = adapter.artAt(lastFocused);
+        if (art == null) {
+            fadeHeroArt(0f);
+            tellLights(LightColors.rich(new int[]{colour, colour, colour}, 3));   // and its neighbours
+            return;
+        }
+        String tile = shelfTile;
+        shelf.poster(art, colour, (bitmap, colours) -> {
+            if (isDestroyed() || !heroShown || shelfUp != null || !Objects.equals(tile, shelfTile)) {
+                bitmap.recycle();
+                return;
+            }
+            showShelfPicture(new BitmapDrawable(getResources(), bitmap));
+            tellLights(colours);
         });
     }
 

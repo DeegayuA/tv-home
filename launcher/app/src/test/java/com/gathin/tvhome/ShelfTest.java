@@ -34,6 +34,15 @@ public class ShelfTest {
         assertEquals(2, Shelf.here(all, "").size());
     }
 
+    /** A mistyped channel leaves its tile without videos, and nothing says why. */
+    @Test public void everyChannelInTheSettingsHasAWholeAddress() throws IOException {
+        String config = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/res/values/config.xml")), "UTF-8");
+        java.util.regex.Matcher channel = java.util.regex.Pattern.compile("UULF[\\w-]+").matcher(config);
+        int found = 0;
+        for (; channel.find(); found++) assertEquals(channel.group(), 26, channel.group().length());
+        assertTrue(found > 7);
+    }
+
     @Test public void keepsTrailersAndEpisodesOnly() {
         List<Shelf.Item> got = Shelf.parse("<feed><title>Videos</title>"
                 + entry("_7NcHgMewJk", "3 Body Problem: Season 2 | Official Trailer | Netflix", "2026-12-23T15:00:00+00:00")

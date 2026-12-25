@@ -670,6 +670,13 @@
         <item>com.amazon.amazonvideo.livingroom@NP=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
         <item>com.apple.atve.androidtv.appletv=own UULF1Myj674wRVXB9I4c6Hm5zA</item>
         <!-- PlayStation -->
+        <item>com.wbd.stream=own UULFx-KWLTKlB83hDI6UKECtJQ</item>   <!-- HBO Max -->
+        <item>com.disney.disneyplus=own UULFIrgJInjLS2BhlHOMDW7v0g</item>
+        <item>com.hulu.livingroomplus=own UULFE5mQnNl8Q4H2qcv4ikaXeA</item>
+        <item>com.cbs.ott=own UULFrRttZIypNTA1Mrfwo745Sg</item>   <!-- Paramount+ -->
+        <item>com.crunchyroll.crunchyroid=own UULF6pGDc4bFGD1_36IKv3FnYg</item>
+        <item>com.peacocktv.peacockandroid=own UULFPgMAS8woHJ_o_OZdTR7kcQ</item>
+        <item>com.mubi=own UULFb6-VM5UQ4Czj_d3m9EPGfg</item>
         <item>ps5=UULF-2Y8dQb0S6DtpxNgAKoJKA</item>
     </string-array>
 </resources>
