@@ -178,7 +178,8 @@ final class Watching implements DisplayManager.DisplayListener {
         boolean song = track != null && track.pkg.equals(front) && front.equals(YOUTUBE) && pictures.song();
         String source = source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
                 ctx.getPackageManager().getLeanbackLaunchIntentForPackage(front) != null);
-        return films.found() && (source == null || source.equals(Lights.FILMS)) ? Lights.OWN : source;
+        return films.found() && (source == null || source.equals(Lights.FILMS)) ? Lights.OWN
+                : Lights.FILMS.equals(source) ? lights.own(front) : source;
     }
 
     /** A video that ran for some minutes: its series, its words and its channel go up in the suggestions. */
@@ -238,6 +239,11 @@ final class Watching implements DisplayManager.DisplayListener {
             since = time;
             return left;
         }
+    }
+
+    /** Apps that are neither YouTube nor for music: each can have lights of its own. */
+    static boolean film(String pkg, String home) {
+        return !pkg.equals(inputApp) && Lights.FILMS.equals(source(pkg, home, null, false, true));
     }
 
     /**

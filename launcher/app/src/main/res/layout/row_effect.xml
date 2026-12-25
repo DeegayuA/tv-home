@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One setting of an effect: its name, and what is chosen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/LightsRow"
+    android:background="@drawable/effect_row">
+
+    <TextView style="@style/LightsLabel" />
+
+    <TextView
+        style="@style/LightsValue"
+        android:ellipsize="end" />
+</LinearLayout>

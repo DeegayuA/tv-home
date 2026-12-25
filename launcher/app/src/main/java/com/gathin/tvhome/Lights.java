@@ -87,6 +87,10 @@ final class Lights {
     /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
     static final String FULL_KEY = "lights_fullness";
     private static final float[] FULL = {1f, 0.6f, 1.6f};
+    /** An app may have a choice of its own: this and its package name. Without one it has that of FILMS. */
+    static final String APP = "lights_app_";
+    /** For the choice "effect": its key and this lead to the effect with its settings (Effects.text), and to its name. */
+    static final String EFFECT_KEY = "_effect", EFFECT_NAME_KEY = "_effect_name";
     /** Learned by itself: the controller, and how its lights were before. */
     private static final String ADDRESS_KEY = "lights_address", NAME_KEY = "lights_name", BEFORE_KEY = "lights_before";
     /** More controllers that show the same: a list with the service, name, address and count of each, and its state before. */
@@ -234,7 +238,35 @@ final class Lights {
     void live(int[] colours) {
         if (!source.equals(HOME)) return;
         home = colours;
-        show(false);
+        if (choice(HOME).matches("picture|beat")) {
+            show(false);
+        } else {   // one message when the picture stands still, not twenty a second
+            main.removeCallbacks(picture);
+            main.postDelayed(picture, PICTURE_MS);
+        }
+    }
+
+    /** The choice for an app: its own, or the one for all of them. */
+    String own(String pkg) {
+        return settings.contains(APP + pkg) ? APP + pkg : FILMS;
+    }
+
+    /** Names of the controller's effects, what each can be told, and the names of its palettes: three lists in JSON, or
+     *  null when it does not answer. */
+    void effects(Consumer<String[]> done) {
+        network.execute(() -> {
+            String[] out = {ask("/json/effects", null), ask("/json/fxdata", null), ask("/json/palettes", null)};
+            main.post(() -> done.accept(Arrays.asList(out).contains(null) ? null : out));
+        });
+    }
+
+    String address() {
+        return settings.getString(ADDRESS_KEY, null);
+    }
+
+    /** See Strip.places. null: nobody knows yet how many LEDs there are. */
+    float[] around() {
+        return places;
     }
 
     /** Our screen saver runs, or has ended: it tells its colours as Home does, but has a choice of its own. */
@@ -534,7 +566,7 @@ final class Lights {
         String look = !shines() ? "off" : preview != null ? preview : choice(source);
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
-        if (source.equals(FILMS)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
+        if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
@@ -558,7 +590,16 @@ final class Lights {
         }
         int pattern = settings.getInt(source.equals(MUSIC) ? MUSIC_PATTERN_KEY : SOUND_PATTERN_KEY, 0);
         int turn = pattern > 0 && pattern <= SOUNDS.length ? pattern - 1 : (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % TURNS);
-        send(message(settings.getBoolean(DARK_KEY, false), percent, look, colours, SOUNDS[turn]));
+        boolean dark = settings.getBoolean(DARK_KEY, false);
+        if (look.equals("effect")) {
+            int[] effect = Effects.values(settings.getString((source.equals(HOME) && saver ? SAVER : source) + EFFECT_KEY, null));
+            int[] set = GAMES_COLOURS[Math.floorMod(effect[Effects.COLOURS], GAMES_COLOURS.length)];
+            String message = message(dark, percent, look, set != null ? set : colours, Effects.json(effect));
+            if (effect[Effects.MIRROR] == 0) message = message.replace("\"mi\":true", "\"mi\":false");
+            send(preview == null ? message : message.replace(fade(QUICK), fade(TRY)));
+        } else {
+            send(message(dark, percent, look, colours, SOUNDS[turn]));
+        }
     }
 
     /** The TV is still on. Also the moment to see whether the evening has begun, or is over. */
@@ -765,7 +806,7 @@ final class Lights {
     // ---- the controller's language (LightColorsTest) ----------------------------------------------
 
     /** Fades in tenths of a second: lights that go off, and another picture. */
-    private static final int GONE = 4, QUICK = 15;
+    private static final int GONE = 4, QUICK = 15, TRY = 3;
     private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
     private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(GONE) + "}";
     /** Dark lights open from the middle of the strip to its ends, in less than a second. */
@@ -798,9 +839,9 @@ final class Lights {
 
     static String message(boolean on, int percent, String look, int[] colours, String effect) {
         if (look.equals("off")) return OFF;
-        boolean sound = look.equals("sound");
+        boolean chosen = look.equals("effect"), sound = look.equals("sound") || chosen;
         int[] c = look.equals("white") ? new int[]{WHITE, WHITE, WHITE}
-                : sound ? new int[]{level(colours[0], 255), level(colours[1], 120), colours[2]}   // loud, quiet, not used
+                : sound ? new int[]{level(colours[0], 255), level(colours[1], 120), chosen ? level(colours[2], 255) : colours[2]}   // loud, quiet, not used
                 : colours;
         return "{" + (on ? "\"on\":true,\"bri\":255," + TIMER : "") + fade(QUICK)
                 + ",\"seg\":{\"id\":0,\"mi\":true,\"bri\":" + percent * 255 / 100

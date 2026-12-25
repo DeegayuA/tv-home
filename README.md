@@ -4,7 +4,8 @@
 
 **The home screen your TV should have come with, and light behind it that moves with the picture.**
 
-Free and open source. For Android TV and Google TV. No account, no advertisements, no tracking.
+A launcher, ambient light for WLED, a 4K screen saver and your smart home, in one free app of 7 MB.
+For Android TV and Google TV. Open source. No account, no advertisements, no tracking.
 
 [![Version](https://img.shields.io/github/v/release/DeegayuA/tv-home?include_prereleases&style=for-the-badge&label=version&color=0E7490)](https://github.com/DeegayuA/tv-home/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/DeegayuA/tv-home/build.yml?branch=main&style=for-the-badge)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
@@ -15,7 +16,7 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 
 <sub>Filmed with a phone: a 65-inch TCL C645 with 257 LEDs, while YouTube played a 4K HDR video at 30 frames a second. No box, no computer and no capture card. Only the TV, this app and a WLED controller.</sub>
 
-**[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](#install) · [What it does](#what-it-does) · [What comes next](#what-comes-next) · [Help](#help)
+**[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](#install) · [What it does](#what-it-does) · [Every feature](#every-feature) · [What comes next](#what-comes-next) · [Help](#help)
 
 **Do you like it? A star helps other people to find it.**
 
@@ -44,6 +45,10 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 - **Matched colours.** Test colours on the screen and on the wall, until both look the same.
 - **A choice for everything.** YouTube, music, games, films, normal TV and the screen saver each have their own. Movements run softly
   through the colours: waves, a running light, flowing colours, sparkles.
+- **All effects of WLED, for every app.** More than 160 built-in effects, each with its own sliders, switches and palette. Choose one
+  for normal TV, for games, or for a single app such as Netflix. The strip shows it while you choose, and so does a drawing on the TV.
+- **As soft as you like.** At once, soft or very soft, a little earlier or later than the picture, and up to eight times as bright as
+  the TV for dark evenings.
 - **One press away.** Press Info twice on the remote: lights off, or on, whatever is on the TV.
 - **More than one strip.** Several controllers can show the same colours.
 
@@ -58,8 +63,8 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 - **Something to watch.** New episodes, trailers and videos above the tiles, with dates and age ratings, for your country and your
   taste. What it learns stays on the TV.
 - **Your own films.** Scan a code with the phone and send a film, without a cable. It can delete itself after you have watched it.
-- **A screen saver worth looking at.** Drawn scenes, one of them the weather outside your window, your own videos, or videos from YouTube in up to 4K, as good as your internet allows: colourful, calm, on black for OLED,
-  nature, cities at night, drives, ocean, space, fireplaces, lofi. Another one each time, with the lights.
+- **A screen saver worth looking at.** Drawn scenes, one of them the weather outside your window with soft music. Or your own videos,
+  or videos from YouTube in up to 4K, as good as your internet allows. Another one each time, with the lights.
 
 ## How it looks
 
@@ -73,6 +78,60 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 | **Lights.** The drawn TV and the LEDs show a choice while you make it. | **Matched colours.** Until the wall looks like the screen. |
 | ![Screen saver: rain on a window in front of the lights of a city](docs/screen-saver.webp) | ![Set up this TV: seven steps, four of them done](docs/set-up.webp) |
 | **Screen saver.** One of the drawn scenes. | **Set-up.** Every step says what it is for, and can be left out. |
+
+## Every feature
+
+<details open>
+<summary><b>Light behind the TV</b></summary>
+
+- A colour for every single LED, up to 60 updates a second, sent straight from the TV
+- Follows the home screen, the screen saver, YouTube videos and your own films, also in VLC and the TV's own player
+- Ignores the black bars of films, and stays dark where the picture is dark
+- Picture and music together: the colours of the video, moved by every beat
+- More than 160 WLED effects with speed, strength, palette, colours and mirror, with a live drawing of the strip
+- An own choice for home screen, screen saver, normal TV, games, YouTube, music, films, your films, and each app
+- Movements: waves, running light, flowing colours, sparkles, or all by turns
+- Colour sets for games: race, shooter, police, nature, night
+- SDR and HDR, natural, soft or strong colours, matched to the screen with test pictures
+- As bright as the TV, two, four or eight times as bright, or a fixed brightness from 1 to 100
+- Smoothness, timing and the number of updates by your choice, or by itself when the TV is busy
+- Finds WLED by itself, counts the LEDs, learns the corners, takes one strip or several
+- Only in the evening if you like, and off by itself when the TV sleeps or nobody is there
+
+</details>
+<details>
+<summary><b>Home screen</b></summary>
+
+- Large tiles for apps and HDMI sockets, with your own names and order
+- New episodes with dates, trailers, the ten most watched titles and age ratings, for 34 countries
+- Suggestions that learn on the TV itself, and never leave it
+- All episodes of a programme in one list
+- Time, date and weather, garlands for eleven festivals, snow in December
+- Your own Home Assistant dashboard from a button
+- Brightness of the TV by the time of the day (TVs from TCL)
+- Themes, wallpapers, animations that can be reduced or switched off
+- The Home button of the remote brings you here, and the TV's own home screen stays installed
+
+</details>
+<details>
+<summary><b>Screen saver</b></summary>
+
+- Drawn on the TV: rain, sea, lanterns, a fireplace, and the weather outside
+- From YouTube: colourful, calm, black for OLED, nature, cities at night, drives, ocean, space, fireplaces, lofi
+- Your own videos, without borders and without subtitles
+- From 720p to 4K by the speed of your internet
+- Rain, sea, fire, quiet evening or soft music, or no sound
+- Keeps the brightness of the evening, also when a video has HDR
+
+</details>
+<details>
+<summary><b>Your films</b></summary>
+
+- Scan a code, choose a file on the phone, watch it on the TV. No cable and no cloud
+- See, rename and delete the films from the phone or the TV
+- A film can go away after you have watched it, or stay
+
+</details>
 
 ## Suggestions for your country
 
@@ -131,7 +190,7 @@ stays on the TV.
 
 The app talks to YouTube and Netflix for their public lists, and to the lights in your own network. When a YouTube video plays,
 it asks YouTube for the page of that video. For the weather it sends the name of the town to
-[Open-Meteo](https://open-meteo.com), which you can switch off. There is no server of this project, and nothing is sent to its author.
+[Open-Meteo](https://open-meteo.com), which you can switch off. Your Home Assistant opens only when you give its address. There is no server of this project, and nothing is sent to its author.
 
 ## Change something
 
@@ -168,7 +227,6 @@ Ideas, not promises. [Tell us](https://github.com/DeegayuA/tv-home/issues) which
 - [ ] A simple mode with a PIN for children
 - [ ] Continue watching, across apps that allow it
 - [ ] More colours for the lights: finer steps in dark scenes, and films in HDR as the eye sees them
-- [ ] Smoother movement, as if the light had weight
 - [ ] Real colours of a console, through [HyperHDR](https://github.com/awawa-dev/HyperHDR) with a capture card
 - [ ] Tested on TVs of other makes
 - [ ] The newest texts in more languages
@@ -194,6 +252,7 @@ project would not exist.
 - Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
 - Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
 - Photos: [credits](wallpapers/CREDITS.md)
+- Effects: they are part of [WLED](https://github.com/wled/WLED) and run on your controller
 - Weather: data by [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - Sounds: made by [a script](tools/sounds/make_sounds.py) in this repository
 

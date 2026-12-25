@@ -183,6 +183,12 @@
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:screenOrientation="landscape" />
         <activity
+            android:name=".EffectsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:screenOrientation="landscape" />
+        <activity
             android:name=".SetUpActivity"
             android:exported="false"
             android:excludeFromRecents="true"

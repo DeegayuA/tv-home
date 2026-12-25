@@ -178,4 +178,23 @@
     <string name="lightspage_over_2">Twice as bright</string>
     <string name="lightspage_over_4">4 times as bright</string>
     <string name="lightspage_over_8">8 times as bright</string>
+    <string name="lightspage_effect">WLED effect</string>
+    <string name="lightspage_effect_says">One of the effects of your WLED controller. OK opens all of them, with their settings.</string>
+    <string name="lightspage_apps">Each app</string>
+    <string name="lightspage_apps_open">Choose an app</string>
+    <string name="lightspage_apps_says">Lights of its own for one app.</string>
+    <string name="lightspage_apps_about">The other apps keep the choice for films.</string>
+    <string name="effects_look">Lights</string>
+    <string name="effects_same">As the other apps</string>
+    <string name="effects_effect">Effect</string>
+    <string name="effects_speed">Speed</string>
+    <string name="effects_strength">Strength</string>
+    <string name="effects_more">More</string>
+    <string name="effects_switch">Extra</string>
+    <string name="effects_on">On</string>
+    <string name="effects_palette">Palette</string>
+    <string name="effects_colours">Colours</string>
+    <string name="effects_mirror">Mirrored</string>
+    <string name="effects_usual">Back to its usual values</string>
+    <string name="effects_hint">Left and right change a setting, OK shows all choices. The lights follow at once, and the drawing shows what they do.\n\u266a moves with the sound that the microphone of the controller hears.</string>
 </resources>

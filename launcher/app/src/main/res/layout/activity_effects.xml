@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EffectsActivity: on the left what the LEDs show now, on the right an effect and its settings. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/lights_wall">
+
+    <TextView
+        android:id="@+id/effectsTitle"
+        android:layout_width="384dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="28dp"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="40sp"
+        android:fontFamily="@string/font_light"
+        android:letterSpacing="-0.02"
+        android:includeFontPadding="false" />
+
+    <view
+        class="com.gathin.tvhome.EffectsActivity$Wall"
+        android:id="@+id/effectsWall"
+        android:layout_width="392dp"
+        android:layout_height="259dp"
+        android:layout_marginStart="52dp"
+        android:layout_marginTop="100dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/effectsHint"
+        android:layout_width="384dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="374dp"
+        android:lineSpacingExtra="2dp"
+        android:text="@string/lightspage_searching"
+        android:textColor="#99FFFFFF"
+        android:textSize="20sp"
+        android:fontFamily="@string/font_regular" />
+
+    <ScrollView
+        android:layout_width="444dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="56dp"
+        android:fadingEdgeLength="48dp"
+        android:overScrollMode="never"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/effectsRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingVertical="40dp" />
+    </ScrollView>
+</FrameLayout>

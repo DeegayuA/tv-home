@@ -29,7 +29,7 @@ public class LightsPageTest {
     public void looksAreSavedInSmallLetters() {
         StringBuilder all = new StringBuilder();
         for (LightsActivity.Look look : LightsActivity.Look.values()) all.append(look.key).append(' ');
-        assertEquals("picture beat sound calm white off ", all.toString());
+        assertEquals("picture beat sound effect calm white off ", all.toString());
     }
 
     @Test
