@@ -58,6 +58,10 @@ public final class LightsActivity extends Activity {
     /** In the order of Lights.GAMES_COLOURS. */
     private static final int[] GAMES = {R.string.lightspage_game_home, R.string.lightspage_game_race, R.string.lightspage_game_shooter,
             R.string.lightspage_game_police, R.string.lightspage_game_nature, R.string.lightspage_game_night};
+    /** By turns, and then in the order of Lights.SOUNDS. */
+    private static final int[] SOUNDS = {R.string.lightspage_move_auto, R.string.lightspage_pattern_waves, R.string.lightspage_pattern_middle,
+            R.string.lightspage_pattern_flame, R.string.lightspage_pattern_balls, R.string.lightspage_pattern_meter,
+            R.string.lightspage_pattern_puddles, R.string.lightspage_pattern_ripples};
     /** Holding a button is one message to the strip, not ten. */
     private static final long REST_MS = 250L;
     /** Lights that were not found: somebody may be plugging them in right now. */
@@ -93,6 +97,9 @@ public final class LightsActivity extends Activity {
         /** The setting of a row that chooses a look. The first of its looks counts until somebody chooses. */
         final String key;
         final Look[] looks;
+        /** For a row that keeps a number: the names of 0, 1, 2 ... */
+        int[] names;
+        String number;
 
         Row(int id, int icon, int about, String key, Look... looks) {
             view = findViewById(id);
@@ -107,6 +114,16 @@ public final class LightsActivity extends Activity {
             rows.add(this);
         }
 
+        Row names(String number, int... names) {
+            this.number = number;
+            this.names = names;
+            return this;
+        }
+
+        int chosen() {
+            return Math.floorMod(settings.getInt(number, 0), names.length);
+        }
+
         Look look() {
             return next(looks, settings.getString(key, null), 0);
         }
@@ -119,7 +136,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, speed, strong, game, darkOnly, leds, app, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, darkOnly, leds, app, selected;
     /** The row whose look the drawn TV and the strip show. */
     private String shown = Lights.HOME;
     private Intent wled;
@@ -163,20 +180,28 @@ public final class LightsActivity extends Activity {
             follow.view.setVisibility(View.GONE);
             byTime.view.setVisibility(View.GONE);
         }
+        full = new Row(R.id.lightsFull, R.drawable.lights_bulb, R.string.lightspage_full_about, null).names(Lights.FULL_KEY,
+                R.string.lightspage_full_natural, R.string.lightspage_full_soft, R.string.lightspage_full_strong);
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
         speed = new Row(R.id.lightsSpeed, R.drawable.lights_video, R.string.lightspage_speed_about, null);
         strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null);
         new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsSaver, R.drawable.lights_moon, R.string.lightspage_saver_about, Lights.SAVER,
+                Look.PICTURE, Look.CALM, Look.SOUND, Look.WHITE, Look.OFF);
         new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, Lights.GAMES,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
-        game = new Row(R.id.lightsGame, R.drawable.lights_games, R.string.lightspage_game_about, null);
+        game = new Row(R.id.lightsGame, R.drawable.lights_games, R.string.lightspage_game_about, null).names(Lights.GAME_KEY, GAMES);
+        sound = new Row(R.id.lightsSoundPattern, R.drawable.lights_music, R.string.lightspage_sound_pattern_about, null)
+                .names(Lights.SOUND_PATTERN_KEY, SOUNDS);
         new Row(R.id.lightsYoutube, R.drawable.lights_video, R.string.lightspage_youtube_about, Lights.YOUTUBE,
                 Look.PICTURE, Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         new Row(R.id.lightsMusic, R.drawable.lights_music, R.string.lightspage_music_about, Lights.MUSIC,
                 Look.SOUND, Look.PICTURE, Look.CALM, Look.WHITE, Look.OFF);
+        music = new Row(R.id.lightsMusicPattern, R.drawable.lights_music, R.string.lightspage_music_pattern_about, null)
+                .names(Lights.MUSIC_PATTERN_KEY, SOUNDS);
         new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
@@ -301,8 +326,8 @@ public final class LightsActivity extends Activity {
             SharedPreferences.Editor edit = settings.edit();
             if (row == brightness) {   // from what it is now, and from then on by hand
                 edit.putInt(Lights.BRIGHTNESS_KEY, percent(lights.percent(), by, ok)).putBoolean(Lights.FOLLOW_KEY, false);
-            } else if (row == game) {
-                edit.putInt(Lights.GAME_KEY, Math.floorMod(settings.getInt(Lights.GAME_KEY, 0) + by, GAMES.length));
+            } else if (row.names != null) {
+                edit.putInt(row.number, Math.floorMod(row.chosen() + by, row.names.length));
             } else if (row == speed) {
                 edit.putInt(Lights.SPEED_KEY, speed(settings.getInt(Lights.SPEED_KEY, 0), by));
             } else if (row == strong) {
@@ -337,7 +362,9 @@ public final class LightsActivity extends Activity {
                     shown = row.key;
                 }
             }
-            if (row == game && row == selected) shown = Lights.GAMES;
+            if (row.names != null) text(row.value, getString(row.names[row.chosen()]), by);
+            if (row == selected && (row == game || row == sound)) shown = Lights.GAMES;
+            if (row == selected && row == music) shown = Lights.MUSIC;
             if (row != on && row != app) fade(row.view, shine ? 1 : row == selected ? 0.75f : 0.4f);
         }
         text(on.value, getString(shine ? R.string.on : R.string.off), by);
@@ -347,7 +374,6 @@ public final class LightsActivity extends Activity {
         text(move.value, getString(MOVES[lights.move().ordinal()]), by);
         int times = settings.getInt(Lights.SPEED_KEY, 0);
         text(speed.value, times == 0 ? getString(R.string.lightspage_speed_auto) : getString(R.string.lightspage_speed_times, times), by);
-        text(game.value, getString(GAMES[Math.floorMod(settings.getInt(Lights.GAME_KEY, 0), GAMES.length)]), by);
         text(strong.value, getString(settings.getBoolean(Lights.STRONG_KEY, false) ? R.string.lightspage_strong_hdr : R.string.lightspage_strong_sdr), by);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
@@ -374,6 +400,8 @@ public final class LightsActivity extends Activity {
         if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
         if (selected == app) return R.string.lightspage_app_says;
         if (selected == leds) return R.string.lightspage_leds_says;
+        if (selected == sound || selected == music) return R.string.lightspage_pattern_says;
+        if (selected == full) return R.string.lightspage_full_says;
         if (selected == game) return R.string.lightspage_game_says;
         if (selected == speed) return R.string.lightspage_speed_says;
         if (selected == strong) return R.string.lightspage_strong_says;

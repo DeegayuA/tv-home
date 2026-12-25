@@ -126,6 +126,7 @@ public class LofiDream extends DreamService {
         void start() {
             if (running) return;
             running = true;
+            lights.saver(true);
             refresh.start();
             clock.postDelayed(minute, MINUTE_MS);
             play();
@@ -136,6 +137,7 @@ public class LofiDream extends DreamService {
         void stop() {
             if (!running) return;
             running = false;
+            lights.saver(false);
             clock.removeCallbacks(minute);
             clock.removeCallbacks(hear);
             bar.removeCallbacks(hide);

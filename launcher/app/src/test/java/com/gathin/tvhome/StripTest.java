@@ -129,6 +129,12 @@ public class StripTest {
         assertEquals(1_200, Strip.fade(black, black));
     }
 
+    @Test public void fullerAndPaler() {
+        assertArrayEquals(new int[]{0x804000, 0}, Strip.vivid(new int[]{0x804000, 0}, 1));
+        assertArrayEquals(new int[]{0x800000}, Strip.vivid(new int[]{0x804020}, 2));
+        assertArrayEquals(new int[]{0x806040}, Strip.vivid(new int[]{0x804000}, 0.5f));
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

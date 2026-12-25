@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Bundle;
@@ -30,6 +31,8 @@ public final class StripActivity extends Activity {
     private static final int MOST = 1_000;
     private static final long REST_MS = 700L;
     private static final int SEARCH = -2, COUNT = -1, CHECK = 4;
+    /** The strip runs the other way: Right is one LED back. */
+    private static final String TURNED_KEY = "lights_turned";
     private static final int[] SAYS = {R.string.strip_top_left, R.string.strip_top_right, R.string.strip_bottom_right,
             R.string.strip_bottom_left, R.string.strip_check};
     /** Top, right, bottom, left. */
@@ -39,6 +42,7 @@ public final class StripActivity extends Activity {
     private final Runnable search = this::search, resize = this::resize;
     private final int[] corners = new int[4];
     private Lights lights;
+    private SharedPreferences settings;
     private int step = SEARCH, count, wanted, at;
     private boolean visible;
     private TextView found, says, about;
@@ -49,6 +53,7 @@ public final class StripActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.activity_strip);
         lights = Lights.of(this);
+        settings = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         found = findViewById(R.id.stripFound);
         says = findViewById(R.id.stripSays);
         about = findViewById(R.id.stripAbout);
@@ -134,6 +139,13 @@ public final class StripActivity extends Activity {
         int key = event.getKeyCode();
         boolean ok = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         int by = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        if (step >= 0 && step < CHECK && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                settings.edit().putBoolean(TURNED_KEY, !settings.getBoolean(TURNED_KEY, false)).apply();
+                about.setText(R.string.strip_turned);
+            }
+            return true;
+        }
         if (step == SEARCH || by == 0 && !ok) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
         if (step == COUNT) {
@@ -146,6 +158,7 @@ public final class StripActivity extends Activity {
                 go(0);
             }
         } else if (by != 0 && step < CHECK) {
+            if (settings.getBoolean(TURNED_KEY, false)) by = -by;
             at = Math.floorMod(at + by * (event.getRepeatCount() > 8 ? 4 : 1), count);
             light();
         } else if (ok && event.getRepeatCount() == 0) {

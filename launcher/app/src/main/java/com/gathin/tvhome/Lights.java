@@ -60,10 +60,14 @@ final class Lights {
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
-    /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". Home's is for
-     *  the screen saver too. */
+    /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". */
     static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
-            MUSIC = "lights_music", FILMS = "lights_films";
+            MUSIC = "lights_music", FILMS = "lights_films", SAVER = "lights_saver";
+    /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
+    static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
+    /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
+    static final String FULL_KEY = "lights_full";
+    private static final float[] FULL = {1f, 0.6f, 1.6f};
     /** Learned by itself: the controller, and how its lights were before. */
     private static final String ADDRESS_KEY = "lights_address", NAME_KEY = "lights_name", BEFORE_KEY = "lights_before";
     /** The lights are dark because of this app, so the next picture lights them. When somebody else switched them off,
@@ -98,7 +102,7 @@ final class Lights {
     private int[] home = LightColors.rich(new int[3], 3), scene;
     /** Switched on by hand: they shine by day too, until the TV goes to sleep. */
     private boolean always;
-    private boolean resting;
+    private boolean resting, saver;
     private final Strip strip = new Strip();
     /** Where every LED sits. null: nobody knows yet how many there are. */
     private float[] places;
@@ -178,6 +182,11 @@ final class Lights {
         scene = null;
         main.removeCallbacks(picture);
         if (on()) main.postDelayed(picture, PICTURE_MS);
+    }
+
+    /** Our screen saver runs, or has ended: it tells its colours as Home does, but has a choice of its own. */
+    void saver(boolean runs) {
+        saver = runs;
     }
 
     /** An app or a TV input is in front (TV to FILMS). Only a new one switches dark lights on: not the same one again,
@@ -354,7 +363,7 @@ final class Lights {
         if (source.equals(GAMES) && game != null) colours = game;
         String address = settings.getString(ADDRESS_KEY, null);
         if (places != null && address != null && look.equals("picture")) {
-            strip.show(address, Strip.leds(places, Strip.around(colours), percent,
+            strip.show(address, Strip.leds(places, Strip.vivid(Strip.around(colours), FULL[Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length)]), percent,
                     settings.getBoolean(STRONG_KEY, false)), true, move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
             colours = under;
@@ -362,7 +371,8 @@ final class Lights {
             under = null;
             strip.stop();
         }
-        int turn = move() == Strip.Move.AUTO ? (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % SOUNDS.length) : 0;
+        int pattern = settings.getInt(source.equals(MUSIC) ? MUSIC_PATTERN_KEY : SOUND_PATTERN_KEY, 0);
+        int turn = pattern > 0 && pattern <= SOUNDS.length ? pattern - 1 : (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % TURNS);
         send(message(settings.getBoolean(DARK_KEY, false), percent, look, colours, SOUNDS[turn]));
     }
 
@@ -379,7 +389,8 @@ final class Lights {
     }
 
     private String choice(String source) {
-        return settings.getString(source, source.equals(HOME) || source.equals(YOUTUBE) ? "picture" : "sound");
+        if (source.equals(HOME) && saver) return settings.getString(SAVER, "picture");
+        return settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE) ? "picture" : "sound");
     }
 
     private boolean shines() {
@@ -554,9 +565,13 @@ final class Lights {
      *  as a whole hardly changes, so nothing flashes. Above ix 64 loud sounds overflow and flicker. */
     private static final String SOUND = "\"fx\":129,\"sx\":160,\"ix\":64,\"pal\":2";
     /** And others that take turns with it: "Gravcenter" grows from the middle with the loudness, "Midnoise" too but
-     *  uneven like a flame, "Juggles" is a few balls that go faster. */
+     *  uneven like a flame, "Juggles" is a few balls that go faster. The last three are livelier, so only by choice:
+     *  "Noisemeter", "Puddles" and "Ripple Peak". */
+    private static final int TURNS = 4;
     private static final String[] SOUNDS = {SOUND, "\"fx\":156,\"sx\":128,\"ix\":128,\"pal\":4",
-            "\"fx\":135,\"sx\":128,\"ix\":128,\"pal\":4", "\"fx\":130,\"sx\":128,\"ix\":160,\"pal\":4"};
+            "\"fx\":135,\"sx\":128,\"ix\":128,\"pal\":4", "\"fx\":130,\"sx\":128,\"ix\":160,\"pal\":4",
+            "\"fx\":136,\"sx\":200,\"ix\":128,\"pal\":4", "\"fx\":134,\"sx\":200,\"ix\":128,\"pal\":4",
+            "\"fx\":148,\"sx\":200,\"ix\":128,\"pal\":4"};
     /** Neutral on the wall: such LEDs are bluish with all three parts alike. Not full, as white needs the most power.
      *  Every strip differs a little: this is the place to correct it. */
     private static final int WHITE = 0xB2AB8C;

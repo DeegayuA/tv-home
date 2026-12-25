@@ -265,6 +265,17 @@ final class Strip {
         return leds(places, around, percent, false);
     }
 
+    /** The same colours, fuller (more than 1) or paler. */
+    static int[] vivid(int[] colours, float full) {
+        int[] out = new int[colours.length];
+        for (int i = 0; i < out.length; i++) {
+            int r = colours[i] >> 16 & 255, g = colours[i] >> 8 & 255, b = colours[i] & 255;
+            float most = Math.max(r, Math.max(g, b));   // it stays, so nothing gets darker or brighter
+            for (int part : new int[]{r, g, b}) out[i] = out[i] << 8 | Math.round(Math.max(0, most - (most - part) * full));
+        }
+        return out;
+    }
+
     /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
      *  of it are darker on the wall, and bright ones shine half as bright again. */
     static int[] leds(float[] places, int[] around, int percent, boolean strong) {

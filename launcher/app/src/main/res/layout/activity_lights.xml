@@ -173,6 +173,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsFull" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_full" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsMove" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_move" />
                 <TextView style="@style/LightsValue" />
@@ -193,6 +198,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsSaver" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_saver" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsTv" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_tv" />
                 <TextView style="@style/LightsValue" />
@@ -208,6 +218,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsSoundPattern" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_sound_pattern" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsYoutube" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_youtube" />
                 <TextView style="@style/LightsValue" />
@@ -215,6 +230,11 @@
 
             <LinearLayout android:id="@+id/lightsMusic" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_music" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsMusicPattern" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_music_pattern" />
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 

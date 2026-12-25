@@ -9,7 +9,8 @@
     <string name="strip_top_right">Now to the top right corner.</string>
     <string name="strip_bottom_right">Now to the bottom right corner.</string>
     <string name="strip_bottom_left">Now to the bottom left corner.</string>
-    <string name="strip_about">Left and Right move it, hold to go faster. OK when it is there.</string>
+    <string name="strip_about">Left and Right move it, hold to go faster. OK when it is there. Does it go the wrong way? Press Up.</string>
+    <string name="strip_turned">Left and Right are swapped now. Up swaps them back.</string>
     <string name="strip_again">That does not go around the TV. Please try once more, seen from the front.</string>
     <string name="strip_check">Do the colours on the wall match this picture?</string>
     <string name="strip_check_about">OK to finish. Back to start again.</string>
