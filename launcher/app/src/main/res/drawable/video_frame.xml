@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The edge of a card in "My videos": a light frame on the selected one. It lies inside the 16dp corners of tile_bg,
+<!-- The edge of a card in "My films": a light frame on the selected one. It lies inside the 16dp corners of tile_bg,
      which cut the picture: the line's middle runs half its width further in, so its corners are that much smaller. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">

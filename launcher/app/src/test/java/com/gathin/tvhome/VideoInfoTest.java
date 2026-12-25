@@ -1,5 +1,7 @@
 package com.gathin.tvhome;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -21,6 +23,16 @@ public class VideoInfoTest {
         assertEquals("No ending", VideoInfo.title("No ending"));
         assertEquals("Episode 3 The long title", VideoInfo.title("Episode 3. The long title.mov"));
         assertEquals(".mkv", VideoInfo.title(".mkv"));   // better than a card without a name
+    }
+
+    @Test public void countsDaysByTheCalendar() {
+        ZoneId zone = ZoneId.of("Asia/Colombo");
+        long evening = ZonedDateTime.of(2026, 12, 25, 23, 30, 0, 0, zone).toInstant().toEpochMilli(), hour = 3_600_000L;
+        assertEquals(0, VideoInfo.days(evening, evening + hour / 4, zone));
+        assertEquals(1, VideoInfo.days(evening, evening + hour, zone));
+        assertEquals(1, VideoInfo.days(evening, evening + 24 * hour, zone));
+        assertEquals(7, VideoInfo.days(evening, evening + 7 * 24 * hour, zone));
+        assertEquals("late, but not gone yet", 0, VideoInfo.days(evening, evening - 48 * hour, zone));
     }
 
     @Test public void knowsAFileThatIsStillArriving() {

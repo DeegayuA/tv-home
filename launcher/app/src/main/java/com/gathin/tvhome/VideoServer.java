@@ -14,6 +14,9 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,12 +28,15 @@ import java.util.regex.Pattern;
  * Lets a phone or a computer in the home network send films to the TV: a very small web server for a single page
  * (res/raw/videos.html). It runs only while the TV shows its address, and only who can see the TV knows the code in it.
  *
- *   GET    /4821/                    the page
- *   GET    /4821/list                {"free":123,"files":[{"name":"Film.mkv","size":123,"date":123}]}, newest first
- *   PUT    /4821/file?name=Film.mkv  the film itself; the answer is the new list
- *   DELETE /4821/file?name=Film.mkv  the answer is the new list
+ *   GET    /4821/                            the page
+ *   GET    /4821/list                        {"free":123,"new":"keep","files":[{"name":"Film.mkv","size":123,"date":123,
+ *                                            "rule":"7","goes":123}]}, newest first; goes is 0 for a film that stays
+ *   PUT    /4821/file?name=Film.mkv          the film itself
+ *   DELETE /4821/file?name=Film.mkv          with its subtitles
+ *   POST   /4821/name?name=Film.mkv&to=Name  a new name, which keeps the ending; the subtitles get it too
+ *   POST   /4821/rule?name=Film.mkv&to=7     what becomes of it (FilmRules.ALL); an empty name: of films still to come
  *
- * Any other answer is one sentence for the person in front of the page.
+ * The answer to the last four is the new list. Any other answer is one sentence for the person in front of the page.
  */
 final class VideoServer {
     private static final int PORT = 8080, AT_ONCE = 4, WRONG_CODES = 20;
@@ -39,15 +45,16 @@ final class VideoServer {
     /** "Film.part.mkv" until it has arrived. Not at the end: Android's folder Movies takes only what ends like a video. */
     private static final String PART = ".part";
 
-    /** The method, the code, what is wanted, and the name. Never goes back (*+), so no request can keep the TV busy. */
+    /** The method, the code, what is wanted, the name, and what to do with it. Never goes back (*+), so no request can
+     *  keep the TV busy. */
     private static final Pattern REQUEST = Pattern.compile(
-            "([A-Z]+) /([^/?\\s]*+)/?+([^?\\s]*+)(?:\\?name=([^&\\s]*+))?+\\S*+ HTTP/1\\.[01]\r\n");
+            "([A-Z]+) /([^/?\\s]*+)/?+([^?\\s]*+)(?:\\?name=([^&\\s]*+)(?:&to=([^&\\s]*+))?+)?+\\S*+ HTTP/1\\.[01]\r\n");
     /** The TV shows an address of numbers. A name here means that a website has pointed its own name at the TV, to get
      *  into the home through the browser of a visitor (DNS rebinding). */
     private static final Pattern HOST = Pattern.compile(
             "(?:localhost|\\d{1,3}(?:\\.\\d{1,3}){3}|\\[[0-9a-f:.]+\\])(?::\\d+)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FILM = Pattern.compile(
-            "([^.\\p{Cc}][^\\p{Cc}]*)(\\.(?:mkv|mp4|m4v|mov|ts|m2ts|webm|avi|srt|ass|vtt))", Pattern.CASE_INSENSITIVE);
+            "([^.\\p{Cc}][^\\p{Cc}]*)(\\.(?:mkv|mp4|m4v|mov|ts|m2ts|webm|avi|srt))", Pattern.CASE_INSENSITIVE);
 
     /** The page may load nothing from elsewhere, and no other website may show it inside itself. */
     private static final String HEADERS = "Connection: close\r\nCache-Control: no-store\r\n"
@@ -71,6 +78,7 @@ final class VideoServer {
     private final long keepFree;
     private final byte[] page;
     private final Runnable changed;
+    private final FilmRules rules;
     private final String code = String.valueOf(1000 + new SecureRandom().nextInt(9000));
     private final AtomicInteger wrong = new AtomicInteger();
     /** Bytes of films on their way that are not on the disk yet. */
@@ -82,13 +90,15 @@ final class VideoServer {
     /**
      * @param dir      a folder of its own: unfinished files in it are deleted
      * @param keepFree bytes that films never use, so that the TV itself keeps running well
-     * @param changed  a film has arrived or was deleted; runs on a thread of this server
+     * @param changed  a film has arrived, was renamed or was deleted; runs on a thread of this server
+     * @param rules    what becomes of the films
      */
-    VideoServer(File dir, long keepFree, byte[] page, Runnable changed) {
+    VideoServer(File dir, long keepFree, byte[] page, Runnable changed, FilmRules rules) {
         this.dir = dir;
         this.keepFree = keepFree;
         this.page = page;
         this.changed = changed;
+        this.rules = rules;
     }
 
     /** Not on the main thread, because it uses the disk. */
@@ -216,6 +226,7 @@ final class VideoServer {
             throw new Refused("403 Forbidden", WRONG_ADDRESS);
         }
         String name = request.group(4) == null ? "" : URLDecoder.decode(request.group(4), "UTF-8");
+        String to = request.group(5) == null ? null : URLDecoder.decode(request.group(5), "UTF-8");
         switch (request.group(1) + " " + request.group(3)) {
             case "GET ":
                 return page;
@@ -228,6 +239,12 @@ final class VideoServer {
             case "DELETE file":
                 delete(name);
                 break;
+            case "POST name":
+                rename(name, to);
+                break;
+            case "POST rule":
+                rule(name, to);
+                break;
             default:
                 throw new Refused("404 Not Found", WRONG_ADDRESS);
         }
@@ -237,13 +254,16 @@ final class VideoServer {
     // ---- films -------------------------------------------------------------------------------------
 
     private void receive(String sent, String length, InputStream in) throws IOException {
-        if (length == null) throw new Refused("411 Length Required", "This browser cannot send videos. Please try another one.");
+        if (length == null) throw new Refused("411 Length Required", "This browser cannot send films. Please try another one.");
         long size = Long.parseLong(length);
         if (size <= 0) throw new Refused("400 Bad Request", "This file is empty.");
         File film = announce(sent, size), part = part(film);
         try {
             copy(in, part, size);
-            if (!part.renameTo(film)) throw new IOException("Cannot rename " + part);
+            synchronized (this) {   // rename() may be looking which names are taken
+                move(part, film);
+                rules.arrived(film.getName(), System.currentTimeMillis());
+            }
         } catch (IOException | RuntimeException e) {
             part.delete();
             throw e;
@@ -256,8 +276,8 @@ final class VideoServer {
     private synchronized File announce(String sent, long size) throws IOException {
         String name = fileName(sent, 1);
         if (name == null) {
-            throw new Refused("415 Unsupported Media Type", "This is not a video or a subtitle. The TV takes mkv, mp4, m4v, mov, "
-                    + "ts, m2ts, webm, avi, srt, ass and vtt files.");
+            throw new Refused("415 Unsupported Media Type", "This is not a film or a subtitle. The TV takes mkv, mp4, m4v, mov, "
+                    + "ts, m2ts, webm, avi and srt files.");
         }
         if (size > free()) {
             throw new Refused("507 Insufficient Storage", "There is not enough space on the TV for this file. Delete something first.");
@@ -300,15 +320,99 @@ final class VideoServer {
         }
     }
 
+    private static void move(File from, File to) throws IOException {
+        if (!from.renameTo(to)) throw new IOException("Cannot rename " + from);
+    }
+
     /** Only a file of the list: the name never becomes a path. */
-    private void delete(String name) throws IOException {
-        for (File f : files()) {
-            if (!f.getName().equals(name)) continue;
-            if (!f.delete()) throw new IOException("Cannot delete " + f);
-            changed.run();
-            return;
-        }
+    private File find(String name) throws Refused {
+        for (File f : files()) if (f.getName().equals(name)) return f;
         throw new Refused("404 Not Found", "This file is not on the TV any more.");
+    }
+
+    /** The subtitles in the list that belong to this film. */
+    private List<String> subtitles(String film) {
+        List<String> names = FilmRules.with(film, Arrays.stream(files()).map(File::getName).toArray(String[]::new));
+        names.remove(film);
+        return names;
+    }
+
+    private synchronized void delete(String name) throws IOException {
+        File film = find(name);
+        List<String> subtitles = subtitles(name);
+        if (!film.delete()) throw new IOException("Cannot delete " + film);
+        for (String s : subtitles) new File(dir, s).delete();
+        rules.gone(name);
+        changed.run();
+    }
+
+    private synchronized void rule(String name, String rule) throws IOException {
+        if (!FilmRules.ALL.contains(rule)) throw new IllegalArgumentException();
+        if (!name.equals(FilmRules.NEW)) find(name);
+        if (FilmRules.subtitles(name)) throw new Refused("400 Bad Request", "Subtitles stay as long as their film does.");
+        rules.set(name, rule, System.currentTimeMillis());
+    }
+
+    private synchronized void rename(String name, String wish) throws IOException {
+        if (wish == null) throw new IllegalArgumentException();
+        find(name);
+        int dot = name.lastIndexOf('.');
+        String end = name.substring(dot);
+        if (wish.regionMatches(true, wish.length() - end.length(), end, 0, end.length())) {   // somebody typed it as well
+            wish = wish.substring(0, wish.length() - end.length());
+        }
+        String to = fileName(wish.replaceAll("[/\\\\]", "_") + end, 1);   // "9/11" is a name here, not a path
+        if (to == null) throw new Refused("400 Bad Request", "Please type a name.");
+        if (to.equals(name)) return;
+
+        Map<String, String> moves = new LinkedHashMap<>();
+        moves.put(name, to);
+        String base = to.substring(0, to.length() - end.length());
+        for (String s : subtitles(name)) moves.put(s, base + s.substring(dot));
+        for (Map.Entry<String, String> m : moves.entrySet()) {
+            if (taken(m.getValue(), m.getKey())) {
+                throw new Refused("409 Conflict", "There is already a file with this name on the TV. Please type another one.");
+            }
+        }
+        move(name, to);
+        rules.renamed(name, to);
+        moves.remove(name);
+        try {
+            for (Map.Entry<String, String> m : moves.entrySet()) move(m.getKey(), m.getValue());
+        } catch (IOException ignored) {   // the film has its name; subtitles that kept theirs are still in the list
+        }
+        changed.run();
+    }
+
+    /** Whether another file has this name or will have it when it has arrived. Android's shared folders do not tell
+     *  capitals from small letters. @param own the file that gets the name now */
+    private boolean taken(String target, String own) {
+        String part = part(new File(dir, target)).getName();
+        String[] names = dir.list();
+        if (names != null) for (String n : names) {
+            if (!n.equals(own) && (n.equalsIgnoreCase(target) || n.equalsIgnoreCase(part))) return true;
+        }
+        return false;
+    }
+
+    private void move(String name, String to) throws IOException {
+        File from = new File(dir, name), film = new File(dir, to);
+        if (name.equalsIgnoreCase(to)) {
+            // For Android both are the same file, and it does nothing. So by way of a name that nobody has; a real one,
+            // because an unfinished file would be deleted at the next start if the TV lost its power just now.
+            String between = to;
+            for (int n = 2; between.equalsIgnoreCase(to) || taken(between, name); n++) between = fileName(to, n);
+            File step = new File(dir, between);
+            move(from, step);
+            try {
+                move(step, film);
+            } catch (IOException e) {
+                step.renameTo(from);
+                throw e;
+            }
+        } else {
+            move(from, film);
+        }
     }
 
     private File[] files() {
@@ -319,11 +423,14 @@ final class VideoServer {
     }
 
     private byte[] list() {
-        StringBuilder json = new StringBuilder("{\"free\":").append(free()).append(",\"files\":[");
+        StringBuilder json = new StringBuilder("{\"free\":").append(free()).append(",\"new\":\"")
+                .append(rules.rule(FilmRules.NEW)).append("\",\"files\":[");
         String comma = "";
         for (File f : files()) {
             json.append(comma).append("{\"name\":\"").append(f.getName().replace("\\", "\\\\").replace("\"", "\\\""))
-                    .append("\",\"size\":").append(f.length()).append(",\"date\":").append(f.lastModified()).append('}');
+                    .append("\",\"size\":").append(f.length()).append(",\"date\":").append(f.lastModified())
+                    .append(",\"rule\":\"").append(rules.rule(f.getName())).append("\",\"goes\":")
+                    .append(rules.goes(f.getName())).append('}');
             comma = ",";
         }
         return json.append("]}").toString().getBytes(StandardCharsets.UTF_8);

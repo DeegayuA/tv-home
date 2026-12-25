@@ -41,6 +41,7 @@ import android.net.NetworkRequest;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -1171,6 +1172,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             registerReceiver(timeReceiver, timeFilter);
         }
+        FilmRules.front(this, getPackageName());
+        AsyncTask.SERIAL_EXECUTOR.execute(() -> FilmRules.clean(getApplicationContext()));
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
@@ -2195,7 +2198,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The shelf's text: the video that is showing, or just the tile's name when it has none. */
     private void fillHero(int position, String label) {
         Shelf.Item item = shelfItems.isEmpty() ? null : shelfItems.get(shelfIndex);
-        boolean episode = item != null && Shelf.isEpisode(item);
+        boolean episode = item != null && Shelf.isEpisode(item) && shelf.channelId(item) != null;   // no channel, no list
         if (!episode && heroEpisodes.isFocused()) heroWatch.requestFocus();
         heroEpisodes.setVisibility(episode ? View.VISIBLE : View.GONE);
         heroWatch.setVisibility(item != null ? View.VISIBLE : View.INVISIBLE);
@@ -2212,7 +2215,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** What the video is, and for an episode the day it was shown: "Episode 19  ·  TV Derana  ·  Yesterday". */
     private String note(Shelf.Item item) {
-        return item.note;
+        if (!Shelf.isEpisode(item)) return item.note;
+        String day = EpisodeDate.text(EpisodeDate.of(item), LocalDate.now(), getResources().getStringArray(R.array.episode_days));
+        return day.isEmpty() ? item.note : item.note + "  \u00B7  " + day;
     }
 
     // ---- pictures above the first row (Shelf) ----------------------------------------------------

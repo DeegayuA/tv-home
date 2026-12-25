@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+  The page of LofiVideo: YouTube's own player and nothing else. The app calls once, with the first video and the end of
+  a line that no other script here can reach. On that line it says "video <id>", "sound on" or "sound off", and the page
+  answers "ready", "state <number>" or "error <number>": https://developers.google.com/youtube/iframe_api_reference
+-->
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' https://www.youtube.com">
+<title>Lofi videos</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #000 }
+  iframe { display: block }
+</style>
+<div id="player"></div>
+<script>
+  'use strict';
+  addEventListener('message', function call(event) {
+    const line = event.ports[0];
+    if (!line) return;   // YouTube's player talks to its script in this way too
+    removeEventListener('message', call);
+    let shown = event.data, player;
+    line.onmessage = ({data}) => {   // not before "ready"
+      const [word, value] = data.split(' ');
+      if (word === 'sound') player[value === 'on' ? 'unMute' : 'mute']();
+      else if (value === shown) player.playVideo();
+      else player.loadVideoById(shown = value);
+    };
+    window.onYouTubeIframeAPIReady = () => {
+      player = new YT.Player('player', {
+        width: '100%', height: '100%', videoId: shown,
+        playerVars: {controls: 0, iv_load_policy: 3, rel: 0, origin: location.origin},
+        events: {
+          onReady: () => line.postMessage('ready'),
+          onStateChange: ({data}) => line.postMessage('state ' + data),
+          onError: ({data}) => line.postMessage('error ' + data)
+        }
+      });
+    };
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = () => line.postMessage('error 0');   // no internet
+    document.head.append(script);
+  });
+</script>

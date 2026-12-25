@@ -1,0 +1,627 @@
+package com.gathin.tvhome;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.PixelCopy;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * Real lofi videos as a scene of the screen saver (LofiDream). First the films that the owner sent for it
+ * (FilmRules.SAVER), which the TV plays itself, then calm videos on YouTube (lofi_videos) in YouTube's own player. The lights behind the TV get their colours.
+ *
+ * Own clips take turns. A YouTube video stays until somebody wants another one, as most of them are live and never end.
+ * What does not play is left out; when nothing is left, the screen saver hears of it and shows a drawn scene.
+ *
+ * All methods are for the main thread and return at once. Before start() and after stop() nothing runs here.
+ */
+final class LofiVideo extends FrameLayout {
+    /** In the launcher settings: the video that somebody chose last, by its file name or its id at YouTube. */
+    static final String VIDEO_KEY = "saver_video";
+    private static final String TAG = "TvHome.Saver";
+
+    /** A player that has said nothing after this time will not say anything. */
+    private static final long ANSWER_MS = 12_000L;
+    /** A lost network often comes back by itself: how long it may take, and how often it is looked for. */
+    private static final long OFFLINE_MS = 30_000L, LOOK_MS = 5_000L;
+    /** The network is there and a video still does not play: the next one. Not sooner, as an advertisement may run. */
+    private static final long STUCK_MS = 180_000L;
+    /** Where there are several own clips, each is repeated for at least this time. */
+    private static final long CLIP_MS = 300_000L;
+    /** The lights fade for up to three seconds: new colours before that would make them jump. */
+    private static final long COLOURS_MS = 4_000L;
+    /** How often the lights look at an own clip, and how long after its start for the first time. */
+    private static final long LOOK_AT_CLIP_MS = 10_000L, FIRST_LOOK_MS = 1_000L;
+    private static final int SEEN_WIDTH = 160, SEEN_HEIGHT = 90;
+    private static final long SHOW_MS = 250L;
+    private static final int TIMEOUT_MS = 5_000;
+
+    private final Consumer<int[]> lights;
+    private final Runnable playing, failed;
+    private final SharedPreferences settings;
+    private final AudioManager audio;
+    private final AudioFocusRequest focus;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final File folder = FilmRules.folder();
+    /** One opens and closes the decoder, which can take a while, always one after the other: the TV may have only one
+     *  for 4K. The other looks into films and waits for the network, and must not keep the decoder waiting. */
+    private final ExecutorService decoder = thread("saver-clip"), slow = thread("saver-look");
+    private final Runnable look = this::look, follow = this::follow;
+    /** The colours that were found out so far. null: being looked for, or there are none. */
+    private final Map<String, int[]> known = new HashMap<>();
+
+    /** The own clips (file names) and then YouTube's videos (ids), their names for people, and what does not play.
+     *  Empty before start(), and until the folder has been read. */
+    private String[] videos = {}, names = {};
+    private boolean[] bad = {};
+    /** How many of them are own clips, which one is shown, and in which direction the next one is looked for. */
+    private int clips, at, way = 1;
+    /** Another number for every video that is shown, so that an answer which comes too late is not taken for a new one. */
+    private volatile int turn;
+    private boolean sound;
+    private int[] told;
+    private long toldAt;
+
+    private SurfaceView screen;
+    private MediaPlayer player;
+    private long since;
+
+    private WebView web;
+    /** Leads to the page with YouTube's player. */
+    private WebMessagePort line;
+    /** The player can be talked to. It does not play; it has reported an error; somebody has paused it, but not we. */
+    private boolean ready, waiting, error, paused;
+    private Runnable late;
+
+    /**
+     * @param lights gets three colours, left, middle and right, as 0xRRGGBB on the main thread
+     * @param playing runs on the main thread whenever a video begins, or goes on after a pause
+     * @param failed runs once on the main thread when nothing can be played; everything is given back by then
+     */
+    LofiVideo(Context ctx, Consumer<int[]> lights, Runnable playing, Runnable failed) {
+        super(ctx);
+        this.lights = lights;
+        this.playing = playing;
+        this.failed = failed;
+        settings = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        audio = ctx.getSystemService(AudioManager.class);
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(music())
+                .setOnAudioFocusChangeListener(change -> loud(change == AudioManager.AUDIOFOCUS_GAIN)).build();
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);   // the buttons belong to the screen saver, not to a page
+    }
+
+    void start(boolean sound) {
+        stop();
+        this.sound = sound;
+        later(this::clips, this::begin);
+    }
+
+    void sound(boolean on) {
+        sound = on;
+        if (ready) say("sound " + (on ? "on" : "off"));
+        volume();
+    }
+
+    /** 1: the next video, -1: the one before. It is remembered. */
+    void next(int by) {
+        if (videos.length == 0) return;
+        way = by < 0 ? -1 : 1;
+        Arrays.fill(bad, false);   // somebody asks for it: perhaps it plays now
+        int next = Math.floorMod(at + by, videos.length);
+        settings.edit().putString(VIDEO_KEY, videos[next]).apply();
+        show(next);
+    }
+
+    /** The name of the video that is shown, or "" as long as that is not known. */
+    String title() {
+        return at < names.length ? names[at] : "";
+    }
+
+    /** Gives back the decoder, the WebView, the sound and all timers. The threads end by themselves. */
+    void stop() {
+        forget();
+        closeClip();
+        closePage();
+        videos = names = new String[0];
+        clips = at = 0;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stop();
+        super.onDetachedFromWindow();
+    }
+
+    // ---- the list ---------------------------------------------------------------------------------
+
+    /** @param own the names of the files, or null when they could not be read. */
+    private void begin(String[] own) {
+        String[] tube = getResources().getStringArray(R.array.lofi_videos);
+        clips = own == null ? 0 : own.length;
+        videos = new String[clips + tube.length];
+        names = new String[videos.length];
+        bad = new boolean[videos.length];
+        for (int i = 0; i < videos.length; i++) {
+            String[] video = i < clips ? new String[]{own[i], VideoInfo.title(own[i])} : tube[i - clips].split("\\|", 2);
+            videos[i] = video[0];
+            names[i] = video[video.length - 1];
+        }
+        int last = Arrays.asList(videos).indexOf(settings.getString(VIDEO_KEY, null));
+        show(videos.length == 0 ? -1 : Math.max(0, last));
+    }
+
+    /** Shows the video at this place, or gives up (-1). */
+    private void show(int next) {
+        forget();
+        if (next < 0) {
+            stop();
+            failed.run();
+            return;
+        }
+        at = next;
+        waiting = error = false;
+        told = null;
+        if (at < clips) {
+            closePage();
+            openClip();
+            until(ANSWER_MS, () -> broken("does not open"));
+        } else {
+            closeClip();
+            if (ready) say("video " + videos[at]);
+            else if (web == null) later(this::page, this::openPage);   // else the page asks for it when it is ready
+            until(ANSWER_MS, this::noTube);
+        }
+        // The clock and the names of the screen saver may lie over an own clip, but nothing may cover YouTube's player.
+        setTranslationZ(at < clips ? 0 : 1);
+    }
+
+    /** The video that is shown now is over: its timers, and the answers that are still to come. */
+    private void forget() {
+        turn++;
+        main.removeCallbacksAndMessages(null);
+        known.values().removeIf(Objects::isNull);
+    }
+
+    private void broken(String why) {
+        Log.w(TAG, videos[at] + ": " + why);
+        bad[at] = true;
+        show(after(at, way, clips, bad));
+    }
+
+    /** What happens after this time if nothing plays until then. */
+    private void until(long ms, Runnable then) {
+        main.removeCallbacks(late);
+        late = then;
+        main.postDelayed(late, ms);
+    }
+
+    /** Works something out in the background. The result (null: it did not work) is dropped when another video is shown
+     *  by then. */
+    private <T> void later(Callable<T> work, Consumer<T> then) {
+        int now = turn;
+        slow.execute(() -> {
+            if (turn != now) return;
+            T result;
+            try {
+                result = work.call();
+            } catch (Exception e) {   // no network, a damaged film, a TV without WebView
+                Log.w(TAG, String.valueOf(e));
+                result = null;
+            }
+            T answer = result;
+            main.post(() -> {
+                if (turn == now) then.accept(answer);
+            });
+        });
+    }
+
+    /** A thread for one thing after the other, which ends by itself when there is nothing to do. */
+    private static ExecutorService thread(String name) {
+        ThreadPoolExecutor one = new ThreadPoolExecutor(1, 1, 1, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+                work -> new Thread(() -> {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                    work.run();
+                }, name));
+        one.allowCoreThreadTimeOut(true);
+        return one;
+    }
+
+    // ---- own clips --------------------------------------------------------------------------------
+
+    /** The films for the screen saver that are there, by name. */
+    private String[] clips() {
+        List<String> names = new ArrayList<>();
+        for (String name : FilmRules.of(getContext()).with(FilmRules.SAVER)) {
+            if (VideoInfo.arriving(name) == null && new File(folder, name).length() > 0) names.add(name);
+        }
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        return names.toArray(new String[0]);
+    }
+
+    private void openClip() {
+        if (screen == null) {
+            screen = new SurfaceView(getContext());
+            screen.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) { openClip(); }
+                @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) { }
+                @Override public void surfaceDestroyed(SurfaceHolder holder) { release(); }
+            });
+            addView(screen);
+        }
+        Surface surface = screen.getHolder().getSurface();
+        if (surface == null || !surface.isValid()) return;   // it comes with the next layout, see surfaceCreated
+        String path = new File(folder, videos[at]).getPath();
+        MediaPlayer old = player, next = player = new MediaPlayer();
+        next.setAudioAttributes(music());
+        next.setOnPreparedListener(p -> {
+            if (p == player) play();
+        });
+        next.setOnCompletionListener(p -> {
+            if (p == player) show(after(at, 1, clips, bad));
+        });
+        next.setOnErrorListener((p, what, extra) -> {
+            if (p == player) broken("error " + what + ", " + extra);
+            return true;
+        });
+        next.setOnInfoListener((p, what, extra) -> {
+            if (p == player && what == MediaPlayer.MEDIA_INFO_VIDEO_NOT_PLAYING) broken("sound without a picture");
+            return true;
+        });
+        decoder.execute(() -> {
+            if (old != null) old.release();
+            try {
+                next.setDataSource(path);
+                next.setSurface(surface);
+                next.prepareAsync();
+            } catch (IOException | RuntimeException e) {
+                main.post(() -> {
+                    if (next == player) broken(e.toString());
+                });
+            }
+        });
+    }
+
+    private void play() {
+        main.removeCallbacks(late);
+        try {
+            player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
+            player.setLooping(true);
+            volume();
+            player.start();
+        } catch (RuntimeException e) {   // the TV's media service has just ended
+            broken(e.toString());
+            return;
+        }
+        since = SystemClock.elapsedRealtime();
+        main.removeCallbacks(follow);
+        main.postDelayed(follow, FIRST_LOOK_MS);
+        playing.run();
+    }
+
+    /** The lights go with the clip. The picture on the screen is copied, so nothing has to be decoded for it. */
+    private void follow() {
+        if (player == null) return;
+        main.postDelayed(follow, LOOK_AT_CLIP_MS);
+        if (clips > 1 && SystemClock.elapsedRealtime() - since > CLIP_MS) player.setLooping(false);   // to its end, then the next
+        if (!Lights.of(getContext()).wantsPictures(Lights.HOME)) return;
+        String clip = videos[at];
+        long position = player.getCurrentPosition();
+        int now = turn;
+        Bitmap seen = Bitmap.createBitmap(SEEN_WIDTH, SEEN_HEIGHT, Bitmap.Config.ARGB_8888);
+        try {
+            PixelCopy.request(screen, seen, result -> {
+                if (turn != now) return;
+                if (result == PixelCopy.SUCCESS) later(() -> colours(seen), this::tell);
+                // Some TVs keep the picture to themselves: then one from the file, and only one for each clip.
+                else light(clip, () -> colours(frame(new File(folder, clip), position)));
+            }, main);
+        } catch (IllegalArgumentException e) {   // the surface has just gone
+            seen.recycle();
+        }
+    }
+
+    private static Bitmap frame(File clip, long ms) throws IOException {
+        MediaMetadataRetriever reader = new MediaMetadataRetriever();
+        try {
+            reader.setDataSource(clip.getPath());
+            return Build.VERSION.SDK_INT < 27 ? reader.getFrameAtTime(ms * 1000) : reader.getScaledFrameAtTime(ms * 1000,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC, SEEN_WIDTH, SEEN_HEIGHT);
+        } finally {
+            reader.release();
+        }
+    }
+
+    /** A clip is only heard as long as no other app wants to be. YouTube's player sees to that itself. */
+    private void volume() {
+        if (sound && player != null) {
+            loud(audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        } else {
+            audio.abandonAudioFocusRequest(focus);
+            loud(false);
+        }
+    }
+
+    private void loud(boolean on) {
+        if (player != null) player.setVolume(on ? 1 : 0, on ? 1 : 0);
+    }
+
+    private static AudioAttributes music() {
+        return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+    }
+
+    private void release() {
+        MediaPlayer old = player;
+        player = null;
+        if (old != null) decoder.execute(old::release);
+    }
+
+    private void closeClip() {
+        if (screen == null) return;
+        release();
+        volume();
+        removeView(screen);
+        screen = null;
+    }
+
+    // ---- YouTube ----------------------------------------------------------------------------------
+
+    /** The page around YouTube's player. The question before it loads the browser, which takes about a second, here and
+     *  not on the main thread; on a TV without one it fails. */
+    private String page() throws IOException {
+        WebSettings.getDefaultUserAgent(getContext());
+        try (InputStream in = getResources().openRawResource(R.raw.lofi_player)) {
+            byte[] page = new byte[in.available()];
+            new DataInputStream(in).readFully(page);
+            return new String(page, StandardCharsets.UTF_8);
+        }
+    }
+
+    private void openPage(String page) {
+        if (page == null) {
+            noTube();
+            return;
+        }
+        web = new WebView(getContext());
+        WebSettings may = web.getSettings();
+        may.setJavaScriptEnabled(true);
+        may.setMediaPlaybackRequiresUserGesture(false);
+        may.setAllowFileAccess(false);
+        may.setAllowContentAccess(false);
+        may.setSupportMultipleWindows(true);   // and nobody opens one when it is asked for, so there is none
+        web.setWebViewClient(new WebViewClient() {
+            /** Asked before the page itself goes anywhere else. It has no reason to. */
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                if (view == web && line == null) connect();
+            }
+
+            /** The TV needed the memory. Without this answer Android would end the home screen too. */
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web) noTube();
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            /** Before a video starts, WebView shows a grey play button, or this. */
+            @Override public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+        });
+        web.setBackgroundColor(Color.BLACK);
+        web.setAlpha(0.01f);   // the clock stays until the player is ready; at 0 the page would not be drawn, and wait
+        addView(web);
+        web.loadDataWithBaseURL(site(), page, "text/html", "utf-8", null);
+    }
+
+    /** Who shows the video: YouTube wants an app to say so, with its own name as the address of the page. */
+    private String site() {
+        return "https://" + getContext().getPackageName();
+    }
+
+    /** Gives the page a line to the app, which no other page and no script from outside can use, and the first video. */
+    private void connect() {
+        WebMessagePort[] ends = web.createWebMessageChannel();
+        WebMessagePort mine = line = ends[0];
+        mine.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                if (line == mine) hear(String.valueOf(message.getData()));
+            }
+        });
+        web.postWebMessage(new WebMessage(videos[at], new WebMessagePort[]{ends[1]}), Uri.parse(site()));
+        until(ANSWER_MS, this::noTube);
+    }
+
+    private void say(String word) {
+        line.postMessage(new WebMessage(word));
+    }
+
+    /** What the page says about the player, with the numbers of YouTube's own description. */
+    private void hear(String word) {
+        Log.d(TAG, videos[at] + ": " + word);
+        switch (word) {
+            case "ready":
+                ready = true;
+                web.animate().alpha(1).setDuration(SHOW_MS);
+                sound(sound);
+                say("video " + videos[at]);
+                until(ANSWER_MS, this::noTube);
+                break;
+            case "error 0":   // not from YouTube: the page cannot get the player at all
+                noTube();
+                break;
+            case "state 0":   // the end
+                show(after(at, 1, clips, bad));
+                break;
+            case "state 1":   // it plays
+                main.removeCallbacks(late);
+                main.removeCallbacks(look);
+                waiting = error = false;
+                playing.run();
+                Arrays.fill(bad, clips, bad.length, false);   // what was wrong with the others may be over
+                String id = videos[at];
+                light(id, () -> cover(id));
+                break;
+            default:
+                error |= word.startsWith("error");
+                paused = word.equals("state 2");
+                if (!waiting) until(OFFLINE_MS, this::noTube);
+                if (!waiting || error) {
+                    main.removeCallbacks(look);
+                    main.postDelayed(look, error ? 0 : LOOK_MS);
+                }
+                waiting = true;
+        }
+    }
+
+    /** Nothing plays. Is it this video, or the network? */
+    private void look() {
+        String id = videos[at];
+        later(() -> {
+            HttpURLConnection picture = picture(id, "default");
+            try {
+                return picture.getResponseCode();   // any answer will do
+            } finally {
+                picture.disconnect();
+            }
+        }, answer -> {
+            if (!waiting) return;   // it plays again
+            if (answer == null) main.postDelayed(look, LOOK_MS);
+            else if (error) broken("refused");
+            else if (!paused) until(STUCK_MS, () -> broken("does not play"));
+            // Paused: YouTube asks whether anybody is there, or another app wants to be heard. So this was enough.
+        });
+    }
+
+    /** YouTube cannot be reached: the own clips, if there are any. */
+    private void noTube() {
+        Log.w(TAG, "No YouTube");
+        Arrays.fill(bad, clips, bad.length, true);
+        show(after(at, way, clips, bad));
+    }
+
+    private void closePage() {
+        if (web == null) return;
+        if (line != null) line.close();
+        line = null;
+        ready = false;
+        removeView(web);
+        web.destroy();
+        web = null;
+    }
+
+    // ---- colours ----------------------------------------------------------------------------------
+
+    /** Gives the lights the colours of this picture. They are found out first if they are not known yet. */
+    private void light(String picture, Callable<int[]> work) {
+        if (known.containsKey(picture)) {
+            tell(known.get(picture));
+            return;
+        }
+        known.put(picture, null);   // so that it is not asked for twice
+        later(work, colours -> {
+            known.put(picture, colours);
+            tell(colours);
+        });
+    }
+
+    private void tell(int[] colours) {
+        long now = SystemClock.elapsedRealtime();
+        if (colours == null || Arrays.equals(colours, told) || told != null && now - toldAt < COLOURS_MS) return;
+        told = colours;
+        toldAt = now;
+        lights.accept(colours);
+    }
+
+    /** The colours of the picture that YouTube shows for a video. */
+    private static int[] cover(String id) throws IOException {
+        BitmapFactory.Options small = new BitmapFactory.Options();
+        small.inSampleSize = 8;
+        for (String size : new String[]{"maxresdefault", "hqdefault"}) {
+            try (InputStream in = picture(id, size).getInputStream()) {
+                return colours(BitmapFactory.decodeStream(in, null, small));
+            } catch (FileNotFoundException noSuchSize) {   // 404
+            }
+        }
+        return null;
+    }
+
+    private static HttpURLConnection picture(String id, String size) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://i.ytimg.com/vi/" + id + "/" + size + ".jpg").openConnection();
+        c.setConnectTimeout(TIMEOUT_MS);
+        c.setReadTimeout(TIMEOUT_MS);
+        return c;
+    }
+
+    private static int[] colours(Bitmap picture) {
+        if (picture == null) return null;
+        int[] colours = LightColors.of(picture);
+        picture.recycle();
+        return colours;
+    }
+
+    // ---- plain functions (LofiVideoTest) ----------------------------------------------------------
+
+    /**
+     * The next video (way 1) or the one before (-1) that is not bad. The own clips, which are the first ones, stay among
+     * themselves as long as one of them plays, and so do YouTube's. It can be the same one again. -1: all are bad.
+     */
+    static int after(int at, int way, int clips, boolean[] bad) {
+        for (boolean same : new boolean[]{true, false}) {
+            for (int i = 1; i <= bad.length; i++) {
+                int next = Math.floorMod(at + way * i, bad.length);
+                if (!bad[next] && (next < clips == at < clips) == same) return next;
+            }
+        }
+        return -1;
+    }
+}

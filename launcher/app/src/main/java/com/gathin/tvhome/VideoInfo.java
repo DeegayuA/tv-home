@@ -3,12 +3,16 @@ package com.gathin.tvhome;
 import android.media.MediaFormat;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** What "My videos" (VideosActivity) says about a film, worked out from its file name and its video track. */
+/** What "My films" (VideosActivity) says about a film, worked out from its file name and its video track. */
 final class VideoInfo {
     /** A file that is still arriving: "Film.mkv.part" or "Film.part.mkv". */
     private static final Pattern PART = Pattern.compile("(.+)\\.part(\\.\\w+)?");
@@ -22,6 +26,12 @@ final class VideoInfo {
     static String title(String file) {
         String title = file.replaceFirst("\\.\\w{1,5}$", "").replaceAll("[._\\s]+", " ").trim();
         return title.isEmpty() ? file : title;
+    }
+
+    /** How often one has to sleep until then: 0 is today (or should be over already), 1 is tomorrow. */
+    static int days(long now, long then, ZoneId zone) {
+        LocalDate today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
+        return (int) Math.max(0, ChronoUnit.DAYS.between(today, Instant.ofEpochMilli(then).atZone(zone).toLocalDate()));
     }
 
     /** The name a file will have once it has arrived, or null when it is all there. */

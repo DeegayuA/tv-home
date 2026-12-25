@@ -1,16 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the lights behind the TV say about themselves (Lights.java). Their page has its words in strings_lightspage.xml. -->
 <resources>
-    <!-- The lights behind the TV (Lights.java) and their rows in the launcher settings. -->
-    <string name="lights_state">Lights behind the TV: %1$s</string>
-    <string name="lights_hint">The lights take on the colours of the picture on Home and of the app you open.</string>
-    <string name="lights_searching">Looking for the lights…</string>
     <!-- %1$s is the name of the lights, %2$d how many small lamps they have. -->
     <string name="lights_found">%1$s, %2$d lights</string>
-    <string name="lights_none">No lights found. Check that they have power and use the same Wi-Fi as the TV.</string>
-    <string name="lights_brightness_label">Brightness of the lights</string>
-    <string name="lights_watching_label">While you watch</string>
-    <string name="lights_colours">Calm colours</string>
-    <string name="lights_sound">With the sound</string>
-    <string name="lights_white">Soft white</string>
-    <string name="lights_watching_hint">The TV cannot see the colours of a film. The lights move by themselves, so the film stays smooth. Soft white is the best choice for films in a dark room.</string>
 </resources>

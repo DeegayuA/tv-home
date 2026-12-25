@@ -10,7 +10,7 @@ set -uo pipefail
 export LC_ALL=C
 
 app=com.gathin.tvhome
-helper=$app/.HomeKeyService listener=$app/.GuardRevival saver=$app/.LofiDream
+helper=$app/.HomeKeyService listener=$app/$app.GuardRevival saver=$app/.LofiDream
 settings="enabled_accessibility_services accessibility_enabled enabled_notification_listeners screensaver_components screensaver_enabled"
 starts="AUTO_START APP_AUTO_START"   # TCL only: may an app start by itself after a restart. Other TVs do not know these.
 
@@ -147,6 +147,7 @@ install() {
   case $(tv "am start -W -n $app/.MainActivity") in *'Status: ok'*) have=yes ;; *) have=no ;; esac
   report $have "It is open on the TV"
 
+  # Before the helper: it only asks what is playing when it starts, and only when that is allowed by then.
   if [ "$sdk" -ge 27 ]; then
     tv "cmd notification allow_listener $listener" >/dev/null
   else
@@ -184,8 +185,6 @@ install() {
   for right in $rights; do
     case $right in
       READ_TV_LISTINGS) name="Suggestions from your apps" ;;
-      ACCESS_FINE_LOCATION) name="The name of your Wi-Fi" ;;
-      WRITE_SECURE_SETTINGS) name="Putting the helper for the remote back by itself" ;;
       WRITE_EXTERNAL_STORAGE) name="Adding films from a phone" ;;
       *) name="Your own films" ;;
     esac
@@ -205,7 +204,7 @@ install() {
     echo "The home screen works without it. Start this script once more, or do it on the TV: on the page \"Set up this TV\"."
   fi
   tell "Now press Home on the remote: the new home screen comes. If it is still the old one, open the new one there like" \
-    "any other app (its name is Home), then Launcher settings, Set up this TV, and do step 1." \
+    "any other app (its name is Home), then Home screen settings, Set up this TV, and do step 1." \
     "You can switch \"USB debugging\" off on the TV again. To go back: bash install.sh ${address%:5555} --undo"
 }
 
@@ -309,7 +308,7 @@ esac
   "The app needs Android 8 or newer. Nothing was changed."
 echo "Found: ${model:-a TV}"
 
-rights="READ_TV_LISTINGS ACCESS_FINE_LOCATION WRITE_SECURE_SETTINGS"
+rights="READ_TV_LISTINGS"
 if [ "$sdk" -ge 33 ]; then rights="$rights READ_MEDIA_VIDEO"
 elif [ "$sdk" -ge 30 ]; then rights="$rights READ_EXTERNAL_STORAGE"
 else rights="$rights READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE"; fi

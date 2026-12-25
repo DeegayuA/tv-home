@@ -134,7 +134,7 @@ class Episodes {
      * Reads what is known already.
      *
      * @param from    an episode of the programme, as Home shows it
-     * @param channel the channel it comes from ("UC...")
+     * @param channel the channel it comes from ("UC..."), or empty: then there is nowhere to ask
      */
     Episodes(File dir, Shelf.Item from, String channel) {
         this.channel = channel.replaceAll("[^\\w\\-]", "");
@@ -162,7 +162,7 @@ class Episodes {
 
     /** Asks one more question. False, without a question, when all that YouTube has is known. */
     boolean next() throws IOException {
-        if (done) return false;
+        if (done || channel.isEmpty()) return false;
         if (playlist.isEmpty()) {
             search();
         } else {

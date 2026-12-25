@@ -11,13 +11,13 @@ import android.graphics.Rect;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.util.LruCache;
 import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -35,11 +35,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoField;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -58,10 +57,11 @@ public final class EpisodesActivity extends Activity {
         super.attachBaseContext(LauncherLocale.wrap(base));   // locale
     }
 
-    private static final String YOUTUBE = "com.google.android.youtube.tv";
     private static final int COLUMNS = 3;
     /** Where the selected row stands (dp from the top): there is room for a part of the row above it. */
     private static final int STAND = 120;
+    /** The height of item_episode. */
+    private static final int CARD = 180;
     /** The empty space above every month but the first. */
     private static final int GAP = 24;
     /** A key that is held down moves on by one row in this time: quick, and one can still read the days. */
@@ -70,11 +70,12 @@ public final class EpisodesActivity extends Activity {
     private static final float STEP = 900f, FLOW = 200f;
     /** Pictures in memory, 0.44 MB each on a screen of 1920x1080, and as files of 20 KB. */
     private static final int PICTURES = 44, PICTURE_FILES = 400;
-    private static final float SEEN = 0.66f;
+    /** The picture of an episode that was opened before, and the months that are not shown, are a little darker. */
+    private static final float SEEN = 0.66f, OTHER = 0.66f;
 
     /**
      * @param item      an episode of the programme
-     * @param channelId the YouTube channel it comes from, "UC..."
+     * @param channelId the YouTube channel it comes from, "UC...", or null when that is not known
      */
     static Intent intent(Context ctx, Shelf.Item item, String channelId) {
         return new Intent(ctx, EpisodesActivity.class).putExtra("id", item.id).putExtra("date", item.date)
@@ -97,7 +98,6 @@ public final class EpisodesActivity extends Activity {
     private final Rows rows = new Rows();
     private final FloatValueHolder scrolled = new FloatValueHolder();
     private final SpringAnimation glide = new SpringAnimation(scrolled);
-    private int glidesTo;
     private int growMs;
     private boolean reduced;
     private String[] words;
@@ -112,9 +112,11 @@ public final class EpisodesActivity extends Activity {
     private int column;
     /** The position that Left was pressed at, until another month is chosen: Right goes back to it. */
     private int left = -1;
-    /** Any key was pressed: from then on the selection only moves with the keys. */
+    /** Android took the memory of this screen meanwhile: it opens at the episode that was selected then. */
+    private boolean restored;
+    /** A key was pressed while something was selected: from then on the selection only moves with the keys. */
     private boolean touched;
-    /** A key is held down and the rows flow past: no frame and no new pictures until it is released. */
+    /** A key is held down and the rows flow past: no new pictures until it is released. */
     private boolean flowing;
     private long steppedAt;
     private boolean settle, starting;
@@ -133,6 +135,7 @@ public final class EpisodesActivity extends Activity {
         from = new Shelf.Item(extra("id"), extra("date"), extra("channel"), extra("title"));
         cache = new File(getCacheDir(), "episodes");
         if (state != null) selected = state.getString("selected");
+        restored = selected != null;
         words = getResources().getStringArray(R.array.episode_days);
         monthName = DateTimeFormatter.ofPattern(getString(R.string.episodes_month));
         Config config = Config.load(this);
@@ -173,6 +176,8 @@ public final class EpisodesActivity extends Activity {
             if (card != null) {
                 wanted = -1;
                 card.requestFocus();
+            } else if (wanted >= 0 && !grid.hasPendingAdapterUpdates()) {
+                jump(wanted);
             }
             if (settle && grid.getFocusedChild() != null && !grid.hasPendingAdapterUpdates()) glide(grid.getFocusedChild());
             settle &= grid.hasPendingAdapterUpdates();
@@ -199,7 +204,10 @@ public final class EpisodesActivity extends Activity {
     protected void onStart() {
         super.onStart();
         visible = true;
-        today = LocalDate.now();
+        settle = true;   // onStop may have stopped the rows on their way
+        LocalDate day = LocalDate.now();
+        if (today != null && !today.equals(day)) worker.execute(() -> episodes = null);   // the TV slept here: "Today" is another day
+        today = day;
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(online, new Handler(Looper.getMainLooper()));
         worker.execute(this::load);
     }
@@ -208,6 +216,7 @@ public final class EpisodesActivity extends Activity {
     protected void onResume() {
         super.onResume();
         starting = false;
+        flowing = false;
     }
 
     @Override
@@ -280,9 +289,10 @@ public final class EpisodesActivity extends Activity {
 
     private void show(Episodes.Page now, DiffUtil.DiffResult news, int note) {
         int count = now.episodes.size();
-        boolean grown = count != page.episodes.size(), front = count > 0 && !page.episodes.isEmpty() && now.episodes.get(0) != page.episodes.get(0);
+        boolean grown = count != page.episodes.size(), here = wanted >= 0 || grid.hasFocus();
+        int before = place(page), at = place(now);
         page = now;
-        if (front) {   // newer ones came in above: the way to the selected row is another one now
+        if (before != at) {   // others came in above: the way to the selected row is another one now
             glide.cancel();
             settle = true;
             left = -1;
@@ -298,12 +308,405 @@ public final class EpisodesActivity extends Activity {
         ((TextView) findViewById(R.id.episodesNote)).setText(empty ? "" : text);
         ((TextView) findViewById(R.id.episodesEmpty)).setText(text);
         findViewById(R.id.episodesEmpty).setVisibility(empty ? View.VISIBLE : View.GONE);
-        if (!touched && count > 0) select(before(now));
+        if (count > 0 && !touched) {
+            select(restored ? Math.max(0, at) : 0);
+        } else if (count > 0 && here) {   // its card may be a new one
+            wanted = Math.max(0, at);
+            grid.invalidate();
+        } else if (count == 0) {
+            wanted = -1;
+        }
         loadPictures();
     }
 
-    /** The newest episode, or after Android took the memory of this screen the one that was selected then. */
-    private int before(Episodes.Page now) {
-        for (int i = 0; i < now.episodes.size(); i++) if (now.episodes.get(i).id.equals(selected) && wasRestored) return i;
-        return 0;
+    /** The name in both scripts, as the titles write it. */
+    private void showName() {
+        String name = Episodes.name(from.title), latin = Episodes.latin(name), local = Episodes.local(name);
+        ((TextView) findViewById(R.id.episodesName)).setText(!latin.isEmpty() ? latin : !name.isEmpty() ? name : from.name);
+        TextView second = findViewById(R.id.episodesLocalName);
+        second.setText(local);
+        second.setVisibility(latin.isEmpty() || local.isEmpty() ? View.GONE : View.VISIBLE);
     }
+
+    // ---- the selection ---------------------------------------------------------------------------
+
+    /** Where the episode that is or was selected stands in this list, or -1. */
+    private int place(Episodes.Page in) {
+        for (int i = 0; i < in.episodes.size(); i++) if (in.episodes.get(i).id.equals(selected)) return i;
+        return -1;
+    }
+
+    private View card(int position) {
+        RecyclerView.ViewHolder card = grid.findViewHolderForAdapterPosition(position);
+        return card == null ? null : card.itemView;
+    }
+
+    private void select(int position) {
+        column = page.column(position);
+        go(position);
+    }
+
+    /** Selects an episode at once, or in the next frame when its card has to be made first. */
+    private void go(int position) {
+        selected = page.episodes.get(position).id;
+        View card = card(position);
+        wanted = card == null ? position : -1;
+        if (card != null) card.requestFocus();
+        else grid.invalidate();
+    }
+
+    /** All arrow keys are handled here: Up and Down keep to their column, and every step ends where it is expected. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (getCurrentFocus() != null) touched = true;
+        int code = event.getKeyCode();
+        int right = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+        int down = code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 0;
+        if (right == 0 && down == 0) return super.dispatchKeyEvent(event);
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            if (flowing) {
+                flowing = false;
+                loadPictures();
+            }
+            return true;
+        }
+        boolean held = event.getRepeatCount() > 0;
+        if (page.episodes.isEmpty() || held && event.getEventTime() - steppedAt < STEP_MS) return true;
+        steppedAt = event.getEventTime();
+        flowing = held;
+        View month = months.getFocusedChild(), card = grid.getFocusedChild();
+        boolean moved;
+        if (wanted < 0 && month != null) {
+            moved = moveMonth(months.getChildAdapterPosition(month), right, down, held);
+        } else {
+            int at = wanted >= 0 ? wanted : card == null ? -1 : grid.getChildAdapterPosition(card);
+            if (at < 0) select(Math.max(0, place(page)));   // nothing is selected: this key brings the selection back
+            moved = at >= 0 && moveCard(at, right, down, held);
+        }
+        if (moved) {
+            grid.playSoundEffect(SoundEffectConstants.getContantForFocusDirection(right > 0 ? View.FOCUS_RIGHT
+                    : right < 0 ? View.FOCUS_LEFT : down > 0 ? View.FOCUS_DOWN : View.FOCUS_UP));
+        }
+        return true;
+    }
+
+    private boolean moveCard(int at, int right, int down, boolean held) {
+        int to = page.move(at, column, right, down);
+        if (to == at) return false;
+        if (to >= 0) {
+            if (right != 0) select(to);
+            else go(to);
+            return true;
+        }
+        RecyclerView.ViewHolder month = held ? null : months.findViewHolderForAdapterPosition(page.month(at));   // a held Left stops here
+        if (month == null) return false;
+        left = at;
+        wanted = -1;
+        return month.itemView.requestFocus();
+    }
+
+    /** Up and Down show another month at once, Right goes over to its episodes. */
+    private boolean moveMonth(int at, int right, int down, boolean held) {
+        if (at < 0 || right < 0 || held && right > 0) return false;
+        if (right > 0) {
+            enter(at);
+            return true;
+        }
+        RecyclerView.ViewHolder next = months.findViewHolderForAdapterPosition(at + down);
+        if (next == null) return false;   // the first or the last one
+        left = -1;
+        next.itemView.requestFocus();
+        mark(at + down);
+        jump(page.months[at + down]);
+        return true;
+    }
+
+    /** To the episode that Left was pressed at, or to the newest one of the month. */
+    private void enter(int month) {
+        boolean back = left >= 0 && left < page.episodes.size() && page.month(left) == month;
+        select(back ? left : page.months[month]);
+        left = -1;
+    }
+
+    private YearMonth monthOf(int position) {
+        return YearMonth.from(page.episodes.get(position).day);
+    }
+
+    /** The month whose episodes are shown is white on the left, the others are grey. */
+    private void mark(int month) {
+        YearMonth now = monthOf(page.months[month]);
+        if (now.equals(marked)) return;
+        marked = now;
+        for (int i = 0; i < months.getChildCount(); i++) {
+            View row = months.getChildAt(i);
+            int at = months.getChildAdapterPosition(row);
+            if (at >= 0) row.setAlpha(at == month ? 1f : OTHER);
+        }
+        if (!months.hasFocus()) months.scrollToPosition(month);
+    }
+
+    // ---- scrolling -------------------------------------------------------------------------------
+
+    /** How far below the top of the first card this one stands. */
+    private int y(int position) {
+        return page.row(position) * dp(CARD) + page.month(position) * dp(GAP);
+    }
+
+    /** How far the list is scrolled now, by any card that is there. */
+    private int scroll() {
+        View card = grid.getChildAt(0);
+        int at = card == null ? -1 : grid.getChildLayoutPosition(card);
+        return at < 0 || at >= page.episodes.size() ? 0 : grid.getPaddingTop() + y(at) - card.getTop();
+    }
+
+    /** How far it has to be scrolled for this episode to stand in its place; less at both ends of the list. */
+    private int goal(int position) {
+        int end = grid.getPaddingTop() + y(page.episodes.size() - 1) + dp(CARD) + grid.getPaddingBottom() - grid.getHeight();
+        return Math.max(0, Math.min(end, grid.getPaddingTop() + y(position) - dp(STAND)));
+    }
+
+    private void glide(View card) {
+        int at = grid.getChildAdapterPosition(card);
+        if (at < 0 || grid.hasPendingAdapterUpdates()) {
+            settle = true;   // once the cards are where they belong
+            return;
+        }
+        int to = goal(at);
+        if (growMs == 0) {
+            grid.scrollBy(0, to - scroll());
+            return;
+        }
+        if (!glide.isRunning()) {
+            if (to == scroll()) return;
+            scrolled.setValue(scroll());
+        }
+        if (!reduced) glide.getSpring().setStiffness(flowing ? FLOW : STEP);
+        glide.animateToFinalPosition(to);
+    }
+
+    /** Shows the rows around an episode far away, without the way there. */
+    private void jump(int position) {
+        glide.cancel();
+        settle = false;
+        int month = page.month(position), gap = month > 0 && page.row(position) == page.row(page.months[month]) ? dp(GAP) : 0;
+        rows.scrollToPositionWithOffset(position, y(position) - gap - goal(position));
+    }
+
+    private final class Rows extends GridLayoutManager {
+        Rows() {
+            super(EpisodesActivity.this, COLUMNS);
+            setSpanSizeLookup(new SpanSizeLookup() {
+                @Override public int getSpanSize(int position) { return page.span(position); }
+                @Override public int getSpanIndex(int position, int columns) { return page.column(position); }
+                @Override public int getSpanGroupIndex(int position, int columns) { return page.row(position); }
+            });
+        }
+
+        /** One more row on both sides, so that the next card is there before the key is pressed. */
+        @Override protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State now, @NonNull int[] extra) {
+            extra[0] = extra[1] = dp(CARD + GAP);
+        }
+
+        // glide() scrolls to the selected card, and nobody else.
+        @Override public boolean onRequestChildFocus(@NonNull RecyclerView list, @NonNull RecyclerView.State now, @NonNull View card, View focused) {
+            return true;
+        }
+
+        @Override public boolean requestChildRectangleOnScreen(@NonNull RecyclerView list, @NonNull View card, @NonNull Rect part, boolean immediate, boolean hidden) {
+            return false;
+        }
+    }
+
+    private final class Months extends LinearLayoutManager {
+        Months() {
+            super(EpisodesActivity.this);
+        }
+
+        /** The months before and after the selected one stay in sight, so there is always one to go on to. */
+        @Override public boolean requestChildRectangleOnScreen(@NonNull RecyclerView list, @NonNull View row, @NonNull Rect part, boolean immediate, boolean hidden) {
+            part.inset(0, -row.getHeight());
+            return super.requestChildRectangleOnScreen(list, row, part, true, hidden);
+        }
+    }
+
+    // ---- pictures --------------------------------------------------------------------------------
+
+    /** For all cards that have none yet, also after there was no internet. */
+    private void loadPictures() {
+        for (int i = 0; i < grid.getChildCount(); i++) load((Card) grid.getChildViewHolder(grid.getChildAt(i)));
+    }
+
+    private void load(Card card) {
+        if (card.episode == null || card.pictured || !visible) return;
+        String id = card.episode.id;
+        Bitmap ready = pictures.get(id);
+        if (ready != null) {
+            card.show(ready);
+            return;
+        }
+        if (flowing || card.loading != null) return;
+        card.loading = loaders.submit(() -> {
+            Bitmap picture = visible ? picture(id) : null;
+            runOnUiThread(() -> {
+                if (picture != null && visible) pictures.put(id, picture);
+                if (card.episode == null || !card.episode.id.equals(id)) return;   // the card shows another episode by now
+                card.loading = null;
+                if (picture != null) card.show(picture);
+            });
+        });
+    }
+
+    /** Loader thread: from the cache, or the first time from YouTube; null when there is none. */
+    private Bitmap picture(String id) {
+        File file = new File(cache, id + ".jpg");
+        try {
+            if (file.exists()) {
+                file.setLastModified(System.currentTimeMillis());   // tidy() keeps those that were looked at last
+            } else {
+                cache.mkdirs();
+                Shelf.write(file, Episodes.get("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", null));
+            }
+        } catch (IOException noAnswer) {
+            return null;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inDensity = 480;   // it is 480 wide, and as wide as the card in memory
+        options.inTargetDensity = dp(192);
+        Bitmap picture = BitmapFactory.decodeFile(file.getPath(), options);
+        if (picture == null) file.delete();   // broken: a new one next time
+        return picture;
+    }
+
+    // ---- playing ---------------------------------------------------------------------------------
+
+    private void play(Card card) {
+        Episodes.Episode episode = card.episode;
+        if (starting || episode == null) return;   // OK was pressed twice
+        starting = true;
+        try {
+            startActivity(Shelf.play(this, episode.id, episode.title));
+        } catch (ActivityNotFoundException | SecurityException notOnThisTv) {
+            starting = false;
+            Toast.makeText(this, R.string.episodes_not_opened, Toast.LENGTH_LONG).show();
+            return;
+        }
+        episode.opened = true;
+        card.tick();
+        worker.execute(() -> episodes.opened(episode.id));
+    }
+
+    // ---- the cards -------------------------------------------------------------------------------
+
+    private final class Card extends RecyclerView.ViewHolder {
+        final ImageView picture;
+        final View opened;
+        final TextView name, day;
+        Episodes.Episode episode;
+        boolean pictured;
+        Future<?> loading;
+
+        Card(View view) {
+            super(view);
+            picture = view.findViewById(R.id.episodePicture);
+            opened = view.findViewById(R.id.episodeOpened);
+            name = view.findViewById(R.id.episodeName);
+            day = view.findViewById(R.id.episodeDay);
+            view.findViewById(R.id.episodeBox).setClipToOutline(true);
+            view.setOnClickListener(v -> play(this));
+            view.setOnFocusChangeListener((v, focused) -> {
+                v.animate().scaleX(focused ? 1.06f : 1f).scaleY(focused ? 1.06f : 1f).setDuration(growMs);
+                int at = grid.getChildAdapterPosition(v);
+                if (!focused || at < 0) return;
+                selected = page.episodes.get(at).id;
+                mark(page.month(at));
+                glide(v);
+            });
+        }
+
+        void show(Bitmap bitmap) {
+            picture.setImageBitmap(bitmap);
+            pictured = true;
+        }
+
+        void tick() {
+            opened.setVisibility(episode.opened ? View.VISIBLE : View.GONE);
+            picture.setAlpha(episode.opened ? SEEN : 1f);
+        }
+
+        void clear() {
+            if (loading != null) loading.cancel(false);
+            loading = null;
+            episode = null;
+            pictured = false;
+            picture.setImageBitmap(null);
+        }
+    }
+
+    private final class Cards extends RecyclerView.Adapter<Card> {
+        @Override public int getItemCount() {
+            return page.episodes.size();
+        }
+
+        @NonNull @Override public Card onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            return new Card(getLayoutInflater().inflate(R.layout.item_episode, parent, false));
+        }
+
+        @Override public void onBindViewHolder(@NonNull Card card, int position) {
+            Episodes.Episode episode = page.episodes.get(position);
+            if (card.episode != null && !card.episode.id.equals(episode.id)) card.clear();
+            card.episode = episode;
+            card.name.setText(episode.number.isEmpty() ? episode.words() : getString(R.string.episodes_number, episode.number));
+            card.day.setText(episode.exact ? EpisodeDate.text(episode.day, today, words) : monthName.format(episode.day));
+            card.tick();
+            load(card);
+        }
+
+        @Override public void onViewAttachedToWindow(@NonNull Card card) {
+            load(card);   // one that comes back as it was, from before its picture was there
+        }
+
+        @Override public void onViewRecycled(@NonNull Card card) {
+            card.clear();
+        }
+    }
+
+    private static final class MonthRow extends RecyclerView.ViewHolder {
+        final TextView name, count;
+
+        MonthRow(View view) {
+            super(view);
+            name = view.findViewById(R.id.monthName);
+            count = view.findViewById(R.id.monthCount);
+        }
+    }
+
+    private final class MonthRows extends RecyclerView.Adapter<MonthRow> {
+        MonthRows() {
+            setHasStableIds(true);   // the focus stays on its month when older ones come in
+        }
+
+        @Override public int getItemCount() {
+            return page.months.length;
+        }
+
+        @Override public long getItemId(int position) {
+            return monthOf(page.months[position]).getLong(ChronoField.PROLEPTIC_MONTH);
+        }
+
+        @NonNull @Override public MonthRow onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            MonthRow row = new MonthRow(getLayoutInflater().inflate(R.layout.item_month, parent, false));
+            row.itemView.setOnClickListener(v -> {
+                int at = months.getChildAdapterPosition(v);
+                if (at >= 0) enter(at);
+            });
+            return row;
+        }
+
+        @Override public void onBindViewHolder(@NonNull MonthRow row, int position) {
+            YearMonth month = monthOf(page.months[position]);
+            row.name.setText(monthName.format(month));
+            row.count.setText(String.valueOf(page.episodesIn(position)));
+            row.itemView.setAlpha(month.equals(marked) ? 1f : OTHER);
+        }
+    }
+}

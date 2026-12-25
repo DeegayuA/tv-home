@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
 import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -40,7 +41,11 @@ import java.util.function.Consumer;
  * All methods are for the main thread and return at once. One background thread talks to the controller.
  */
 final class Lights {
-    static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", WATCHING_KEY = "lights_watching";
+    static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
+    /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". Home's is for
+     *  the screen saver too. */
+    static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
+            MUSIC = "lights_music", FILMS = "lights_films";
     /** Learned by itself: the controller, and how its lights were before. */
     private static final String ADDRESS_KEY = "lights_address", NAME_KEY = "lights_name", BEFORE_KEY = "lights_before";
     /** The lights are dark because of this app, so the next picture lights them. When somebody else switched them off,
@@ -48,6 +53,10 @@ final class Lights {
     private static final String DARK_KEY = "lights_dark";
     /** A picture sends its colours after this time: walking along the tiles is one message, not ten. */
     private static final long PICTURE_MS = 600L;
+    /** The controller goes dark by itself after ALONE minutes: no light burns all night because the TV has lost its power
+     *  or the Wi-Fi. While the TV is on it says so every few minutes. */
+    private static final int ALONE = 15;
+    private static final long HERE_MS = 5 * 60_000L, TIMER_MS = 300L;
     private static final long PAUSE_MS = 2_000L, SEARCH_MS = 8_000L, SEARCH_AGAIN_MS = 60_000L;
     private static final int TIMEOUT_MS = 3_000, WIFI_SECONDS = 30, MAX_BYTES = 64 * 1024;
     /** In place of a message: put the lights back as they were. */
@@ -62,15 +71,23 @@ final class Lights {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         work.run();
     }, "lights"));
-    private final Runnable picture = () -> show(false);
-    /** Home's colours (warm until its first picture), and those of the app that was opened last or null. */
-    private int[] home = LightColors.rich(new int[3], 3), app;
-    private boolean watching;
+    private final Runnable picture = () -> show(false), here = this::here;
+    private boolean waiting;   // for the next here()
+    /** What the TV shows now, and the app in front: the screen saver may lie over it. null: Home. */
+    private String source = HOME, open;
+    /** Home's colours (warm until its first picture), and those of the video that plays or null. */
+    private int[] home = LightColors.rich(new int[3], 3), scene;
+    /** Switched on by hand: they shine by day too, until the TV goes to sleep. */
+    private boolean always;
+    private boolean resting;
     private volatile boolean asleep;
     /** The newest message that is not delivered yet; an older one is forgotten. */
     private final AtomicReference<String> wanted = new AtomicReference<>();
     private volatile long searchedAt = -SEARCH_AGAIN_MS;
-    private String sent;   // background thread
+    private String sent;   // background thread, like the next two
+    private long fadedAt;
+    /** This app has lit them, and has not switched them off since. */
+    private boolean lit;
 
     private Lights(Context application) {
         this.application = application;
@@ -86,43 +103,90 @@ final class Lights {
         return settings.getBoolean(ON_KEY, false);
     }
 
+    /** The controller was found once. */
+    boolean known() {
+        return settings.contains(ADDRESS_KEY);
+    }
+
+    /** Home's colours now. */
+    int[] colours() {
+        return home;
+    }
+
     /** On remembers how the lights are now and shows the colours; off puts the lights back. */
     void setOn(boolean on) {
+        always = on;
+        resting = false;
         settings.edit().putBoolean(ON_KEY, on).apply();
         searchedAt = -SEARCH_AGAIN_MS;   // somebody is looking at the lights
         if (on) show(true);
         else send(BACK);
     }
 
-    /** Another brightness, or another choice for films. */
+    /** Another choice. app() shows at once what one for films looks like, and home(null) ends that. */
     void changed() {
         show(false);
     }
 
-    /** Home or the screen saver shows a picture with these colours. null: it still is the last one. */
+    /** Home or the screen saver shows a picture with these colours. null: Home came to the front, or a button was
+     *  pressed, and it still is the last one. */
     void home(int[] colours) {
-        if (colours != null) home = colours;
-        watching = false;
+        if (colours == null) {
+            resting = false;
+            open = null;
+        } else {   // Home's next picture comes by itself, and does not end the rest
+            home = colours;
+        }
+        source = HOME;
+        scene = null;
         main.removeCallbacks(picture);
         if (on()) main.postDelayed(picture, PICTURE_MS);
     }
 
-    /** An app or a TV input was opened. null: the screen saver over it has ended, or the settings show what it will
-     *  look like; that alone does not switch the lights on. */
-    void app(int[] colours) {
-        if (colours != null) app = colours;
-        watching = true;
+    /** An app or a TV input is in front (TV to FILMS). Only a new one switches dark lights on: not the same one again,
+     *  also when the screen saver over it has ended. */
+    void app(String now) {
+        boolean opened = !now.equals(open);
+        if (opened) scene = null;
+        source = open = now;
+        resting = false;
         main.removeCallbacks(picture);
-        show(colours != null);
+        show(opened);
+    }
+
+    /** The video in front shows another picture (TubeColours). Its colours follow, but dark lights stay dark. */
+    void scene(int[] colours) {
+        if (source.equals(HOME)) return;
+        scene = colours;
+        if (choice(source).matches("picture|sound")) show(false);
+    }
+
+    /** The colours of every scene are of use: else nobody has to look for them. */
+    boolean wantsPictures(String source) {
+        return on() && shines() && source != null && choice(source).equals("picture");
+    }
+
+    /** Nobody is in front of the TV: dark until home(null), app() or screen(true). */
+    void rest() {
+        if (!on() || asleep) return;
+        resting = true;
+        main.removeCallbacks(picture);
+        send(OFF);
+    }
+
+    boolean resting() {
+        return resting;
     }
 
     /** false: the TV goes to standby. true: it is back, and so are the lights. */
     void screen(boolean awake) {
         asleep = !awake;
+        resting = false;
         main.removeCallbacks(picture);
         if (awake) {
             show(true);
         } else if (on()) {
+            always = false;
             settings.edit().putBoolean(DARK_KEY, true).apply();
             send(OFF);
         }
@@ -151,11 +215,32 @@ final class Lights {
         // Some TCL firmware does not tell an app that the screen is on again (see ClockRefresh): look at it.
         asleep = asleep && application.getSystemService(DisplayManager.class)
                 .getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_ON;
-        if (!on() || asleep) return;
-        String look = watching ? settings.getString(WATCHING_KEY, "colours") : "colours";
+        if (!on() || asleep || resting) return;
+        if (!waiting) waiting = main.postDelayed(here, HERE_MS);
+        String look = shines() ? choice(source) : "off";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         send(message(settings.getBoolean(DARK_KEY, false), settings.getInt(BRIGHTNESS_KEY, 50), look,
-                watching && app != null ? app : home));
+                scene != null && !look.equals("calm") ? scene : home));
+    }
+
+    /** The TV is still on. Also the moment to see whether the evening has begun, or is over. */
+    private void here() {
+        waiting = false;
+        network.execute(this::stay);
+        show(false);
+    }
+
+    private String choice(String source) {
+        return settings.getString(source, source.equals(HOME) || source.equals(YOUTUBE) ? "picture" : "sound");
+    }
+
+    private boolean shines() {
+        return always || !settings.getBoolean(DARK_ONLY_KEY, true) || evening(LocalTime.now());
+    }
+
+    /** From half past five in the evening to half past six in the morning. */
+    static boolean evening(LocalTime now) {
+        return now.isBefore(LocalTime.of(6, 30)) || !now.isBefore(LocalTime.of(17, 30));
     }
 
     private void send(String message) {
@@ -166,9 +251,10 @@ final class Lights {
     // ---- network ----------------------------------------------------------------------------------
 
     private void deliver(String message) {
-        if (!message.equals(wanted.get())) return;   // delivered already, or a newer one waits: no queue for a dead controller
+        if (!message.equals(wanted.get())) return;   // delivered, or a newer one waits: no queue for a dead controller
+        faded();
         ConnectivityManager wifi = application.getSystemService(ConnectivityManager.class);
-        for (int i = 0; i < WIFI_SECONDS && wifi.getActiveNetwork() == null; i++) SystemClock.sleep(1000L);   // after standby
+        for (int i = 0; i < WIFI_SECONDS && wifi.getActiveNetwork() == null; i++) SystemClock.sleep(1000L);   // standby
         if (tell()) return;
         if (settings.contains(ADDRESS_KEY)) {   // it was busy, or the Wi-Fi is not quite there yet
             SystemClock.sleep(PAUSE_MS);
@@ -179,13 +265,32 @@ final class Lights {
         if (BACK.equals(wanted.get())) settings.edit().remove(NAME_KEY).apply();
     }
 
+    /** New colours in the middle of a fade make the lights jump: waits for its end. Only "off" goes at once, as the Wi-Fi
+     *  may be gone soon after the screen. */
+    private void faded() {
+        while (SystemClock.elapsedRealtime() < fadedAt && !OFF.equals(wanted.get())) SystemClock.sleep(50L);
+    }
+
+    /** Starts the controller's timer again, which it only does after it was off for a moment. Never while the lights are
+     *  dark: it would take that for their brightness, and stay dark when somebody switches them on. */
+    private void stay() {
+        faded();
+        String now = lit ? ask("/json/state", null) : null;
+        if (now == null || !now.startsWith("{\"on\":true")) return;
+        ask("/json/state", "{" + TIMER_OFF + fade(1) + "}");
+        SystemClock.sleep(TIMER_MS);
+        ask("/json/state", "{" + TIMER + fade(1) + "}");
+        fadedAt = SystemClock.elapsedRealtime() + 200L;
+    }
+
     /** Delivers the newest message; false when the controller does not answer. */
     private boolean tell() {
         String message = wanted.get(), before = settings.getString(BEFORE_KEY, null);
         boolean back = message.equals(BACK), switches = message.startsWith("{\"on\":");
         String look = message.substring(Math.max(0, message.indexOf("\"seg\"")));   // the same one is not sent twice
-        // For a film the lights only go off when they are on: else somebody switched them off, and Home leaves them so.
-        boolean filmOff = message.equals(OFF) && !asleep, needed = back ? before != null : switches || !look.equals(sent);
+        // While the TV is on they only go off when they are on: else somebody did it, and Home leaves them dark.
+        boolean filmOff = message.equals(OFF) && !asleep;
+        boolean needed = back ? before != null : switches && !filmOff || !look.equals(sent);
         if (needed && (before == null || filmOff)) {
             String now = ask("/json/state", null);
             if (now == null) return false;
@@ -193,11 +298,14 @@ final class Lights {
             needed = !filmOff || now.startsWith("{\"on\":true");
         }
         if (needed) {
-            if (ask("/json/state", back ? asBefore(before) : message) == null) return false;
-            sent = look;
+            boolean off = message.equals(OFF);
+            if (ask("/json/state", back ? asBefore(before) : switches && !off && !lit ? message.replace(fade(QUICK), OPEN) : message) == null) return false;
+            if (back || switches) lit = !back && !off;
+            fadedAt = SystemClock.elapsedRealtime() + (back || off ? SLOW : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
         }
         if (back) settings.edit().remove(BEFORE_KEY).remove(DARK_KEY).apply();
+        sent = look;
         wanted.compareAndSet(message, null);
         return true;
     }
@@ -271,9 +379,12 @@ final class Lights {
 
     // ---- the controller's language (LightColorsTest) ----------------------------------------------
 
-    /** tt: fade for three seconds. nn: do not tell other WLED lamps in the house. */
-    private static final String FADE = "\"tt\":30,\"bs\":0,\"udpn\":{\"nn\":true}";
-    private static final String OFF = "{\"on\":false," + FADE + "}";
+    /** Fades in tenths of a second: lights that go off, and another picture. */
+    private static final int SLOW = 30, QUICK = 15;
+    private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
+    private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(SLOW) + "}";
+    /** Dark lights open from the middle of the strip to its ends, in less than a second. */
+    private static final String OPEN = fade(8).replace("\"bs\":0", "\"bs\":5");
     /** Effect "Running" with a gradient: a soft wave between the middle colour and the two others that takes 44
      *  seconds. No gap, no edge, no change of brightness as a whole; three times the same colour stands still. */
     private static final String FLOW = "\"fx\":15,\"sx\":3,\"ix\":4,\"pal\":4";
@@ -294,19 +405,27 @@ final class Lights {
         int[] c = look.equals("white") ? new int[]{WHITE, WHITE, WHITE}
                 : sound ? new int[]{level(colours[0], 255), level(colours[1], 120), colours[2]}   // loud, quiet, not used
                 : colours;
-        return "{" + (on ? "\"on\":true,\"bri\":255," : "") + FADE + ",\"seg\":{\"id\":0,\"mi\":true,\"bri\":" + percent * 255 / 100
-                + String.format(Locale.ROOT, ",\"col\":[\"%06X\",\"%06X\",\"%06X\"],", c[0] & 0xFFFFFF, c[1] & 0xFFFFFF, c[2] & 0xFFFFFF)
+        return "{" + (on ? "\"on\":true,\"bri\":255," + TIMER : "") + fade(QUICK)
+                + ",\"seg\":{\"id\":0,\"mi\":true,\"bri\":" + percent * 255 / 100
+                + String.format(Locale.ROOT, ",\"col\":[\"%06X\",\"%06X\",\"%06X\"],",
+                        c[0] & 0xFFFFFF, c[1] & 0xFFFFFF, c[2] & 0xFFFFFF)
                 + (sound ? SOUND : FLOW) + "}}";
+    }
+
+    /** nn: do not tell other WLED lamps in the house. */
+    private static String fade(int tenths) {
+        return "\"tt\":" + tenths + ",\"bs\":0,\"udpn\":{\"nn\":true}";
     }
 
     /** The colour with its strongest part at top (of 255). */
     private static int level(int colour, int top) {
-        int r = colour >> 16 & 255, g = colour >> 8 & 255, b = colour & 255, most = Math.max(1, Math.max(r, Math.max(g, b)));
+        int r = colour >> 16 & 255, g = colour >> 8 & 255, b = colour & 255;
+        int most = Math.max(1, Math.max(r, Math.max(g, b)));
         return r * top / most << 16 | g * top / most << 8 | b * top / most;
     }
 
     /** The controller's own answer about its state, as a message that fades back to it. */
     static String asBefore(String state) {
-        return state.replaceFirst("\\{", "{\"tt\":30,").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
+        return state.replaceFirst("\\{", "{\"tt\":" + SLOW + ",").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
     }
 }

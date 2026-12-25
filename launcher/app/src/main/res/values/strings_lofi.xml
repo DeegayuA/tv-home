@@ -4,21 +4,29 @@
     <string name="lofi_name">Lofi</string>
     <!-- Above the same choices in the launcher settings. -->
     <string name="lofi_settings">Lofi screen saver</string>
+    <!-- The two rows in the launcher settings; %1$s is a scene, or what there is to hear. -->
+    <string name="lofi_scene_state">Screen saver scene: %1$s</string>
+    <string name="lofi_sound_state">Screen saver sound: %1$s</string>
 
     <!-- The scenes. -->
     <string name="lofi_rain">Rainy city</string>
     <string name="lofi_sea">Moonlit sea</string>
     <string name="lofi_lanterns">Paper lanterns</string>
     <string name="lofi_fire">Fireplace</string>
-    <string name="lofi_all">All in turn</string>
+    <string name="lofi_all">All drawn scenes in turn</string>
+    <!-- In place of the name: the lofi videos were chosen, and a drawn scene is shown until one plays. -->
+    <string name="lofi_no_video">No video can be played now</string>
 
     <!-- What there is to hear. -->
     <string name="lofi_off">Sound off</string>
     <string name="lofi_nature">Nature sounds</string>
     <string name="lofi_music">Soft music</string>
+    <!-- With a video, which has its own sound. -->
+    <string name="lofi_on">Sound on</string>
 
     <!-- Which button of the remote does what; the bar at the bottom shows them for a few seconds. -->
     <string name="lofi_help_scene">Left or right: other scene</string>
-    <string name="lofi_help_sound">OK: other sound</string>
+    <string name="lofi_help_sound">OK: sound on or off</string>
+    <string name="lofi_help_other">Up or down: other sound</string>
     <string name="lofi_help_end">Back: close</string>
 </resources>

@@ -91,6 +91,20 @@ key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
 key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
 button up 1500; shot 15b-up-held   # a held Up stops at "Watch on YouTube"
+go_home; key DPAD_UP DPAD_RIGHT; shot 17-all-episodes-button; key DPAD_CENTER; sleep 6; shot 18-episodes
+key DPAD_DOWN DPAD_DOWN; sleep 1; shot 19-episodes-below; key BACK; sleep 1; expect "$app" "Back leaves the list of episodes"
+# The other pages of this app. Only a virtual TV lets a test open them directly.
+timeout 30 adb root > /dev/null; timeout 30 adb wait-for-device; sleep 2
+page() { # class, picture, seconds, further keys
+  tv am start -n "$app/.$1" > /dev/null; sleep "$3"; front | grep -q "$app/.$1" || fail "$1 does not open, in front is: $(front)"
+  shot "$2"; shift 3; [ $# -eq 0 ] || { key "$@"; sleep 1; }
+}
+tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
+page VideosActivity 20-films 3 DPAD_CENTER; sleep 2; shot 21-films-add; key BACK BACK
+page LightsActivity 22-lights 5 DPAD_DOWN DPAD_DOWN; shot 23-lights-below; key BACK
+page SetUpActivity 24-set-up 3; key BACK
+page LauncherSettingsActivity 25-settings 2; key BACK
+page SaverActivity 26-lofi 5; key DPAD_RIGHT; sleep 3; shot 27-lofi-next; key DPAD_RIGHT; sleep 3; shot 28-lofi-third; key DPAD_CENTER; sleep 1; shot 29-lofi-sound; key BACK
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6

@@ -117,5 +117,20 @@ public class FilmRulesTest {
         String[] names = {"Film.mkv", "Film.srt", "Film.en.SRT", "Film.2.mkv", "Films.srt", "Film 2.srt"};
         assertEquals(Arrays.asList("Film.mkv", "Film.srt", "Film.en.SRT"), FilmRules.with("Film.mkv", names));
         assertEquals(Collections.emptyList(), FilmRules.with("Film.mkv", null));
+        assertEquals("subtitles alone", Collections.singletonList("Film.srt"), FilmRules.with("Film.srt", names));
+        // "Film.2.srt" is for the second film, and what two films share stays with the other one.
+        String[] more = {"Film.mkv", "Film.2.mkv", "Film.2.srt", "Both.mkv", "Both.mp4", "Both.srt"};
+        assertEquals(Collections.singletonList("Film.mkv"), FilmRules.with("Film.mkv", more));
+        assertEquals(Arrays.asList("Film.2.mkv", "Film.2.srt"), FilmRules.with("Film.2.mkv", more));
+        assertEquals(Collections.singletonList("Both.mkv"), FilmRules.with("Both.mkv", more));
+    }
+
+    @Test public void subtitlesHaveNoRuleAndAnOldRuleIsNotInherited() {
+        rules.set(FilmRules.NEW, "7", NOW);
+        rules.arrived("A film.srt", NOW);
+        assertEquals(0, rules.goes("A film.srt"));
+        rules.set(B, "30", NOW);       // deleted by another app
+        rules.renamed(A, B);           // which has no rule
+        assertEquals(FilmRules.KEEP, rules.rule(B));
     }
 }

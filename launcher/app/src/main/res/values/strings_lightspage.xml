@@ -42,7 +42,7 @@
     <string name="lightspage_sound_says">The lights move with the sound. They have a microphone.</string>
     <!-- Normal TV, games and films. -->
     <string name="lightspage_sound_only_says">No app can see this picture, so the lights follow the sound. They have a microphone.</string>
-    <string name="lightspage_calm_says">Soft colours that change slowly.</string>
+    <string name="lightspage_calm_says">The colours of the home screen, moving slowly.</string>
     <string name="lightspage_white_says">A soft white light that stands still.</string>
     <string name="lightspage_dark_says">The lights stay dark.</string>
     <string name="lightspage_dark_only_says">The lights shine from 17:30 to 6:30.</string>

@@ -21,6 +21,7 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -54,9 +55,11 @@ import java.net.Inet4Address;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -73,9 +76,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
- * "My videos": the films in the TV's own memory, to play and to delete, and in the same place the screen that shows
- * how to add some from a phone or a computer (VideoServer). Everything slow runs on two threads, and only while this
- * screen is up: the lists, deleting and the server on one, the still pictures on the other.
+ * "My films": the films in the TV's own memory, to play and to delete, and in the same place the screen that shows
+ * how to add some from a phone or a computer (VideoServer). Those can also go by themselves (FilmRules). Everything
+ * slow runs on two threads, and only while this screen is up: the lists, deleting and the server on one, the still
+ * pictures on the other.
  */
 public final class VideosActivity extends Activity {
     @Override
@@ -91,6 +95,9 @@ public final class VideosActivity extends Activity {
     private static final String VLC = "org.videolan.vlc";
     private static final int COLUMNS = 4;
     private static final int DELETE_REQUEST = 1;
+    /** The words for FilmRules.ALL, in the same order. */
+    private static final int[] RULES = {R.string.videos_rule_keep, R.string.videos_rule_watched, R.string.videos_rule_7,
+            R.string.videos_rule_30, R.string.videos_rule_saver};
 
     /** One film. */
     private static final class Film {
@@ -100,6 +107,9 @@ public final class VideosActivity extends Activity {
         final long size, modified;
         /** Changes with the file, so that a film that was replaced gets a new picture. */
         final UUID id;
+        /** What becomes of it, and when it goes (FilmRules). Null for a film that another app brought: that one stays. */
+        String rule;
+        long goes;
 
         Film(File file, Uri uri) {
             this.file = file;
@@ -129,7 +139,7 @@ public final class VideosActivity extends Activity {
     private final File movies = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
     private final File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
     /** Our own folder: the app may write here without a permission (Android 11 and later). */
-    private final File dir = new File(movies, "TV Home");
+    private final File dir = FilmRules.folder();
     private File cache;
 
     // Main thread.
@@ -140,13 +150,14 @@ public final class VideosActivity extends Activity {
     private RecyclerView grid;
     private FilmCards cards;
     private PopupWindow panel;
-    /** Runs while the screen for adding videos is up, else null. */
+    /** Runs while the screen for adding films is up, else null. */
     private ScheduledFuture<?> ticks;
 
-    // Disk thread, for the screen that shows how to add videos.
+    // Disk thread, for the screen that shows how to add films.
     private VideoServer server;
-    /** The files that were there when it opened, with their times: all others came in since. */
-    private final Map<String, Long> before = new HashMap<>();
+    /** The times of the files that were there when it opened: all others came in since. Not their names, for the phone can
+     *  change those. */
+    private final Set<Long> before = new HashSet<>();
     private String shownAddress;
 
     @Override
@@ -170,7 +181,11 @@ public final class VideosActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        load();
+        // First the film that was just watched is counted, then the list is read, so that its card says when it goes.
+        FilmRules.front(this, getPackageName());
+        AsyncTask.SERIAL_EXECUTOR.execute(() -> runOnUiThread(() -> {
+            if (!isDestroyed()) load();
+        }));
     }
 
     @Override
@@ -229,7 +244,14 @@ public final class VideosActivity extends Activity {
 
     /** Disk thread. */
     private void read() {
+        FilmRules.clean(this);
+        FilmRules rules = FilmRules.of(this);
         List<Film> found = find();
+        for (Film film : found) {
+            if (!dir.equals(film.file.getParentFile())) continue;
+            film.rule = rules.rule(film.file.getName());
+            film.goes = rules.goes(film.file.getName());
+        }
         Set<String> used = found.stream().map(film -> film.id.toString()).collect(Collectors.toSet());
         File[] old = cache.listFiles();
         if (old != null) for (File f : old) if (!used.contains(f.getName().replaceFirst("\\..*", ""))) f.delete();
@@ -407,6 +429,15 @@ public final class VideosActivity extends Activity {
                 : getString(R.string.videos_hours, minutes / 60, minutes % 60);
     }
 
+    /** "1 h 52 min · Goes tomorrow". Nothing about a film that stays. */
+    private String note(Film film, String length) {
+        if (film.rule == null || film.rule.equals(FilmRules.KEEP)) return length;
+        int days = VideoInfo.days(System.currentTimeMillis(), film.goes, ZoneId.systemDefault());
+        String goes = film.goes == 0 ? getString(rule(film)) : days == 0 ? getString(R.string.videos_goes_today)
+                : days == 1 ? getString(R.string.videos_goes_tomorrow) : getString(R.string.videos_goes_days, days);
+        return length.isEmpty() ? goes : length + " \u00B7 " + goes;
+    }
+
     // ---- playing and deleting --------------------------------------------------------------------
 
     private Intent tvPlayer(Film film) {
@@ -421,7 +452,7 @@ public final class VideosActivity extends Activity {
     }
 
     /** Plays the film in the first of these players that is on this TV. */
-    private void play(Intent... players) {
+    private void play(Film film, Intent... players) {
         if (starting) return;   // OK was pressed twice
         starting = true;
         Runnable start = new Runnable() {
@@ -430,7 +461,11 @@ public final class VideosActivity extends Activity {
             @Override public void run() {
                 if (done) return;
                 done = true;
-                if (!resumed || start(players)) return;
+                if (!resumed) return;
+                if (start(players)) {
+                    opened(film);
+                    return;
+                }
                 starting = false;
                 Toast.makeText(VideosActivity.this, R.string.videos_no_player, Toast.LENGTH_LONG).show();
                 lookAtNext();
@@ -440,6 +475,22 @@ public final class VideosActivity extends Activity {
         // Some films take very long to look at, though: nobody waits for those.
         pictures.execute(() -> runOnUiThread(start));
         grid.postDelayed(start, 1500);
+    }
+
+    /** Tells FilmRules, on the thread where it also hears which app is in front: this comes before the player does. */
+    private void opened(Film film) {
+        if (film.rule == null) return;
+        long now = System.currentTimeMillis();
+        File facts = new File(cache, film.id + ".txt");
+        AsyncTask.SERIAL_EXECUTOR.execute(() -> {
+            long length = 0;
+            try {
+                List<String> lines = facts.exists() ? Files.readAllLines(facts.toPath()) : Collections.emptyList();
+                length = Long.parseLong((lines.isEmpty() ? facts(film.file) : lines).get(0));
+            } catch (IOException | RuntimeException unreadable) {   // then nobody knows when it is over, and it stays
+            }
+            FilmRules.of(this).opened(film.file.getName(), length, now);
+        });
     }
 
     private boolean start(Intent... players) {
@@ -466,23 +517,59 @@ public final class VideosActivity extends Activity {
         Map<Integer, Runnable> choices = new LinkedHashMap<>();
         choices.put(R.string.videos_play, () -> playBest(film));
         Intent vlc = player(film, VLC);
-        if (vlc.resolveActivity(getPackageManager()) != null) choices.put(R.string.videos_play_vlc, () -> play(vlc));
+        if (vlc.resolveActivity(getPackageManager()) != null) choices.put(R.string.videos_play_vlc, () -> play(film, vlc));
+        if (film.rule != null) choices.put(R.string.videos_rule, () -> showRules(film));
         choices.put(R.string.videos_delete, () -> {
             Map<Integer, Runnable> answers = new LinkedHashMap<>();
             answers.put(android.R.string.cancel, () -> { });   // first, so one OK too many deletes nothing
             answers.put(R.string.videos_delete, () -> disk.execute(() -> delete(film)));
             ask(getString(R.string.videos_delete_ask, film.title(), size(film.size)), answers);
         });
-        ask(film.title(), choices);
+        LinearLayout rows = ask(film.title(), choices);
+        if (film.rule != null) mark(rows, R.string.videos_rule, getString(rule(film)));
+    }
+
+    /** What can become of a film. The present rule is marked and selected. */
+    private void showRules(Film film) {
+        Map<Integer, Runnable> choices = new LinkedHashMap<>();
+        for (int i = 0; i < RULES.length; i++) {
+            String rule = FilmRules.ALL.get(i);
+            choices.put(RULES[i], () -> {
+                if (rule.equals(film.rule)) return;   // or its days would begin anew
+                disk.execute(() -> {
+                    if (film.file.exists()) FilmRules.of(this).set(film.file.getName(), rule, System.currentTimeMillis());
+                    read();
+                });
+            });
+        }
+        mark(ask(film.title(), choices), rule(film), getString(R.string.videos_rule_now)).requestFocus();
+    }
+
+    private static int rule(Film film) {
+        return RULES[FilmRules.ALL.indexOf(film.rule)];
+    }
+
+    /** Writes something at the end of the row with this answer. */
+    private static View mark(LinearLayout rows, int answer, String text) {
+        View row = rows.findViewWithTag(answer);
+        TextView status = row.findViewById(R.id.status);
+        status.setText(text);
+        status.setTextSize(14);
+        status.setVisibility(View.VISIBLE);
+        return row;
     }
 
     private void playBest(Film film) {
-        play(tvPlayer(film), player(film, VLC), player(film, null));
+        play(film, tvPlayer(film), player(film, VLC), player(film, null));
     }
 
-    /** Disk thread. Our own films go at once. For one that another app brought, Android itself asks. */
+    /** Disk thread. Our own films go at once, with their subtitles. For one that another app brought, Android itself asks. */
     private void delete(Film film) {
+        String name = film.file.getName();
+        List<String> all = film.rule == null ? Collections.emptyList() : FilmRules.with(name, dir.list());
         if (film.file.delete()) {
+            for (String subtitles : all) new File(dir, subtitles).delete();   // the film itself is gone already
+            if (film.rule != null) FilmRules.of(this).gone(name);
             read();
             return;
         }
@@ -513,8 +600,9 @@ public final class VideosActivity extends Activity {
         if (request == DELETE_REQUEST) load();
     }
 
-    /** A small panel in the middle: a name or a question, and one row per answer. The first one is selected. */
-    private void ask(String text, Map<Integer, Runnable> answers) {
+    /** A small panel in the middle: a name or a question, and one row per answer. The first one is selected.
+     *  @return the rows, each with its answer as its tag */
+    private LinearLayout ask(String text, Map<Integer, Runnable> answers) {
         LinearLayout box = (LinearLayout) getLayoutInflater().inflate(R.layout.popup_inputs, grid, false);
         PopupWindow popup = new PopupWindow(box, dp(400), ViewGroup.LayoutParams.WRAP_CONTENT, true);
         TextView title = new TextView(this);
@@ -529,6 +617,7 @@ public final class VideosActivity extends Activity {
             View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
             for (int id : new int[]{R.id.icon, R.id.dot, R.id.status}) row.findViewById(id).setVisibility(View.GONE);
             TextView label = row.findViewById(R.id.title);
+            row.setTag(answer);
             label.setText(answer);
             label.setTextSize(18);
             row.setOnClickListener(v -> {
@@ -544,6 +633,7 @@ public final class VideosActivity extends Activity {
         popup.showAtLocation(grid, Gravity.CENTER, 0, 0);
         rows.getChildAt(0).requestFocus();
         panel = popup;
+        return rows;
     }
 
     private int dp(int value) {
@@ -552,7 +642,7 @@ public final class VideosActivity extends Activity {
 
     // ---- adding ----------------------------------------------------------------------------------
 
-    /** Shows how to add videos. The server runs exactly as long as this is on the screen. */
+    /** Shows how to add films. The server runs exactly as long as this is on the screen. */
     private void openAdd() {
         grid.setAdapter(null);   // the films are new after this
         showAdd(true);
@@ -582,11 +672,11 @@ public final class VideosActivity extends Activity {
     private void startServer() {
         before.clear();
         File[] now = dir.listFiles();
-        if (now != null) for (File f : now) before.put(f.getName(), f.lastModified());
+        if (now != null) for (File f : now) before.add(f.lastModified());
         try (InputStream in = getResources().openRawResource(R.raw.videos)) {
             byte[] page = new byte[in.available()];
             new DataInputStream(in).readFully(page);
-            VideoServer fresh = new VideoServer(dir, KEEP_FREE, page, () -> { });   // tick() sees what has come in
+            VideoServer fresh = new VideoServer(dir, KEEP_FREE, page, () -> { }, FilmRules.of(this));   // tick() sees what has come in
             fresh.start();
             server = fresh;
         } catch (IOException noServer) {   // tick() says so
@@ -635,7 +725,7 @@ public final class VideosActivity extends Activity {
         File[] now = dir.listFiles();
         if (now != null) for (File f : now) {
             long time = f.lastModified();
-            if (time == 0 || Long.valueOf(time).equals(before.get(f.getName()))) continue;   // gone just now, or old
+            if (time == 0 || before.contains(time)) continue;   // gone just now, or old
             String film = VideoInfo.arriving(f.getName()), name = film == null ? f.getName() : film;
             if (isVideo(name)) name = VideoInfo.title(name);   // subtitles keep their ending, or they look like the film
             lines.put(time + f.getName(), film == null ? getString(R.string.videos_done, name)
@@ -677,7 +767,7 @@ public final class VideosActivity extends Activity {
         }
     }
 
-    /** "Add videos", then the films. */
+    /** "Add films", then the films. */
     private final class FilmCards extends RecyclerView.Adapter<Card> {
         private final int growMs;
 
@@ -705,7 +795,7 @@ public final class VideosActivity extends Activity {
             card.icon.setImageResource(film == null ? R.drawable.ic_video_add : R.drawable.ic_play);
             card.picture.setImageBitmap(look.picture);
             card.name.setText(film == null ? getString(R.string.videos_add) : film.title());
-            card.note.setText(film == null ? getString(R.string.videos_add_note) : look.length);
+            card.note.setText(film == null ? getString(R.string.videos_add_note) : note(film, look.length));
             for (int i = 0; i < card.badges.getChildCount(); i++) {
                 TextView badge = (TextView) card.badges.getChildAt(i);
                 badge.setVisibility(i < look.badges.size() ? View.VISIBLE : View.GONE);

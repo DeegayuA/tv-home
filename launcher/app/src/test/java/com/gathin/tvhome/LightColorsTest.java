@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.time.LocalTime;
 import java.util.Arrays;
 
 /** The colours for the lights behind the TV, and the messages for their controller. */
@@ -87,18 +88,25 @@ public class LightColorsTest {
 
     @Test public void aPictureNeverSwitchesTheLightsOn() {
         String picture = Lights.message(false, 50, "colours", SUNSET);
-        assertEquals("{\"tt\":30,\"bs\":0,\"udpn\":{\"nn\":true},\"seg\":{\"id\":0,\"mi\":true,\"bri\":127,"
+        assertEquals("{\"tt\":15,\"bs\":0,\"udpn\":{\"nn\":true},\"seg\":{\"id\":0,\"mi\":true,\"bri\":127,"
                 + "\"col\":[\"FF5A00\",\"E01060\",\"3020D0\"],\"fx\":15,\"sx\":3,\"ix\":4,\"pal\":4}}", picture);
         // The controller also takes a brightness outside "seg" for "on".
         assertFalse(picture.replaceAll("\"seg\".*", "").contains("bri"));
-        assertEquals(picture.replaceFirst("\\{", "{\"on\":true,\"bri\":255,"), Lights.message(true, 50, "colours", SUNSET));
+        // Lights that go on also get the controller's own timer: dark after a quarter of an hour without the TV.
+        assertEquals(picture.replaceFirst("\\{", "{\"on\":true,\"bri\":255,\"nl\":{\"on\":true,\"dur\":15,\"mode\":0,\"tbri\":0},"),
+                Lights.message(true, 50, "colours", SUNSET));
     }
 
     @Test public void theChoicesForFilms() {
         String sound = Lights.message(true, 100, "sound", SUNSET), white = Lights.message(true, 25, "white", SUNSET);
         assertTrue(sound, sound.contains("\"bri\":255,\"col\":[\"FF5A00\",\"780833\",") && sound.contains("\"fx\":129,"));   // loud, quiet
         assertTrue(white, white.contains("\"bri\":63,") && white.matches(".*\\[\"(\\w{6})\",\"\\1\",\"\\1\"].*"));
-        assertEquals("{\"on\":false,\"tt\":30,\"bs\":0,\"udpn\":{\"nn\":true}}", Lights.message(true, 50, "off", SUNSET));
+        assertEquals("{\"on\":false,\"nl\":{\"on\":false},\"tt\":30,\"bs\":0,\"udpn\":{\"nn\":true}}", Lights.message(true, 50, "off", SUNSET));
+    }
+
+    @Test public void onlyWhenItIsDark() {
+        for (String dark : new String[]{"17:30", "23:59", "00:00", "06:29"}) assertTrue(dark, Lights.evening(LocalTime.parse(dark)));
+        for (String day : new String[]{"06:30", "12:00", "17:29"}) assertFalse(day, Lights.evening(LocalTime.parse(day)));
     }
 
     @Test public void theLightsGoBackAsTheyWere() {

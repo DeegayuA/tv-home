@@ -41,7 +41,8 @@ import java.util.Locale;
 
 /**
  * "Lights": the page for the LED strip behind the TV (Lights). On the left a drawn TV whose wall shows at once what is
- * chosen, on the right the choices. A choice is saved at once; the strip follows when the remote rests for a moment.
+ * chosen, on the right the choices. The strip shows the selected row at once, and a new choice when the remote rests for
+ * a moment. When the page closes it shows Home again.
  */
 public final class LightsActivity extends Activity {
     @Override
@@ -50,7 +51,6 @@ public final class LightsActivity extends Activity {
     }
 
     private static final String COLOURS = "com.gathin.tvhome.extra.COLOURS";
-    private static final String BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
     private static final String[] WLED_APPS = {"com.ymp.wled.tv", "ca.cgagnier.wlednativeandroid"};
     /** Holding a button is one message to the strip, not ten. */
     private static final long REST_MS = 250L;
@@ -62,7 +62,7 @@ public final class LightsActivity extends Activity {
     enum Look {
         PICTURE(R.string.lightspage_picture, R.string.lightspage_picture_says),
         SOUND(R.string.lightspage_sound, R.string.lightspage_sound_says),
-        CALM(R.string.lightspage_calm, R.string.lightspage_calm_says, 0x2A8CFF, 0x7A4DFF, 0x18B8A6),
+        CALM(R.string.lightspage_calm, R.string.lightspage_calm_says),
         WHITE(R.string.lightspage_white, R.string.lightspage_white_says, 0xFFE6CC, 0xFFE6CC, 0xFFE6CC),
         OFF(R.string.off, R.string.lightspage_dark_says, 0, 0, 0);
 
@@ -108,12 +108,14 @@ public final class LightsActivity extends Activity {
 
     private final Interpolator ease = new DecelerateInterpolator(1.6f);
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable rested = () -> Lights.of(this).changed();
+    private final Runnable rested = this::tell;
     private final Runnable search = this::search;
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
     private Row on, brightness, darkOnly, app, selected;
+    /** The row whose look the drawn TV and the strip show. */
+    private String shown = Lights.HOME;
     private Intent wled;
     private int[] home;
     /** How long a movement takes. 0 until the page stands: nothing moves while it opens. */
@@ -149,17 +151,17 @@ public final class LightsActivity extends Activity {
 
         on = new Row(R.id.lightsOn, R.drawable.lights_bulb, 0, null);
         brightness = new Row(R.id.lightsBrightness, R.drawable.lights_sun, R.string.lightspage_brightness_about, null);
-        new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, "lights_home",
+        new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, "lights_tv",
+        new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, "lights_games",
+        new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, Lights.GAMES,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsYoutube, R.drawable.lights_video, R.string.lightspage_youtube_about, "lights_youtube",
+        new Row(R.id.lightsYoutube, R.drawable.lights_video, R.string.lightspage_youtube_about, Lights.YOUTUBE,
                 Look.PICTURE, Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsMusic, R.drawable.lights_music, R.string.lightspage_music_about, "lights_music",
+        new Row(R.id.lightsMusic, R.drawable.lights_music, R.string.lightspage_music_about, Lights.MUSIC,
                 Look.SOUND, Look.PICTURE, Look.CALM, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, "lights_films",
+        new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
         app = new Row(R.id.lightsApp, R.drawable.lights_bulb, 0, null);
@@ -170,7 +172,7 @@ public final class LightsActivity extends Activity {
         app.view.setVisibility(wled != null ? View.VISIBLE : View.GONE);
 
         int[] colours = getIntent().getIntArrayExtra(COLOURS);
-        home = full(colours != null ? colours : LightColors.rich(new int[3], 3));   // else a warm light, like Lights
+        home = full(colours != null ? colours : lights.colours());
         GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{0xD9000000 | home[0], 0xD9000000 | home[1], 0xD9000000 | home[2]});
         sky.setCornerRadius(px(4));
@@ -195,10 +197,18 @@ public final class LightsActivity extends Activity {
         search();
     }
 
+    /** Not later: the app that comes now tells the strip its own look. Home's brings the last choice along. */
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(rested);
+        lights.home(null);
+        super.onPause();
+    }
+
     @Override
     protected void onStop() {
         visible = false;
-        handler.removeCallbacks(search);   // but not "rested": the last choice still reaches the strip
+        handler.removeCallbacks(search);
         glow.stop();
         super.onStop();
     }
@@ -238,6 +248,13 @@ public final class LightsActivity extends Activity {
         icon.setImageResource(row.icon);
         rise(icon, 0);
         show(0);
+        if (!visible) return;   // the page only opens: the strip shows Home
+        handler.removeCallbacks(rested);
+        tell();
+    }
+
+    private void tell() {
+        lights.app(shown);
     }
 
     /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */
@@ -254,8 +271,8 @@ public final class LightsActivity extends Activity {
             lights.setOn(!lights.on());
         } else {
             SharedPreferences.Editor edit = settings.edit();
-            if (row == brightness) edit.putInt(BRIGHTNESS_KEY, percent(settings.getInt(BRIGHTNESS_KEY, 50), by, ok));
-            else if (row == darkOnly) edit.putBoolean(DARK_ONLY_KEY, !settings.getBoolean(DARK_ONLY_KEY, true));
+            if (row == brightness) edit.putInt(Lights.BRIGHTNESS_KEY, percent(settings.getInt(Lights.BRIGHTNESS_KEY, 50), by, ok));
+            else if (row == darkOnly) edit.putBoolean(Lights.DARK_ONLY_KEY, !settings.getBoolean(Lights.DARK_ONLY_KEY, true));
             else edit.putString(row.key, next(row.looks, row.look().key, by).key);
             edit.apply();
             handler.removeCallbacks(rested);
@@ -267,14 +284,18 @@ public final class LightsActivity extends Activity {
     /** Everything as it is in the settings now. by: the arrow that was pressed; the new choice comes from its side. */
     private void show(int by) {
         if (!visible) return;
-        boolean shine = lights.on(), dark = settings.getBoolean(DARK_ONLY_KEY, true);
-        int percent = settings.getInt(BRIGHTNESS_KEY, 50);
+        boolean shine = lights.on(), dark = settings.getBoolean(Lights.DARK_ONLY_KEY, true);
+        int percent = settings.getInt(Lights.BRIGHTNESS_KEY, 50);
         Look look = Look.OFF;
+        shown = Lights.HOME;
         for (Row row : rows) {
             if (row.key != null) {
                 text(row.value, getString(row.look().title), by);
                 // The drawn TV shows the selected row; while that one has no look, the first that is not dark.
-                if (row == selected || selected.key == null && look == Look.OFF) look = row.look();
+                if (row == selected || selected.key == null && look == Look.OFF && row.look() != Look.OFF) {
+                    look = row.look();
+                    shown = row.key;
+                }
             }
             if (row != on && row != app) fade(row.view, shine ? 1 : row == selected ? 0.75f : 0.4f);
         }

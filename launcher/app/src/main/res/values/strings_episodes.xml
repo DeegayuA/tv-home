@@ -2,7 +2,6 @@
 <!-- "All episodes" (EpisodesActivity): every episode of one teledrama, by month. Home shows the days of new ones with
      episode_days too. -->
 <resources>
-    <string name="episodes_all">All episodes</string>
     <!-- When an episode was on TV: two words, then how a day of this year and a day of another year are written
          (letters of java.time.format.DateTimeFormatter: "Thursday 24 December", "Wed 24 December 2025"). -->
     <string-array name="episode_days">

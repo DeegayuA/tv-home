@@ -4,37 +4,26 @@ import android.content.SharedPreferences;
 import android.service.dreams.DreamService;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import java.util.Arrays;
 
 /**
- * Screensaver "Lofi": calm pictures (AmbientView) with a small clock, quiet sounds for those who want them
- * (AmbientSound), and the lights behind the TV in the colours of the picture. The remote changes the scene and the
- * sound, and both are remembered.
+ * Screensaver "Lofi": calm pictures (AmbientView) or lofi videos (LofiVideo) with a small clock, quiet sounds for those
+ * who want them (AmbientSound), and the lights behind the TV in the colours of the picture. The remote changes the scene
+ * and the sound, and both are remembered. SaverActivity shows the same from the menu of Home.
  */
 public class LofiDream extends DreamService {
-    /** In the launcher settings: a scene, or all of them one after the other; and what there is to hear. */
-    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", ALL = "all";
-    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", ALL}, SOUNDS = {"off", "nature", "music"};
-    private static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
-            R.string.lofi_fire, R.string.lofi_all};
-    private static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
-    private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L;
-    /** With "all": how long each scene stays. */
-    private static final int SCENE_MINUTES = 5;
-    private static final int CLOCK_MOVES_DP = 24;
+    /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
+    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all";
+    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, ALL}, SOUNDS = {"off", "nature", "music"};
+    static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
+            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofi_all};
+    static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
 
-    private SharedPreferences settings;
-    private AmbientView picture;
-    private AmbientSound sounds;
-    private ClockRefresh refresh;
-    private View clock, bar;
-    /** The chosen scene (or "all") and sound, and the scene on the screen, by number. */
-    private int scene, sound, shown;
-    private int minutes, pressed;
-    private final Runnable minute = this::everyMinute, hide = () -> bar.animate().alpha(0f).setDuration(600L);
+    private Show show;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -44,126 +33,307 @@ public class LofiDream extends DreamService {
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-        setInteractive(true);   // the buttons have a use here, see dispatchKeyEvent
+        setInteractive(true);   // the buttons have a use here, see Show.key
         setFullscreen(true);
         setContentView(R.layout.dream_lofi);
-        View root = getWindow().getDecorView();
-        ClockFormat.apply(root, Config.load(this).clockFormat);
-        refresh = new ClockRefresh(root);
-        clock = findViewById(R.id.lofiClock);
-        bar = findViewById(R.id.lofiBar);
-        picture = findViewById(R.id.lofiPicture);
-        picture.setColours(Lights.of(this)::home);
-        sounds = new AmbientSound(this);
-        settings = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
-        scene = Math.max(0, Arrays.asList(SCENES).indexOf(settings.getString(SCENE_KEY, "rain")));
-        sound = Math.max(0, Arrays.asList(SOUNDS).indexOf(settings.getString(SOUND_KEY, "off")));
+        show = new Show(getWindow().getDecorView(), this::wakeUp);
     }
 
     @Override
     public void onDreamingStarted() {
         super.onDreamingStarted();
-        refresh.start();
-        picture.start();
-        clock.postDelayed(minute, MINUTE_MS);
-        play();
-        showBar();
+        show.start();
     }
 
     @Override
     public void onDreamingStopped() {
-        stop();
+        show.stop();
         super.onDreamingStopped();
     }
 
     @Override
     public void onDetachedFromWindow() {
-        if (picture != null) stop();
+        if (show != null) show.stop();
         super.onDetachedFromWindow();
     }
 
-    private void stop() {
-        clock.removeCallbacks(minute);
-        bar.removeCallbacks(hide);
-        refresh.stop();
-        picture.stop();
-        sounds.stop();
-    }
-
-    /** Left and Right: another scene. OK, Play/Pause and Mute: another sound. Any other button ends it. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
-        boolean press = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
-        switch (key) {
-            case KeyEvent.KEYCODE_VOLUME_UP:
-            case KeyEvent.KEYCODE_VOLUME_DOWN:
-                return super.dispatchKeyEvent(event);
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (press) {
-                    scene = next(scene, key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, SCENES.length);
-                    settings.edit().putString(SCENE_KEY, SCENES[scene]).apply();
-                    minutes = 0;
-                    play();
-                    showBar();
-                }
-                return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_NUMPAD_ENTER:
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-            case KeyEvent.KEYCODE_MEDIA_PLAY:
-            case KeyEvent.KEYCODE_MEDIA_PAUSE:
-            case KeyEvent.KEYCODE_VOLUME_MUTE:
-            case KeyEvent.KEYCODE_MUTE:
-                if (press) {
-                    sound = next(sound, 1, SOUNDS.length);
-                    settings.edit().putString(SOUND_KEY, SOUNDS[sound]).apply();
-                    play();
-                    showBar();
-                }
-                return true;
-            default:
-                // Only when it is let go: what lies below would act on it otherwise. And only when it was pressed
-                // here: the button that started the screensaver is let go here too.
-                if (press) pressed = key;
-                else if (event.getAction() == KeyEvent.ACTION_UP && pressed == key) wakeUp();
-                return true;
-        }
-    }
-
-    private void play() {
-        if (scene < AmbientView.SCENES.length) shown = scene;
-        String name = AmbientView.SCENES[shown];
-        picture.setScene(name);
-        if (sound == 0) sounds.stop();
-        else sounds.play(name, SOUNDS[sound]);
-    }
-
-    private void showBar() {
-        this.<ImageView>findViewById(R.id.lofiSoundIcon)
-                .setImageResource(sound == 0 ? R.drawable.ic_sound_off : R.drawable.ic_sound_on);
-        this.<TextView>findViewById(R.id.lofiSound).setText(SOUND_NAMES[sound]);
-        this.<TextView>findViewById(R.id.lofiScene).setText(SCENE_NAMES[scene]);
-        bar.animate().alpha(1f).setDuration(200L);
-        bar.removeCallbacks(hide);
-        bar.postDelayed(hide, BAR_MS);
-    }
-
-    private void everyMinute() {
-        clock.postDelayed(minute, MINUTE_MS);
-        // A clock that stands in one place for hours can leave its shadow on the screen.
-        float dp = CLOCK_MOVES_DP * clock.getResources().getDisplayMetrics().density;
-        clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
-        if (SCENES[scene].equals(ALL) && ++minutes % SCENE_MINUTES == 0) {
-            shown = next(shown, 1, AmbientView.SCENES.length);
-            play();
-        }
+        return show != null && show.key(event) || super.dispatchKeyEvent(event);
     }
 
     /** The place after (1) or before (-1) this one; behind the last comes the first. */
     static int next(int place, int by, int count) {
         return Math.floorMod(place + by, count);
+    }
+
+    /** What the screensaver and SaverActivity share: everything in dream_lofi.xml. For the main thread. */
+    static final class Show {
+        /** Which sound comes back when it is switched on again. */
+        private static final String LAST_SOUND_KEY = "saver_sound_last";
+        private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L;
+        /** The sound of a video has ended by then. AmbientSound would take it for another app's, and stay silent. */
+        private static final long QUIET_MS = 1_500L;
+        /** With "all": how long each scene stays. Also how often a video that did not play is tried again. */
+        private static final int SCENE_MINUTES = 5;
+        private static final int CLOCK_MOVES_DP = 24;
+        /** What stands still in a picture (the moon, a streamer's logo) wanders by this part of the screen. */
+        private static final float PICTURE_MOVES = 0.05f, VIDEO_MOVES = 0.02f;
+
+        private final ViewGroup root;
+        private final Runnable leave;
+        private final SharedPreferences settings;
+        private final Lights lights;
+        private final AmbientView picture;
+        private final AmbientSound sounds;
+        private final ClockRefresh refresh;
+        private final View clock, bar;
+        private final TextView name;
+        private final Runnable minute = this::everyMinute, hear = this::hear, hide = this::hideBar;
+        /** null: a drawn scene is all there is, because it was chosen or because no video plays. */
+        private LofiVideo video;
+        /** The chosen scene (or "all") and sound, and the drawn scene that is shown last, by number. */
+        private int scene, sound, lastSound, shown;
+        private int minutes, pressed;
+        /** drawing: AmbientView runs. missing: the videos were chosen, and none plays. */
+        private boolean running, drawing, missing;
+
+        /** @param leave closes the screen saver */
+        Show(View decor, Runnable leave) {
+            this.leave = leave;
+            root = decor.findViewById(R.id.lofiRoot);
+            settings = root.getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE);
+            ClockFormat.apply(root, Config.load(root.getContext()).clockFormat);
+            refresh = new ClockRefresh(root);
+            clock = root.findViewById(R.id.lofiClock);
+            bar = root.findViewById(R.id.lofiBar);
+            name = root.findViewById(R.id.lofiScene);
+            lights = Lights.of(root.getContext());
+            picture = root.findViewById(R.id.lofiPicture);
+            picture.setColours(lights::home);   // not scene(): that is for a video in an app, and Home ignores it
+            picture.setScaleX(1 + PICTURE_MOVES);
+            picture.setScaleY(1 + PICTURE_MOVES);
+            sounds = new AmbientSound(root.getContext());
+            scene = Math.max(0, Arrays.asList(SCENES).indexOf(settings.getString(SCENE_KEY, "rain")));
+            sound = Math.max(0, Arrays.asList(SOUNDS).indexOf(settings.getString(SOUND_KEY, "off")));
+            lastSound = sound > 0 ? sound
+                    : Math.max(1, Arrays.asList(SOUNDS).indexOf(settings.getString(LAST_SOUND_KEY, "nature")));
+        }
+
+        void start() {
+            if (running) return;
+            running = true;
+            refresh.start();
+            clock.postDelayed(minute, MINUTE_MS);
+            play();
+            showBar();
+        }
+
+        /** Gives everything back. Safe at any moment, and twice. */
+        void stop() {
+            if (!running) return;
+            running = false;
+            clock.removeCallbacks(minute);
+            clock.removeCallbacks(hear);
+            bar.removeCallbacks(hide);
+            refresh.stop();
+            closeVideo();
+            hidePicture();
+            sounds.stop();
+        }
+
+        /**
+         * Left and Right: another scene. Up and Down: another video or another sound. OK, Play/Pause and Mute: sound on
+         * or off. Any other button ends it. false: the button is not for the screen saver.
+         */
+        boolean key(KeyEvent event) {
+            int key = event.getKeyCode();
+            boolean press = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
+            switch (key) {
+                case KeyEvent.KEYCODE_VOLUME_UP:
+                case KeyEvent.KEYCODE_VOLUME_DOWN:
+                    return false;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (press && running) {
+                        scene = next(scene, key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, SCENES.length);
+                        settings.edit().putString(SCENE_KEY, SCENES[scene]).apply();
+                        play();
+                        showBar();
+                    }
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (press && running) {
+                        if (!videos()) setSound(next(lastSound - 1, 1, SOUNDS.length - 1) + 1);
+                        else if (video == null) openVideo();   // perhaps one plays now
+                        else video.next(key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                        showBar();
+                    }
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                case KeyEvent.KEYCODE_MEDIA_PLAY:
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                case KeyEvent.KEYCODE_VOLUME_MUTE:
+                case KeyEvent.KEYCODE_MUTE:
+                    if (press && running) {
+                        setSound(sound == 0 ? lastSound : 0);
+                        showBar();
+                    }
+                    return true;
+                default:
+                    // Only when it is let go: what lies below would act on it otherwise. And only when it was pressed
+                    // here: the button that started the screensaver is let go here too.
+                    if (press) pressed = key;
+                    else if (event.getAction() == KeyEvent.ACTION_UP && pressed == key) leave.run();
+                    return true;
+            }
+        }
+
+        private boolean videos() {
+            return SCENES[scene].equals(VIDEO);
+        }
+
+        /** Shows the chosen scene. */
+        private void play() {
+            minutes = 0;
+            missing = false;
+            if (videos()) {
+                clock.removeCallbacks(hear);
+                sounds.stop();
+                openVideo();
+                return;
+            }
+            if (scene < AmbientView.SCENES.length) shown = scene;
+            draw();
+        }
+
+        // ---- the drawn scenes ---------------------------------------------------------------------
+
+        private void draw() {
+            boolean loud = video != null;
+            closeVideo();
+            showPicture();
+            clock.removeCallbacks(hear);
+            clock.postDelayed(hear, loud ? QUIET_MS : 0);
+        }
+
+        private void showPicture() {
+            picture.setScene(AmbientView.SCENES[shown]);
+            if (drawing) return;
+            drawing = true;
+            picture.setVisibility(View.VISIBLE);
+            picture.start();
+        }
+
+        /** The graphics chip and its memory are for the video, or for what comes after the screen saver. */
+        private void hidePicture() {
+            if (!drawing) return;
+            drawing = false;
+            picture.stop();
+            picture.setVisibility(View.GONE);
+        }
+
+        // ---- the videos ---------------------------------------------------------------------------
+
+        /** A drawn scene stays until a video plays: neither a slow network nor none at all leaves the screen black. */
+        private void openVideo() {
+            if (video != null) return;
+            showPicture();
+            video = new LofiVideo(root.getContext(), lights::home, this::videoPlays, this::noVideo);
+            video.setScaleX(1 - VIDEO_MOVES);   // room to wander, so that nothing of it is cut off
+            video.setScaleY(1 - VIDEO_MOVES);
+            root.addView(video, root.indexOfChild(picture) + 1);
+            video.start(sound != 0);
+        }
+
+        /** Also when another video follows. */
+        private void videoPlays() {
+            missing = false;
+            clock.removeCallbacks(hear);
+            sounds.stop();
+            hidePicture();
+            setName();
+        }
+
+        private void noVideo() {
+            boolean known = missing;   // tried again, and still nothing: nobody has to read that every few minutes
+            missing = true;
+            minutes = 0;
+            draw();
+            if (!known) showBar();
+        }
+
+        private void closeVideo() {
+            LofiVideo old = video;
+            video = null;
+            if (old == null) return;
+            old.stop();
+            root.removeView(old);
+        }
+
+        // ---- sound and bar ------------------------------------------------------------------------
+
+        private void setSound(int now) {
+            sound = now;
+            if (sound != 0) lastSound = sound;
+            settings.edit().putString(SOUND_KEY, SOUNDS[sound]).putString(LAST_SOUND_KEY, SOUNDS[lastSound]).apply();
+            clock.removeCallbacks(hear);
+            hear();
+        }
+
+        private void hear() {
+            if (video != null) video.sound(sound != 0);
+            if (sound == 0) sounds.stop();
+            else if (video == null) sounds.play(AmbientView.SCENES[shown], SOUNDS[sound]);
+        }
+
+        private void setName() {
+            String title = video == null ? "" : video.title();
+            if (title.isEmpty()) name.setText(missing ? R.string.lofi_no_video : SCENE_NAMES[scene]);
+            else name.setText(title);
+        }
+
+        private void showBar() {
+            setName();
+            root.<ImageView>findViewById(R.id.lofiSoundIcon)
+                    .setImageResource(sound == 0 ? R.drawable.ic_sound_off : R.drawable.ic_sound_on);
+            // A video has its own sound, neither nature nor our music.
+            root.<TextView>findViewById(R.id.lofiSound)
+                    .setText(sound != 0 && videos() && !missing ? R.string.lofi_on : SOUND_NAMES[sound]);
+            root.<TextView>findViewById(R.id.lofiHelpOther)
+                    .setText(videos() ? R.string.lofivideo_help : R.string.lofi_help_other);
+            bar.animate().alpha(1f).setDuration(200L);
+            bar.removeCallbacks(hide);
+            bar.postDelayed(hide, BAR_MS);
+        }
+
+        private void hideBar() {
+            bar.animate().alpha(0f).setDuration(600L);
+        }
+
+        private void everyMinute() {
+            clock.postDelayed(minute, MINUTE_MS);
+            // What stands in one place for hours can leave its shadow on the screen.
+            float dp = CLOCK_MOVES_DP * root.getResources().getDisplayMetrics().density;
+            clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
+            wander(video != null && !drawing ? video : picture, video != null && !drawing ? VIDEO_MOVES : PICTURE_MOVES);
+            boolean all = SCENES[scene].equals(ALL);
+            if (!all && !missing || ++minutes % SCENE_MINUTES != 0) return;
+            if (all) {
+                shown = next(shown, 1, AmbientView.SCENES.length);
+                draw();
+            } else {
+                openVideo();
+            }
+        }
+
+        private void wander(View view, float room) {
+            view.animate().translationX(((float) Math.random() - 0.5f) * room * root.getWidth())
+                    .translationY(((float) Math.random() - 0.5f) * room * root.getHeight()).setDuration(2_000L);
+        }
     }
 }

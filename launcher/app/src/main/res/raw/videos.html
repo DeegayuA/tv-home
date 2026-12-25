@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#101419">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:,">
-<title>Add videos to the TV</title>
+<title>Add films to the TV</title>
 <style>
 :root {
   color-scheme: dark;
@@ -125,11 +125,36 @@ li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 li b { display: block; font-weight: 500; }
 li small { color: var(--quiet); font-size: .9375rem; }
 li button { min-height: 3rem; padding: .5rem 1.125rem; }
-.sure { flex-wrap: wrap; }   /* the question, and two wide buttons below it */
-.sure div { flex-basis: 100%; }
+select, input:not([type]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .5rem .875rem;
+  border: 1.5px solid var(--edge);
+  border-radius: .875rem;
+  background: var(--night);
+  color: var(--text);
+  font: inherit;   /* smaller letters would make an iPhone zoom in */
+}
+#coming { margin-top: 1rem; }
+#coming select { margin-top: .5rem; }
+.film, .sure, form { flex-wrap: wrap; }
+.film { gap: .75rem; }
+.film div { flex-basis: 100%; }
+.film select { flex: 1; }
+.sure div { flex-basis: 100%; }   /* the question, and two wide buttons below it */
 .sure button { flex: 1; }
+form { display: flex; flex: 1; gap: .75rem 1rem; min-width: 0; }
+form label, .problem { flex: 0 0 100%; min-width: 0; overflow-wrap: anywhere; }
+label input:not([type]) { margin-top: .5rem; }
+.problem { color: var(--trouble); }
+.problem:empty { display: none; }
 
 @media (max-width: 30rem) { .buttons > * { flex: 1 1 auto; } }
+@media (max-width: 40rem) {   /* the choice has a line of its own, above the two buttons */
+  .film select { flex-basis: 100%; }
+  .film button { flex: 1; }
+}
 @media (hover: hover) and (pointer: fine) {
   #mouse { display: block; }
   button:hover, .button:hover { background: var(--line); }
@@ -140,8 +165,8 @@ li button { min-height: 3rem; padding: .5rem 1.125rem; }
 </head>
 <body>
 <main>
-  <h1>Add videos to the TV</h1>
-  <p class="quiet">Choose videos on this phone or computer. They are copied into the TV’s own memory over the home Wi-Fi.</p>
+  <h1>Add films to the TV</h1>
+  <p class="quiet">Choose films on this phone or computer. They are copied into the TV’s own memory over the home Wi-Fi.</p>
 
   <section class="tv" aria-label="Sending">
     <div class="screen">
@@ -152,7 +177,7 @@ li button { min-height: 3rem; padding: .5rem 1.125rem; }
         <p id="pace"></p>
         <p id="trouble" role="alert"></p>
         <div class="buttons">
-          <label id="choose" class="button main"><span id="more">Choose videos</span><input id="files" type="file" multiple></label>
+          <label id="choose" class="button main"><span id="more">Choose films</span><input id="files" type="file" multiple></label>
           <button id="again" class="main" type="button" hidden>Try again</button>
           <button id="skip" type="button" hidden>Skip this file</button>
           <button id="cancel" type="button" hidden>Cancel</button>
@@ -161,6 +186,7 @@ li button { min-height: 3rem; padding: .5rem 1.125rem; }
       </div>
     </div>
   </section>
+  <p id="coming" hidden><label for="fresh">What becomes of new films</label></p>
   <p id="awake" class="quiet" hidden>Keep this page open and the screen on until everything is on the TV.</p>
   <p id="news" role="status"></p>
 
@@ -171,13 +197,16 @@ li button { min-height: 3rem; padding: .5rem 1.125rem; }
   <section>
     <h2 id="there" tabindex="-1">On the TV</h2>
     <ul id="films" role="list"></ul>
-    <p id="empty" class="quiet" hidden>Nothing yet. Videos that you send appear here.</p>
+    <p id="empty" class="quiet" hidden>Nothing yet. Films that you send appear here.</p>
   </section>
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);
 const base = '/' + location.pathname.split('/')[1] + '/';   // somebody may have typed the address without the last stroke
-const FILM = /\.(mkv|mp4|m4v|mov|ts|m2ts|webm|avi|srt|ass|vtt)$/i;
+const FILM = /\.(mkv|mp4|m4v|mov|ts|m2ts|webm|avi|srt)$/i;
+const SUBTITLES = /\.srt$/i, ENDING = /\.[^.]*$/;
+const RULES = [['keep', 'Stays until you delete it'], ['watched', 'Goes after watching'], ['7', 'Goes after 7 days'],
+  ['30', 'Goes after 30 days'], ['saver', 'Plays as the screen saver']];   // as in FilmRules
 const SILENT = 'The TV does not answer. Is this device in the home Wi-Fi, and does the TV still show the address? Then try again.';
 const BROKEN = 'It did not arrive completely. That happens when the phone falls asleep or when this page is left. Please try again.';
 
@@ -185,6 +214,8 @@ const waiting = [];
 let current, request, cancelled;     // the film on its way
 let sent = 0, speed = 0, mark = 0;   // bytes, bytes per second, and when that was measured
 let films = null, free = null;       // on the TV
+let rows = new Map();                // what the page shows of them
+let rule;                            // what becomes of films that are still to come
 let trouble = '', outdated = false;
 let again = refresh;                 // what "Try again" does
 
@@ -199,6 +230,8 @@ function ask(method, path, file) {
       if (x.status !== 200) return bad(x.responseText);
       const list = JSON.parse(x.responseText);
       free = list.free;
+      fresh.value = rule = list.new;
+      $('coming').hidden = false;
       showFilms(list.files);
       good();
     };
@@ -297,7 +330,7 @@ function add(files) {
   waiting.push(...good);
   showWaiting();
   say(others.length ? (others.length > 3 ? others.length + ' files' : others.map(f => `“${f.name}”`).join(', '))
-    + ' cannot be added. The TV takes only videos and subtitles.' : '');
+    + ' cannot be added. The TV takes only films and subtitles.' : '');
   if (good.length) run();
 }
 
@@ -321,7 +354,7 @@ function draw() {
   const sending = current && !trouble, part = sending ? sent / (current.size || 1) : 0, percent = Math.floor(part * 100) + '%';
   $('big').textContent = sending ? percent : current ? 'Not sent' : outdated ? 'Old address' : trouble ? 'No connection'
     : free === null ? '' : size(free) + ' free';
-  document.title = (sending ? percent + ' ' : '') + 'Add videos to the TV';
+  document.title = (sending ? percent + ' ' : '') + 'Add films to the TV';
   $('bar').hidden = !sending;
   $('bar').value = part;
   $('name').textContent = current ? current.name : '';
@@ -329,7 +362,7 @@ function draw() {
   $('trouble').textContent = trouble;
   $('choose').hidden = !!trouble;
   $('choose').classList.toggle('main', !current);
-  $('more').textContent = current ? 'Choose more' : 'Choose videos';
+  $('more').textContent = current ? 'Choose more' : 'Choose films';
   $('again').hidden = !trouble || outdated;
   $('skip').hidden = !trouble || !current || outdated;
   $('cancel').hidden = !sending || sent === current.size;
@@ -339,6 +372,7 @@ function draw() {
 function make(tag, text, act) {
   const e = document.createElement(tag);
   e.textContent = text;
+  if (tag === 'button') e.type = 'button';
   if (act) e.onclick = act;
   return e;
 }
@@ -359,19 +393,64 @@ function showWaiting() {
   }))));
 }
 
+/** Every film keeps its row as long as it is there, so a new list never takes away an open question or a half typed name. */
 function showFilms(list) {
-  if (JSON.stringify(list) === JSON.stringify(films)) return;   // somebody may just be asked whether to delete one
+  const old = rows, ul = $('films');
   films = list;
+  rows = new Map();
   $('empty').hidden = films.length > 0;
-  $('films').replaceChildren(...films.map(f => {
-    const question = make('div', ''), remove = make('button', 'Delete', () => {
-      question.textContent = `Delete “${f.name}” from the TV?`;
-      li.className = 'sure';
-      li.replaceChildren(question, yes, no);
-      no.focus();
-    });
-    const added = new Date(f.date).toLocaleDateString('en-GB', { dateStyle: 'long' });
-    const li = row(f.name, `${size(f.size)}, added ${added}`, remove), before = [...li.children];
+  for (const f of films) {
+    const key = f.date + ' ' + f.name, row = old.get(key) || filmRow();
+    old.delete(key);
+    row.show(f);
+    rows.set(key, row);
+  }
+  for (const row of old.values()) row.li.remove();
+  // Only what is new is put in. A row that is moved would lose the keyboard.
+  [...rows.values()].forEach((row, i) => { if (ul.children[i] !== row.li) ul.insertBefore(row.li, ul.children[i] || null); });
+}
+
+function filmRow() {
+  let f;
+  const li = make('li', ''), about = make('div', ''), name = make('b', ''), note = make('small', '');
+  const rule = ruleChoice(() => f.name, () => f.rule);
+  const rename = make('button', 'Rename', () => {
+    const form = make('form', ''), label = make('label', `New name for “${f.name}”`), input = make('input', '');
+    const save = make('button', 'Save'), problem = make('p', '');
+    input.value = f.name.replace(ENDING, '');
+    input.maxLength = 120;
+    input.autocomplete = 'off';
+    input.enterKeyHint = 'done';
+    save.type = 'submit';
+    save.className = 'main';
+    problem.className = 'problem';
+    problem.setAttribute('role', 'alert');
+    label.append(input);
+    form.append(label, problem, save, make('button', 'Cancel', () => back(rename)));
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
+      problem.textContent = '';
+      const before = f.name;
+      try {
+        await ask('POST', `name?name=${encodeURIComponent(before)}&to=${encodeURIComponent(input.value)}`);
+        say(`“${before}” has its new name.`);
+        if (li.isConnected) back(rename);   // the name is the same as before
+        else $('there').focus({ preventScroll: true });
+        draw();
+      } catch (sentence) {
+        problem.textContent = sentence;
+        save.disabled = false;
+      }
+    };
+    li.className = 'sure';
+    li.replaceChildren(form);
+    input.focus();
+  });
+  const remove = make('button', 'Delete', () => {
+    const stem = f.name.replace(ENDING, '.'), question = make('div', `Delete “${f.name}” from the TV?`
+      + (!SUBTITLES.test(f.name) && films.some(o => SUBTITLES.test(o.name) && o.name.startsWith(stem)) ? ' Its subtitles go with it.' : ''));
     const yes = make('button', 'Delete', async () => {
       yes.disabled = true;
       try {
@@ -385,14 +464,62 @@ function showFilms(list) {
       }
     });
     yes.className = 'danger';
-    const no = make('button', 'Keep', () => {
-      li.className = '';
-      li.replaceChildren(...before);
-      remove.focus();
-    });
-    return li;
-  }));
+    const no = make('button', 'Keep', () => back(remove));
+    li.className = 'sure';
+    li.replaceChildren(question, yes, no);
+    no.focus();
+  });
+  about.append(name, note);
+  const usual = [about, rule, rename, remove];
+  const back = button => {
+    li.className = 'film';
+    li.replaceChildren(...usual);
+    button.focus();
+  };
+  li.className = 'film';
+  li.append(...usual);
+  return {
+    li,
+    show(now) {
+      f = now;
+      const added = new Date(f.date).toLocaleDateString('en-GB', { dateStyle: 'long' });
+      name.textContent = f.name;
+      note.textContent = `${size(f.size)}, added ${added}${f.goes ? '. Goes ' + day(f.goes) + '.' : ''}`;
+      rule.hidden = SUBTITLES.test(f.name);   // they go with their film
+      rule.value = f.rule;
+      rule.setAttribute('aria-label', `What becomes of “${f.name}”`);
+      rename.setAttribute('aria-label', 'Rename ' + f.name);
+      remove.setAttribute('aria-label', 'Delete ' + f.name);
+    },
+  };
 }
+
+/** "tomorrow" or "on 14 January 2027", by the calendar of this phone. */
+function day(time) {
+  const days = Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  return days < 1 ? 'today' : days === 1 ? 'tomorrow' : 'on ' + new Date(time).toLocaleDateString('en-GB', { dateStyle: 'long' });
+}
+
+/** The choice what becomes of a film. An empty name is for films that are still to come. */
+function ruleChoice(name, present) {
+  const choice = make('select', '');
+  for (const [value, text] of RULES) choice.append(new Option(text, value));
+  choice.onchange = async () => {
+    const wish = choice.value, film = name();
+    try {
+      await ask('POST', `rule?name=${encodeURIComponent(film)}&to=${wish}`);
+      say(`${film ? `“${film}”` : 'New films'}: ${choice.selectedOptions[0].text}.`);
+    } catch (sentence) {
+      choice.value = present();
+      say(sentence);
+    }
+  };
+  return choice;
+}
+
+const fresh = ruleChoice(() => '', () => rule);
+fresh.id = 'fresh';
+$('coming').append(fresh);
 
 $('files').onchange = e => {
   add(e.target.files);

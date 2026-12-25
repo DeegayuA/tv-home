@@ -1,5 +1,7 @@
 package com.gathin.tvhome;
 
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -42,7 +44,7 @@ final class Watching implements DisplayManager.DisplayListener {
     private static String input = HdmiTiles.TELEVISION, inputApp = "";
     private static long inputAt = -INPUT_MS;
 
-    private final Context ctx;
+    private final AccessibilityService ctx;
     private final Lights lights;
     private final NowPlaying player;
     private final TubeColours pictures;
@@ -51,19 +53,22 @@ final class Watching implements DisplayManager.DisplayListener {
     private final BroadcastReceiver dreams = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
+            FilmRules.front(ctx, dreaming ? "" : front);   // a film under the screen saver is paused
+            if (!dreaming) key();
             update();
         }
     };
-    private String front = "", counting = "";
+    private final Played played = new Played();
+    private String front = "";
     private NowPlaying.Track track;
-    private boolean dreaming, awake = true;
+    private boolean dreaming, awake = true, listening;
 
     /** @param tvApp config.xml live_tv_package: the app that shows HDMI when somebody uses the TV's own Source button */
-    Watching(Context ctx, String tvApp) {
+    Watching(AccessibilityService ctx, String tvApp) {
         this.ctx = ctx;
         if (inputApp.isEmpty()) inputApp = tvApp;
         lights = Lights.of(ctx);
-        pictures = new TubeColours(ctx, lights::scene);
+        pictures = new TubeColours(ctx, lights::scene, this::update);
         player = new NowPlaying(ctx, now -> {
             track = now;
             update();
@@ -73,7 +78,14 @@ final class Watching implements DisplayManager.DisplayListener {
         ctx.registerReceiver(dreams, filter);
         // Not the broadcasts for the screen: some TCL firmware keeps them from the app in front (ClockRefresh).
         ctx.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
-        if (NowPlaying.allowed(ctx)) player.start();
+        listen();
+    }
+
+    /** Asks again with every new window until it is allowed: somebody may do that in the TV's settings at any time. */
+    private void listen() {
+        if (listening || !NowPlaying.allowed(ctx)) return;
+        listening = true;
+        player.start();
     }
 
     void close() {
@@ -97,47 +109,62 @@ final class Watching implements DisplayManager.DisplayListener {
             inputAt = -INPUT_MS;
         }
         front = pkg;
+        listen();
+        key();
+        if (awake) FilmRules.front(ctx, pkg);
         update();
     }
 
-    /** Somebody pressed a button. */
+    /** Somebody pressed a button, or is there anyway: lights that rest go on again, and the time until they rest begins
+     *  anew. */
     void key() {
         main.removeCallbacks(idle);
         main.postDelayed(idle, IDLE_MS);
-        if (lights.resting()) update();
+        // Some TCL firmware does not tell an app that the screen is on again (see ClockRefresh): look at it.
+        if (!awake) onDisplayChanged(Display.DEFAULT_DISPLAY);
+        if (lights.resting()) lights.home(null);
     }
 
     private void idle() {
-        if (Lights.HOME.equals(source()) && !dreaming) lights.rest();
+        if (Lights.HOME.equals(source()) && !dreaming && !SaverActivity.shown && hearsKeys()) lights.rest();
+    }
+
+    /** Not with key_filter off, or with a game controller (GamepadPassthrough): then nobody knows who is there. */
+    private boolean hearsKeys() {
+        AccessibilityServiceInfo info = ctx.getServiceInfo();
+        return info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
     }
 
     private void update() {
         if (!awake) return;
-        String source = source();
         NowPlaying.Track shown = track != null && track.pkg.equals(front) && !dreaming ? track : null;
         if (shown == null) pictures.stop();
-        else pictures.play(shown, lights.wantsPictures(source));
+        else pictures.play(shown, false);   // first, as source() asks whether this one is a song
+        String source = source();
+        if (shown != null) pictures.play(shown, lights.wantsPictures(source));
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
-            if (Lights.HOME.equals(source)) lights.home(null);
-            else lights.app(source);
+            if (!Lights.HOME.equals(source)) lights.app(source);
+            else if (!lights.resting()) lights.home(null);   // music behind Home goes on to the next song: no reason to wake
         }
-        String video = shown == null || !shown.pkg.equals(YOUTUBE) ? "" : shown.title;
-        if (video.equals(counting)) return;
-        counting = video;
+        count(shown == null || !shown.pkg.equals(YOUTUBE) ? "" : shown.title, shown != null && shown.playing);
+    }
+
+    private void count(String video, boolean playing) {
+        long left = played.left(video, playing, SystemClock.uptimeMillis());
         main.removeCallbacks(watched);
-        if (!video.isEmpty()) main.postDelayed(watched, WATCHED_MS);
+        if (left > 0) main.postDelayed(watched, left);
     }
 
     /** Which of the lights' settings belongs to what is in front; null leaves the lights as they are. */
     private String source() {
-        boolean song = track != null && track.pkg.equals(front) && pictures.song();
+        boolean song = track != null && track.pkg.equals(front) && front.equals(YOUTUBE) && pictures.song();
         return source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
                 ctx.getPackageManager().getLeanbackLaunchIntentForPackage(front) != null);
     }
 
     /** A video that ran for some minutes: its series, its words and its channel go up in the suggestions. */
     private void watched() {
-        if (track == null || !track.title.equals(counting)) return;
+        if (track == null || !track.title.equals(played.video)) return;
         String channel = pictures.channel();
         Shelf.Item item = new Shelf.Item(pictures.video(), "", track.artist, track.title);
         AsyncTask.SERIAL_EXECUTOR.execute(() -> {   // it writes a file
@@ -153,8 +180,14 @@ final class Watching implements DisplayManager.DisplayListener {
         if (on == awake) return;
         awake = on;
         lights.screen(on);
-        if (on) update();
-        else pictures.stop();
+        FilmRules.front(ctx, on ? front : "");
+        if (on) {
+            key();
+            update();
+        } else {
+            pictures.stop();
+            count("", false);
+        }
     }
 
     @Override public void onDisplayAdded(int id) { }
@@ -162,6 +195,29 @@ final class Watching implements DisplayManager.DisplayListener {
     @Override public void onDisplayRemoved(int id) { }
 
     // ---- plain functions (WatchingTest) -----------------------------------------------------------
+
+    /** How long the video in front has played. A pause, a look at Home or a screen that is off does not count, and does
+     *  not begin anew either. */
+    static final class Played {
+        private String video = "";
+        private long left, since = -1;   // -1: it does not play
+
+        /**
+         * @param now "" when there is no video in front
+         * @return the time until it counts as watched; 0 when nothing has to be waited for
+         */
+        long left(String now, boolean playing, long time) {
+            if (since >= 0) left -= time - since;
+            since = -1;
+            if (!now.isEmpty() && !now.equals(video)) {
+                video = now;
+                left = WATCHED_MS;
+            }
+            if (now.isEmpty() || !playing || left <= 0) return 0;
+            since = time;
+            return left;
+        }
+    }
 
     /**
      * @param input what hangs on the HDMI socket in front, or null for an app

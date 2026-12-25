@@ -86,14 +86,16 @@ final class FilmRules {
         save();
     }
 
-    /** A film came in. Another one may have had its name before. */
+    /** A film came in. Another one may have had its name before. Subtitles have no rule: they go with their film. */
     synchronized void arrived(String name, long now) {
+        if (subtitles(name)) return;
         films.remove(name);
         set(name, rule(NEW), now);
     }
 
     synchronized void renamed(String name, String to) {
         Film film = films.remove(name);
+        films.remove(to);   // of a film that is long gone
         if (film != null) films.put(to, film);
         if (name.equals(playing)) playing = to;
         save();
@@ -138,14 +140,32 @@ final class FilmRules {
         }
     }
 
+    static boolean subtitles(String name) {
+        return name.regionMatches(true, name.length() - 4, ".srt", 0, 4);
+    }
+
+    /** "Film." of "Film.mkv". */
+    private static String base(String name) {
+        return name.substring(0, name.lastIndexOf('.') + 1);
+    }
+
     /** A film and its subtitles: "Film.mkv", "Film.srt" and "Film.en.srt", out of these names. */
     static List<String> with(String film, String[] names) {
         List<String> out = new ArrayList<>();
-        String base = film.substring(0, film.lastIndexOf('.') + 1);
         if (names != null) for (String name : names) {
-            if (name.equals(film) || name.startsWith(base) && name.toLowerCase().endsWith(".srt")) out.add(name);
+            if (name.equals(film) || !subtitles(film) && subtitles(name) && name.startsWith(base(film))
+                    && !othersToo(film, name, names)) out.add(name);
         }
         return out;
+    }
+
+    /** "Film.2.srt" is for "Film.2.mkv" and not for "Film.mkv"; "Film.srt" stays as long as there is a "Film.mp4" too. */
+    private static boolean othersToo(String film, String subtitles, String[] names) {
+        for (String other : names) {
+            if (!other.equals(film) && !subtitles(other) && base(other).length() >= base(film).length()
+                    && subtitles.startsWith(base(other))) return true;
+        }
+        return false;
     }
 
     // ---- watching --------------------------------------------------------------------------------

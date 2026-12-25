@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lofi videos in the screen saver (LofiVideo). -->
+<resources>
+    <string name="lofivideo_name">Lofi videos</string>
+    <!-- Below the choices in the launcher settings, while the videos are chosen. -->
+    <string name="lofivideo_hint">Calm music videos from YouTube. They use 1 to 2 GB of your internet data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
+    <!-- In the bar of the screen saver: which button of the remote does what. -->
+    <string name="lofivideo_help">Up or down: other video</string>
+
+    <!-- "id|name" of each video on YouTube, the first one is shown first. The id stands at the end of the video's
+         address (youtube.com/watch?v=id). All are by the makers of the music, and may be shown outside YouTube. A live
+         stream gets a new id when its maker starts it anew; the old one is left out by itself until it is changed here. -->
+    <string-array name="lofi_videos" translatable="false">
+        <item>rFZHOHl-L8A|Lofi hip hop radio · Lofi Girl</item>
+        <item>E2vONfzoyRI|Jazz lofi radio · Lofi Girl</item>
+        <item>JD-kMIpDfnY|Lofi radio to fall asleep · Lofi Girl</item>
+        <item>5yx6BWlEVcY|Chillhop Radio · Chillhop Music</item>
+        <item>CwPCy1GLS38|Lofi radio for rainy days · Lofi Girl</item>
+        <item>1Tl2FtV06qo|Asian lofi radio · Lofi Girl</item>
+        <item>4xDzrJKXOOY|Synthwave radio · Lofi Girl</item>
+        <!-- Not live: it stays when the streams above have ended. -->
+        <item>lTRiuFIWV54|1 A.M. study session · Lofi Girl</item>
+    </string-array>
+</resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One card in "My videos": a film, or "Add videos". The whole card takes the focus; the frame shows it around the picture. -->
+<!-- One card in "My films": a film, or "Add films". The whole card takes the focus; the frame shows it around the picture. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

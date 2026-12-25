@@ -130,6 +130,10 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        findViewById(R.id.saverSceneChoice).setOnClickListener(v -> pickSaver(R.string.lofi_scene_state,
+                LofiDream.SCENE_KEY, LofiDream.SCENES, LofiDream.SCENE_NAMES));
+        findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
+                LofiDream.SOUND_KEY, LofiDream.SOUNDS, LofiDream.SOUND_NAMES));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -298,7 +302,30 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
     }
 
+    /** The place of the screen saver's choice; the first one until somebody chooses. */
+    private int saver(String key, String[] values) {
+        return Math.max(0, java.util.Arrays.asList(values).indexOf(choices.getString(key, null)));
+    }
+
+    private void pickSaver(int title, String key, String[] values, int[] names) {
+        String[] labels = new String[names.length];
+        for (int i = 0; i < names.length; i++) labels[i] = getString(names[i]);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(title, "").replaceAll("\\W+$", ""))
+                .setSingleChoiceItems(labels, saver(key, values), (dialog, which) -> {
+                    dialog.dismiss();
+                    choices.edit().putString(key, values[which]).apply();
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void refresh() {
+        this.<TextView>findViewById(R.id.saverSceneChoice).setText(getString(R.string.lofi_scene_state,
+                getString(LofiDream.SCENE_NAMES[saver(LofiDream.SCENE_KEY, LofiDream.SCENES)])));
+        this.<TextView>findViewById(R.id.saverSoundChoice).setText(getString(R.string.lofi_sound_state,
+                getString(LofiDream.SOUND_NAMES[saver(LofiDream.SOUND_KEY, LofiDream.SOUNDS)])));
         for (int i = 0; i < columnChoices.length; i++) {
             columnChoices[i].setSelected(columns == i + 4);
         }

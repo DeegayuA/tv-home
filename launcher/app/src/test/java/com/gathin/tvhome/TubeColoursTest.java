@@ -76,6 +76,45 @@ public class TubeColoursTest {
         }
     }
 
+    private static final String CHANNEL = "UCabcdefghijklmnopqrst-_";
+
+    /** The part of a video's page that is read (shortened). The description is somebody's own text. */
+    private static String about(String channel, String spec, String kind) {
+        return "\"videoId\":\"P3ZLKSosBAI\",\"shortDescription\":\"\\\"category\\\":\\\"Music\\\"\"," + channel
+                + (spec == null ? "" : "\"storyboards\":{\"playerStoryboardSpecRenderer\":{\"spec\":\"" + spec.replace("&", "\\u0026") + "\"}},")
+                + kind;
+    }
+
+    @Test public void onePageSaysItAll() throws IOException {
+        String channel = "\"channelId\":\"" + CHANNEL + "\",", part = about(channel, TRAILER, "\"category\":\"Music\",");
+        TubeColours.Story song = TubeColours.Story.page(TubeColours.between(
+                slow("<html>\"videoDetails\":{" + part + "\"publishDate\":\"2026\"", 100), "\"videoDetails\":{", "\"publishDate\""));
+        assertTrue(song.song);
+        assertEquals(CHANNEL, song.channel);
+        assertEquals(TubeColours.Story.of(TRAILER).address(0), song.address(0));
+        assertFalse(TubeColours.Story.page(about(channel, TRAILER, "\"category\":\"Film \\u0026 Animation\",")).song);
+    }
+
+    @Test public void whateverIsMissingInThePageStaysEmpty() {
+        for (String nothing : new String[]{null, "", "\"channelId\":\"", "\"category\":\"Music", about("", null, "")}) {
+            TubeColours.Story story = TubeColours.Story.page(nothing);
+            assertFalse(story.song);
+            assertEquals("", story.channel);
+            assertEquals(1, story.count);
+        }
+        assertTrue(TubeColours.Story.page(about("", null, "\"category\":\"Music\"")).song);
+        assertEquals(32, TubeColours.Story.page(about("", TRAILER, "")).count);
+        assertEquals("not a channel", "", TubeColours.Story.page("\"channelId\":\"UC\\tx\"").channel);
+    }
+
+    /** The mark at the end has another name one day: what was read until then is still of use, and it is not the whole page. */
+    @Test public void aPartWithoutItsEnd() throws IOException {
+        InputStream page = slow("[from]it" + String.join("", Collections.nCopies(20_000, "0123456789")), 1000);
+        String part = TubeColours.between(page, "[from]", "[to]");
+        assertTrue(part.startsWith("it0123"));
+        assertTrue(part.length() < 70_000 && page.available() > 100_000);
+    }
+
     @Test public void theSameTitle() {
         assertEquals(TubeColours.key("Werwulf Featurette - Journey Through Hell (2026)"),
                 TubeColours.key(" werwulf  Featurette\u00A0-\nJourney through HELL (2026)\u200B"));

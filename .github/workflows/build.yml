@@ -2,7 +2,7 @@ name: Build the app
 
 on:
   push:
-    branches: [main, next]
+    branches: [main, next, check]
   workflow_dispatch:
 
 permissions:

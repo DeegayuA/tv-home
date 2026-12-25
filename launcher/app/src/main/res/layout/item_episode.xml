@@ -16,7 +16,8 @@
         android:layout_width="match_parent"
         android:layout_height="108dp"
         android:background="@drawable/tile_bg"
-        android:foreground="@drawable/video_frame">
+        android:foreground="@drawable/video_frame"
+        android:duplicateParentState="true">
 
         <!-- centerCrop: YouTube puts black bars above and below this size of its pictures, and they fall away here. -->
         <ImageView

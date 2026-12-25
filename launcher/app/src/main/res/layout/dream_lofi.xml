@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Screensaver (LofiDream): a calm picture, a small clock, and a bar that explains the buttons for a few seconds. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lofiRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FF000000">
@@ -10,6 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
+
+    <!-- Between the picture and the clock LofiDream puts the videos (LofiVideo). -->
 
     <!-- All scenes are calm in this corner. LofiDream moves the clock a little every minute. -->
     <TextClock
@@ -95,6 +98,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="26dp"
                 android:text="@string/lofi_help_sound"
+                android:textColor="#D9FFFFFF"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_regular" />
+
+            <TextView
+                android:id="@+id/lofiHelpOther"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="26dp"
+                android:text="@string/lofi_help_other"
                 android:textColor="#D9FFFFFF"
                 android:textSize="17sp"
                 android:fontFamily="@string/font_regular" />

@@ -59,5 +59,7 @@ public class AmbientViewTest {
         assertEquals(LofiDream.ALL, LofiDream.SCENES[LofiDream.next(0, -1, count)]);
         assertEquals(0, LofiDream.next(count - 1, 1, count));
         assertEquals(2, LofiDream.next(1, 1, count));
+        assertEquals(count, LofiDream.SCENE_NAMES.length);
+        assertEquals(LofiDream.SOUNDS.length, LofiDream.SOUND_NAMES.length);
     }
 }

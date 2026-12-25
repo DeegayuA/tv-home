@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "My videos" (VideosActivity). Below the title either the films or the screen that shows how to add some. -->
+<!-- "My films" (VideosActivity). Below the title either the films or the screen that shows how to add some. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -73,7 +73,7 @@
             android:layout_height="14dp"
             android:background="@drawable/video_fade" />
 
-        <!-- Beside the first card, "Add videos". -->
+        <!-- Beside the first card, "Add films". -->
         <LinearLayout
             android:id="@+id/videosEmpty"
             android:layout_width="match_parent"
@@ -104,7 +104,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- How to add videos. keepScreenOn: a film can take longer to arrive than the TV waits with its screensaver. -->
+    <!-- How to add films. keepScreenOn: a film can take longer to arrive than the TV waits with its screensaver. -->
     <FrameLayout
         android:id="@+id/videosAdd"
         android:layout_width="match_parent"

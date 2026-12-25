@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * (NowPlaying) they tell what is on the screen now. Of a sheet only the colours are kept.
  *
  * A video without such pictures, and any other app, gives the colours of its cover. Only titles that YouTube itself
- * plays are ever sent to YouTube.
+ * plays are ever sent to YouTube. The same page says whose video it is and whether it is a song.
  *
  * All methods are for the main thread and return at once. One background thread asks and reckons; after stop() there
  * is none, and no timer.
@@ -52,8 +52,11 @@ final class TubeColours {
     private static final String QUESTION = "{\"context\":{\"client\":{\"clientName\":\"MWEB\","
             + "\"clientVersion\":\"2.20261201.00.00\",\"hl\":\"en\"}},\"query\":%s}";
     private static final String PAGE = "https://m.youtube.com/watch?hl=en&v=";
-    private static final String PICTURES = "\"playerStoryboardSpecRenderer\":{\"spec\":\"";
-    private static final int MAX_BYTES = 1024 * 1024;
+    /** The part of the page about the video, 8 KB, and in it the small pictures, the channel and the kind of video. */
+    private static final String ABOUT = "\"videoDetails\":{", ABOUT_END = "\"publishDate\"",
+            PICTURES = "\"playerStoryboardSpecRenderer\":{\"spec\":\"",
+            CHANNEL = "\"channelId\":\"", KIND = "\"category\":\"";
+    private static final int MAX_BYTES = 1024 * 1024, MAX_PART = 64 * 1024;
 
     /** A video that has just begun has the TV and the network to itself, and one that is skipped is never asked for. */
     private static final long SETTLE_MS = 1_000L;
@@ -92,6 +95,9 @@ final class TubeColours {
         private final long interval;
         /** For each sheet the three colours of every picture on it. No pictures: the sheet was refused. */
         private final Map<Integer, int[][]> colours = new HashMap<>();
+        /** "UC...", or "" when the page does not say it. */
+        String channel = "";
+        boolean song;
 
         /** Only a cover, or null for nothing at all. */
         Story(Bitmap art) {
@@ -125,6 +131,15 @@ final class TubeColours {
                 }
             }
             return new Story(null);
+        }
+
+        /** From the part of the page about the video, or null. Whatever is missing in it stays empty. */
+        static Story page(String about) {
+            String text = about == null ? "" : about, channel = value(text, CHANNEL);
+            Story story = of(value(text, PICTURES));
+            if (channel.matches("UC[\\w-]{22}")) story.channel = channel;
+            story.song = value(text, KIND).equals("Music");
+            return story;
         }
 
         int sheet(int picture) {
@@ -177,6 +192,7 @@ final class TubeColours {
     }
 
     private final Consumer<int[]> lights;
+    private final Runnable known;
     private final Handler main;
     private final Runnable show = this::show;
     /** What was found out about the last videos, so that nothing is asked twice: not after an advertisement, and not when
@@ -186,8 +202,11 @@ final class TubeColours {
     /** What the background thread is working on. */
     private final Set<Object> busy = new HashSet<>();
     private ExecutorService worker;   // null after stop()
-    private NowPlaying.Track playing;   // null: paused, or nothing at all
-    private String video = "";
+    /** What was told last, also when it is paused, and the same while it plays: else null. */
+    private NowPlaying.Track track, playing;
+    private boolean pictures, song;
+    /** Title and channel of the track. */
+    private String asked = "";
     /** Before this moment (uptime) nothing is asked about it. */
     private long settled;
     /** The cover of what plays. An app may tell a new title still with the cover of the song before. */
@@ -196,9 +215,12 @@ final class TubeColours {
     private long shownAt = -SECOND_MS;
 
     /** @param lights gets three colours, left, middle and right, as 0xRRGGBB on the main thread: when the picture has
-     *                changed enough to see it, and when a video goes on after a pause. */
-    TubeColours(Context ctx, Consumer<int[]> lights) {
+     *                changed enough to see it, and when a video goes on after a pause.
+     * @param known  runs on the main thread when YouTube has answered: song(), channel() and video() may be new. It may
+     *               call play() again. */
+    TubeColours(Context ctx, Consumer<int[]> lights, Runnable known) {
         this.lights = lights;
+        this.known = known;
         main = new Handler(ctx.getMainLooper());
     }
 
@@ -207,9 +229,15 @@ final class TubeColours {
         OPENED.put(key(title), id);
     }
 
-    /** What plays now, also after every pause and every jump. null or paused: the last colours stay. */
-    void play(NowPlaying.Track track) {
+    /** What plays now, also after every pause and every jump. null or paused: the last colours stay.
+     *  @param pictures the colours of every moment are wanted, else those of the cover do */
+    void play(NowPlaying.Track track, boolean pictures) {
         main.removeCallbacks(show);
+        this.track = track;
+        this.pictures = pictures;
+        String now = track == null ? "" : key(track.title) + '\n' + key(track.artist);
+        if (!now.equals(asked)) settled = SystemClock.uptimeMillis() + SETTLE_MS;
+        asked = now;
         if (track == null || !track.playing) {
             playing = null;
             return;
@@ -223,15 +251,34 @@ final class TubeColours {
             }, "colours"));
         }
         if (track.art != cover.art) cover = new Story(track.art);
-        String now = key(track.title) + '\n' + key(track.artist);
-        if (!now.equals(video)) settled = SystemClock.uptimeMillis() + SETTLE_MS;
-        video = now;
         main.post(show);
+    }
+
+    /** The video is a song. While that is looked for it is what the one before was: between two songs nothing changes. */
+    boolean song() {
+        String id = id();
+        Story story = id == null ? null : stories.get(id);
+        boolean now = story != null ? story.song : !"".equals(id) && song;
+        if (now != song) shown = null;   // the lights change to another choice, and get the colours again
+        return song = now;
+    }
+
+    /** The channel of the video ("UC..."), or "" as long as it is not known. */
+    String channel() {
+        Story story = stories.get(video());
+        return story == null ? "" : story.channel;
+    }
+
+    /** The video's id, or "" as long as it is not known. */
+    String video() {
+        String id = id();
+        return id == null ? "" : id;
     }
 
     void stop() {
         main.removeCallbacks(show);
-        playing = null;
+        track = playing = null;
+        song = false;
         busy.clear();
         if (worker != null) worker.shutdownNow();
         worker = null;
@@ -270,37 +317,50 @@ final class TubeColours {
         if (due) lights.accept(colours);
     }
 
+    /** The id of the track's video. "": it is none of YouTube's, or it was not found. null: nobody has looked yet. */
+    private String id() {
+        if (track == null || !track.pkg.equals(YOUTUBE) || track.title.isEmpty()) return "";
+        String id = OPENED.get(key(track.title));
+        if (id != null) return id;
+        Map<String, Long> found = searched.get(asked);
+        if (found == null) return null;
+        id = choose(found, track.durationMs);
+        return id == null ? "" : id;   // some other video would be worse than none
+    }
+
     /** The small pictures of what plays, or its cover. null as long as they are looked for. */
     private Story story() {
-        if (!playing.pkg.equals(YOUTUBE) || playing.title.isEmpty()) return cover;
-        String id = OPENED.get(key(playing.title));
+        String id = id();
+        Story story = id == null ? null : stories.get(id);
         if (id == null) {
-            String asked = video, title = playing.title, artist = playing.artist;
-            Map<String, Long> found = searched.get(asked);
-            if (found == null) {
-                look(asked, () -> {
-                    String question = String.format(QUESTION, JSONObject.quote(title + " " + artist));
-                    Map<String, Long> videos = found(new String(all(open(SEARCH, question)), StandardCharsets.UTF_8), title);
-                    return () -> searched.put(asked, videos);
-                });
-                return null;
-            }
-            id = choose(found, playing.durationMs);
-            if (id == null) return cover;   // the pictures of some other video would be worse than none
-        }
-        Story story = stories.get(id);
-        if (story == null) {
-            String page = id;
-            look(page, () -> {
-                try (InputStream in = open(PAGE + page, null)) {
-                    String spec = between(in, PICTURES, "\"");
-                    Story pictures = Story.of(spec == null ? null : plain(spec));
-                    return () -> stories.put(page, pictures);
+            String asked = this.asked, title = playing.title, artist = playing.artist;
+            look(asked, () -> {
+                String question = String.format(QUESTION, JSONObject.quote(title + " " + artist));
+                Map<String, Long> videos = found(new String(all(open(SEARCH, question)), StandardCharsets.UTF_8), title);
+                return () -> {
+                    searched.put(asked, videos);
+                    tell();
+                };
+            });
+        } else if (id.isEmpty()) {
+            return cover;
+        } else if (story == null) {
+            look(id, () -> {
+                try (InputStream in = open(PAGE + id, null)) {
+                    Story page = Story.page(between(in, ABOUT, ABOUT_END));
+                    return () -> {
+                        stories.put(id, page);
+                        tell();
+                    };
                 }
             });
-            return null;
         }
-        return story.fits(playing.durationMs) ? story : cover;
+        if (!pictures) return cover;
+        return story == null || story.fits(playing.durationMs) ? story : cover;
+    }
+
+    private void tell() {
+        if (worker != null) known.run();   // else stop() came first
     }
 
     /** Gets the colours of the sheet with this picture, or of the cover. */
@@ -380,7 +440,8 @@ final class TubeColours {
 
     // ---- plain functions (TubeColoursTest) --------------------------------------------------------
 
-    /** What stands between two marks in a text that is far too long to keep; reading ends there. null: it is not in it. */
+    /** What stands between two marks in a text that is far too long to keep; reading ends there. null: it is not in it.
+     *  When the second mark does not come for MAX_PART, it is the text until there. */
     static String between(InputStream in, String from, String to) throws IOException {
         StringBuilder text = new StringBuilder();
         byte[] buffer = new byte[16 * 1024];
@@ -396,8 +457,15 @@ final class TubeColours {
             inside = true;
             int end = text.indexOf(to);
             if (end >= 0) return text.substring(0, end);
+            if (text.length() > MAX_PART) return text.toString();
         }
         return null;
+    }
+
+    /** The JSON string behind this mark, or "". */
+    private static String value(String text, String mark) {
+        int from = text.indexOf(mark) + mark.length(), to = text.indexOf('"', from);
+        return from < mark.length() || to < 0 ? "" : plain(text.substring(from, to));
     }
 
     /** The videos with this title in the answer to a search, the best first: id and length in ms. */

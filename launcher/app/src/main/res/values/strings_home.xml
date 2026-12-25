@@ -15,4 +15,5 @@
     <!-- Home screen settings. -->
     <string name="forget_taste">Forget what was watched (suggestions begin again)</string>
     <string name="forget_taste_done">Forgotten</string>
+    <string name="lights_title">Lights</string>
 </resources>

@@ -23,17 +23,21 @@ public class VideoServerTest {
     private static final String PAGE = "<!doctype html><p>The page</p>";
 
     @Rule public final TemporaryFolder home = new TemporaryFolder();
+    /** Not in "home": nothing may appear there. */
+    @Rule public final TemporaryFolder notes = new TemporaryFolder();
     private final AtomicInteger changes = new AtomicInteger();
     private File dir;
+    private FilmRules rules;
     private VideoServer server;
 
     @Before public void start() throws IOException {
         dir = new File(home.getRoot(), "films");
+        rules = new FilmRules(new File(notes.getRoot(), "rules"));
         start(0);
     }
 
     private void start(long keepFree) throws IOException {
-        server = new VideoServer(dir, keepFree, PAGE.getBytes(StandardCharsets.UTF_8), changes::incrementAndGet);
+        server = new VideoServer(dir, keepFree, PAGE.getBytes(StandardCharsets.UTF_8), changes::incrementAndGet, rules);
         server.start();
     }
 
@@ -77,6 +81,14 @@ public class VideoServerTest {
 
     private String put(String name, byte[] film) throws IOException {
         return ask("PUT", "/" + server.code() + "/file?name=" + name, film);
+    }
+
+    private String post(String what, String name, String to) throws IOException {
+        return ask("POST", "/" + server.code() + "/" + what + "?name=" + name + "&to=" + to, new byte[0]);
+    }
+
+    private void there(String... names) throws IOException {
+        for (String name : names) Files.write(new File(dir, name).toPath(), name.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void says(String status, String answer) {
@@ -125,7 +137,7 @@ public class VideoServerTest {
         new File(home.getRoot(), "films/folder.mkv").mkdir();
         Files.write(new File(home.getRoot(), "above.mkv").toPath(), new byte[1]);
         String list = get("/" + server.code() + "/list");
-        assertTrue(list, list.contains("{\"free\":") && list.contains("\"files\":[{\"name\":\"old \\\"cut\\\".mp4\",\"size\":1,\"date\":"));
+        assertTrue(list, list.contains("{\"free\":") && list.contains("\"new\":\"keep\",\"files\":[{\"name\":\"old \\\"cut\\\".mp4\",\"size\":1,\"date\":"));
         assertEquals(list, 1, list.split("\"name\"").length - 1);
         for (String name : new String[]{"photo.jpg", ".hidden.mp4", "half.part.mkv", "folder.mkv", "../above.mkv", "%2e%2e%2fabove.mkv", ""}) {
             says("404", ask("DELETE", "/" + server.code() + "/file?name=" + name, new byte[0]));
@@ -157,6 +169,8 @@ public class VideoServerTest {
         assertEquals("_.srt", VideoServer.fileName("\u0000.srt", 1));
         assertNull(VideoServer.fileName("Film.mkv.part", 1));
         assertNull(VideoServer.fileName("mkv", 1));
+        assertNull(VideoServer.fileName("Film.ass", 1));   // Android's folder Movies refuses these two
+        assertNull(VideoServer.fileName("Film.vtt", 1));
         String long300 = new String(new char[300]).replace("\0", "x");
         String shortened = VideoServer.fileName(long300 + ".webm", 12);
         assertEquals(120, shortened.length());
@@ -172,6 +186,113 @@ public class VideoServerTest {
         }
     }
 
+    @Test public void aNewNameKeepsTheEndingAndTakesTheSubtitlesAlong() throws IOException {
+        there("a.MKV", "a.srt", "a.en.srt", "a.2.mkv", "a.2.srt");
+        rules.set("a.MKV", "7", 1_000);
+        long goes = rules.goes("a.MKV");
+        String answer = post("name", "a.MKV", "New%20name%20%26%20more");
+        says("200", answer);
+        assertTrue(answer, answer.contains("{\"name\":\"New name & more.MKV\",\"size\":5,")
+                && answer.contains("\"rule\":\"7\",\"goes\":" + goes + "}"));
+        holds("New name & more.MKV", "New name & more.en.srt", "New name & more.srt", "a.2.mkv", "a.2.srt");
+        assertEquals("7", rules.rule("New name & more.MKV"));
+        assertEquals(FilmRules.KEEP, rules.rule("a.MKV"));
+        assertEquals(1, changes.get());
+
+        says("200", post("name", "a.2.mkv", "b.MKV"));   // with an ending all the same
+        holds("New name & more.MKV", "New name & more.en.srt", "New name & more.srt", "b.mkv", "b.srt");
+        says("200", post("name", "b.mkv", "b"));   // nothing to do
+        assertEquals(2, changes.get());
+        says("200", post("name", "b.srt", "c"));   // subtitles alone
+        holds("New name & more.MKV", "New name & more.en.srt", "New name & more.srt", "b.mkv", "c.srt");
+    }
+
+    @Test public void onlyTheCapitalsChange() throws IOException {
+        there("the film.mkv", "the film.srt");
+        rules.set("the film.mkv", FilmRules.SAVER, 1_000);
+        says("200", post("name", "the%20film.mkv", "The%20Film"));
+        holds("The Film.mkv", "The Film.srt");
+        assertEquals("the film.mkv", new String(Files.readAllBytes(new File(dir, "The Film.mkv").toPath()), StandardCharsets.UTF_8));
+        assertEquals(FilmRules.SAVER, rules.rule("The Film.mkv"));
+    }
+
+    @Test public void aNewNameNeverTakesThePlaceOfAnotherFile() throws IOException {
+        there("a.mkv", "a.srt", "b.mkv", "c.srt", "d.part.mkv", "e.mkv", "e.srt", "e.en.srt");
+        String[] all = dir.list();
+        Arrays.sort(all);
+        // A film, the same in capitals, subtitles, a film that is still arriving, and one's own other subtitles.
+        for (String[] try1 : new String[][]{{"a.mkv", "b"}, {"a.mkv", "B"}, {"a.mkv", "c"}, {"a.mkv", "d"}, {"e.mkv", "e.en"}}) {
+            String answer = post("name", try1[0], try1[1]);
+            says("409", answer);
+            assertTrue(answer, answer.endsWith("There is already a file with this name on the TV. Please type another one."));
+        }
+        holds(all);
+        for (String name : all) {
+            assertEquals(name, new String(Files.readAllBytes(new File(dir, name).toPath()), StandardCharsets.UTF_8));
+        }
+        assertEquals(0, changes.get());
+    }
+
+    @Test public void newNamesAreSafeToo() throws IOException {
+        there("a.mkv", "photo.jpg");
+        for (String empty : new String[]{"", "%20", "..", ".mkv"}) says("400", post("name", "a.mkv", empty));
+        says("400", post("name", "a.mkv", "%zz"));
+        says("400", ask("POST", "/" + server.code() + "/name?name=a.mkv", new byte[0]));
+        for (String name : new String[]{"photo.jpg", "gone.mkv", "../films/a.mkv", ""}) says("404", post("name", name, "b"));
+        holds("a.mkv", "photo.jpg");
+        says("200", post("name", "a.mkv", "..%2F..%5Cb%00.part"));
+        holds("_.._b_.mkv", "photo.jpg");
+        says("200", post("name", "_.._b_.mkv", "9%2F11"));
+        holds("9_11.mkv", "photo.jpg");
+        says("404", ask("GET", "/" + server.code() + "/name?name=9_11.mkv&to=b", new byte[0]));
+        says("403", ask("POST /" + server.code() + "/name?name=9_11.mkv&to=b HTTP/1.1\r\nHost: 127.0.0.1:" + server.port()
+                + "\r\nOrigin: http://evil.example\r\n\r\n", new byte[0]));
+        holds("9_11.mkv", "photo.jpg");
+    }
+
+    @Test public void whatBecomesOfAFilm() throws IOException {
+        there("a.mkv", "a.srt");
+        long before = System.currentTimeMillis();
+        String answer = post("rule", "a.mkv", "7");
+        says("200", answer);
+        assertEquals("7", rules.rule("a.mkv"));
+        assertTrue(rules.goes("a.mkv") >= before + 7 * 24 * 3_600_000L);
+        assertTrue(answer, answer.contains("\"rule\":\"7\",\"goes\":" + rules.goes("a.mkv") + "}"));
+        assertTrue(answer, answer.contains("\"rule\":\"keep\",\"goes\":0}"));   // the subtitles
+        for (String wrong : new String[]{"8", "", "KEEP", "%zz"}) says("400", post("rule", "a.mkv", wrong));
+        says("400", ask("POST", "/" + server.code() + "/rule?name=a.mkv", new byte[0]));
+        says("400", ask("POST", "/" + server.code() + "/rule?to=30", new byte[0]));   // forgotten is not empty
+        says("400", post("rule", "a.srt", "7"));
+        says("404", post("rule", "gone.mkv", "7"));
+        assertEquals("7", rules.rule("a.mkv"));
+        assertEquals(FilmRules.KEEP, rules.rule(FilmRules.NEW));
+
+        answer = post("rule", "", "30");
+        says("200", answer);
+        assertTrue(answer, answer.contains("\"new\":\"30\""));
+        says("200", put("b.mkv", film(10)));
+        says("200", put("b.srt", film(10)));
+        assertEquals("30", rules.rule("b.mkv"));
+        assertEquals("7", rules.rule("a.mkv"));
+        assertEquals("subtitles go with their film", 0, rules.goes("b.srt"));
+    }
+
+    @Test public void subtitlesGoWithTheirFilm() throws IOException {
+        there("a.mkv", "a.srt", "a.en.srt", "a.2.mkv", "a.2.srt", "ab.srt");
+        rules.set("a.mkv", "7", 1_000);
+        says("200", ask("DELETE", "/" + server.code() + "/file?name=a.mkv", new byte[0]));
+        holds("a.2.mkv", "a.2.srt", "ab.srt");
+        assertEquals(FilmRules.KEEP, rules.rule("a.mkv"));
+        says("200", ask("DELETE", "/" + server.code() + "/file?name=a.2.srt", new byte[0]));
+        holds("a.2.mkv", "ab.srt");
+    }
+
+    @Test(timeout = 20_000) public void noQuestionKeepsTheTvBusy() throws IOException {
+        String many = new String(new char[1_800]).replace("\0", "&to=");
+        says("400", ask("POST /" + server.code() + "/name?name=" + many + " \r\n\r\n", new byte[0]));
+        says("400", ask("POST /" + server.code() + "/name?name=a" + many + "\r\n\r\n", new byte[0]));
+    }
+
     @Test public void refusedBeforeTheFirstByte() throws IOException {
         String put = "PUT /" + server.code() + "/file?name=a.mkv HTTP/1.1\r\nHost: localhost:" + server.port() + "\r\n";
         says("411", ask(put + "Transfer-Encoding: chunked\r\n\r\n", new byte[0]));
@@ -184,7 +305,7 @@ public class VideoServerTest {
         server.stop();
         start(1L << 60);   // everything is kept free
         says("507", put("a.mkv", film(1)));
-        assertTrue(get("/" + server.code() + "/list").endsWith("{\"free\":0,\"files\":[]}"));
+        assertTrue(get("/" + server.code() + "/list").endsWith("{\"free\":0,\"new\":\"keep\",\"files\":[]}"));
         holds();
         assertEquals(0, changes.get());
     }

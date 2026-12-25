@@ -160,6 +160,7 @@ public final class SetUpActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        findViewById(android.R.id.content).setAlpha(1f);
         home = isHome();
         helper = helperOn();
         int ready = 0, at = 0;
@@ -233,7 +234,7 @@ public final class SetUpActivity extends Activity {
         }
     }
 
-    /** What "My videos" needs to see the films of other apps; before Android 11 also to keep films of its own. */
+    /** What "My films" needs to see the films of other apps; before Android 11 also to keep films of its own. */
     private static String[] films() {
         return Build.VERSION.SDK_INT >= 33 ? new String[]{Manifest.permission.READ_MEDIA_VIDEO}
                 : Build.VERSION.SDK_INT >= 30 ? new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}
@@ -242,10 +243,11 @@ public final class SetUpActivity extends Activity {
 
     // ---- what solves a step ----------------------------------------------------------------------
 
-    /** Android 8 and 9 only have an empty page for this. */
+    /** Not through HomeSettingsActivity, which does not tell when the TV has no such page. Android 8 and 9 only have an
+     *  empty one. Android 14 shows a panel that lets this page through, so it is dark until onResume. */
     private boolean openHome(Step step) {
-        if (!isEmpty(new Intent(Settings.ACTION_HOME_SETTINGS))) return open(new Intent(this, HomeSettingsActivity.class));
-        refuseHome(step);
+        if (openSystem(step.how, new Intent(Settings.ACTION_HOME_SETTINGS))) findViewById(android.R.id.content).setAlpha(0f);
+        else refuseHome(step);
         return true;
     }
 
