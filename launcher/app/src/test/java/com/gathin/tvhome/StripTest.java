@@ -52,7 +52,7 @@ public class StripTest {
     @Test public void blackBarsDoNotCount() {
         int[] pixels = new int[48 * 27];
         for (int i = 4 * 48; i < 23 * 48; i++) pixels[i] = 0xFF00FF00;
-        assertEquals(0x00FF00, LightColors.edges(pixels, 48)[5]);
+        assertEquals(0x00FF00, LightColors.edges(pixels, 48, true)[5]);
     }
 
     @Test public void everyMovementKeepsTheColours() {

@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -140,6 +141,7 @@ public final class LauncherSettingsActivity extends Activity {
                 LofiDream.SCENE_KEY, LofiDream.SCENES, LofiDream.SCENE_NAMES));
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
                 LofiDream.SOUND_KEY, LofiDream.SOUNDS, LofiDream.SOUND_NAMES));
+        findViewById(R.id.weatherChoice).setOnClickListener(v -> askPlace());
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -327,7 +329,32 @@ public final class LauncherSettingsActivity extends Activity {
                 .show();
     }
 
+    /** The town for the weather. */
+    private void askPlace() {
+        EditText town = new EditText(this);
+        town.setSingleLine();
+        town.setText(Weather.place(this));
+        town.selectAll();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.weather_town)
+                .setMessage(R.string.weather_about)
+                .setView(town)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> weatherIn(town.getText().toString().trim()))
+                .setNeutralButton(R.string.off, (dialog, which) -> weatherIn(""))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void weatherIn(String town) {
+        choices.edit().putString(Weather.PLACE_KEY, town).apply();
+        changed();
+        refresh();
+    }
+
     private void refresh() {
+        String town = Weather.place(this);
+        this.<TextView>findViewById(R.id.weatherChoice).setText(getString(R.string.weather_state,
+                town.isEmpty() ? getString(R.string.off) : town));
         this.<TextView>findViewById(R.id.saverSceneChoice).setText(getString(R.string.lofi_scene_state,
                 getString(LofiDream.SCENE_NAMES[saver(LofiDream.SCENE_KEY, LofiDream.SCENES)])));
         this.<TextView>findViewById(R.id.saverSoundChoice).setText(getString(R.string.lofi_sound_state,

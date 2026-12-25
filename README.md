@@ -13,7 +13,7 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 
 ![A TV on a wall shows a turning wheel of colours. The light on the wall around it has the same colours at every edge and turns with it.](docs/lights.webp)
 
-<sub>Filmed with a phone: a TCL C645 with 257 LEDs, while YouTube played a 4K HDR video at 30 frames a second. No box, no computer and no capture card. Only the TV, this app and a WLED controller.</sub>
+<sub>Filmed with a phone: a 65-inch TCL C645 with 257 LEDs, while YouTube played a 4K HDR video at 30 frames a second. No box, no computer and no capture card. Only the TV, this app and a WLED controller.</sub>
 
 **[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](#install) · [What it does](#what-it-does) · [What comes next](#what-comes-next) · [Help](#help)
 
@@ -27,6 +27,7 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
   camera. Here the TV itself tells every single LED its colour, up to 60 times a second.
 - **Smooth beside a film.** The lights work in the background and leave the picture alone. On the TV above, a 4K HDR video and the
   lights run together with no lag that you can see.
+- **Fast and calm to use.** Large pictures, soft movements and an answer to every press, on the modest hardware of a normal TV.
 - **A home screen that everybody understands.** A few large tiles: normal TV, YouTube, Netflix, the console. Nobody has to learn
   anything to watch television.
 - **Yours.** Every line of code is here. Nothing is sent to the author.
@@ -49,6 +50,7 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 ### Home screen
 
 - **Large tiles with names.** Move, add, hide and rename them on the TV, also the HDMI sockets.
+- **The weather beside the clock.** For the city of your time zone, or a town that you choose.
 - **Something to watch.** New episodes, trailers and videos above the tiles, with dates and age ratings, for your country and your
   taste. What it learns stays on the TV.
 - **Your own films.** Scan a code with the phone and send a film, without a cable. It can delete itself after you have watched it.
@@ -86,7 +88,7 @@ An app cannot see everything that a TV shows. This is what works:
 
 | On the TV | The lights show |
 | --- | --- |
-| Home screen, screen saver | the colours of the picture, for every LED. A video of the screen saver is looked at about ten times a second |
+| Home screen, screen saver | the real colours at the edge of the screen, for every LED. A video of the screen saver is looked at about ten times a second |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
@@ -96,7 +98,7 @@ An app cannot see everything that a TV shows. This is what works:
 "Moved by the sound" needs a WLED controller with a microphone. For the real colours of a console you need extra hardware
 between the console and the TV; [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
 
-> **This is a beta.** It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been used
+> **This is a beta.** It was made for one TV, a 65-inch TCL C645 with Google TV (Android 12), and that is the only TV it has been used
 > on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
 > [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
 
@@ -124,7 +126,8 @@ stays on the TV.
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
 
 The app talks to YouTube and Netflix for their public lists, and to the lights in your own network. When a YouTube video plays,
-it asks YouTube for the page of that video. There is no server of this project, and nothing is sent to its author.
+it asks YouTube for the page of that video. For the weather it sends the name of the town to
+[Open-Meteo](https://open-meteo.com), which you can switch off. There is no server of this project, and nothing is sent to its author.
 
 ## Change something
 
@@ -160,7 +163,6 @@ Ideas, not promises. [Tell us](https://github.com/DeegayuA/tv-home/issues) which
 - [ ] Save all settings to a file and bring them back
 - [ ] A simple mode with a PIN for children
 - [ ] Continue watching, across apps that allow it
-- [ ] The weather beside the clock
 - [ ] More colours for the lights: finer steps in dark scenes, and films in HDR as the eye sees them
 - [ ] Smoother movement, as if the light had weight
 - [ ] Real colours of a console, through [HyperHDR](https://github.com/awawa-dev/HyperHDR) with a capture card
@@ -188,6 +190,7 @@ project would not exist.
 - Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
 - Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
 - Photos: [credits](wallpapers/CREDITS.md)
+- Weather: data by [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - Sounds: made by [a script](tools/sounds/make_sounds.py) in this repository
 
 TCL, Google TV, YouTube, Netflix, Prime Video, Apple TV, PlayStation and the other names belong to their owners. This project is

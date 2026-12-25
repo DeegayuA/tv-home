@@ -7,7 +7,7 @@ import java.util.Arrays;
 /**
  * Three colours for the lights behind the TV: the main colour in the left, middle and right third of a picture. Not
  * the average, which is grey or brown for almost every picture, but its strongest group of similar hues. LEDs show a
- * pale colour as white, so the colours come out fuller than they are in the picture.
+ * pale colour as white, so these three come out fuller than they are in the picture. The colours along the edges do not.
  */
 final class LightColors {
     private static final int WIDTH = 96, HEIGHT = 54;
@@ -25,10 +25,20 @@ final class LightColors {
 
     /** {left, middle, right} as 0xRRGGBB, and then the colours around its edges. Takes a few milliseconds: not for the main thread. */
     static int[] of(Bitmap picture) {
+        return all(pixels(picture), WIDTH);
+    }
+
+    /** The same for a picture of the whole screen: what is black at its edge is black there, and not a bar of a film. */
+    static int[] screen(Bitmap picture) {
+        int[] pixels = pixels(picture);
+        return all(pixels, edges(pixels, WIDTH, false), WIDTH);
+    }
+
+    private static int[] pixels(Bitmap picture) {
         Bitmap tiny = Bitmap.createScaledBitmap(picture, WIDTH, HEIGHT, true);
         int[] pixels = new int[WIDTH * HEIGHT];
         tiny.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT);
-        return all(pixels, WIDTH);
+        return pixels;
     }
 
     // ---- plain functions (LightColorsTest) --------------------------------------------------------
@@ -36,13 +46,18 @@ final class LightColors {
     /** The three colours, and after them the ones along the edges for a strip whose place is known (Strip). Where the
      *  picture is black, those are black too. */
     static int[] all(int[] pixels, int width) {
-        int[] three = rich(pixels, width), around = edges(pixels, width), out = Arrays.copyOf(three, 3 + around.length);
+        return all(pixels, edges(pixels, width, true), width);
+    }
+
+    private static int[] all(int[] pixels, int[] around, int width) {
+        int[] three = rich(pixels, width), out = Arrays.copyOf(three, 3 + around.length);
         System.arraycopy(around, 0, out, 3, around.length);
         return out;
     }
 
-    /** What the picture shows along its edges, clockwise from the top left corner. Black bars do not count. */
-    static int[] edges(int[] pixels, int width) {
+    /** What the picture shows along its edges, clockwise from the top left corner.
+     *  @param film black bars do not count */
+    static int[] edges(int[] pixels, int width, boolean film) {
         int height = pixels.length / width, left = width, top = height, right = 0, bottom = 0;
         for (int i = 0; i < pixels.length; i++) {
             if ((pixels[i] >> 16 & 255) + (pixels[i] >> 8 & 255) + (pixels[i] & 255) < 60) continue;
@@ -55,7 +70,7 @@ final class LightColors {
         right = width - left;
         top = Math.min(top, height - bottom);
         bottom = height - top;
-        if (right - left < width / 2 || bottom - top < height / 2) {   // a dark scene, not a film with bars
+        if (!film || right - left < width / 2 || bottom - top < height / 2) {   // or a dark scene, not a film with bars
             left = top = 0;
             right = width;
             bottom = height;
@@ -75,7 +90,7 @@ final class LightColors {
         return out;
     }
 
-    /** The average light of a piece of the picture, with a little more colour: a wall makes everything paler. Light, not
+    /** The average light of a piece of the picture, as it is on the screen. Light, not
      *  the numbers of the pixels: a lamp in the dark is as bright on the wall as it is on the screen. */
     private static int average(int[] pixels, int width, float left, float top, float right, float bottom) {
         int height = pixels.length / width;
@@ -92,8 +107,7 @@ final class LightColors {
         }
         int count = (x1 - x0) * (y1 - y0), out = 0;
         for (int k = 0; k < 3; k++) sum[k] = (float) Math.sqrt(sum[k] / count);
-        float grey = (sum[0] + sum[1] + sum[2]) / 3;
-        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s - grey) * 1.1f)));
+        for (float s : sum) out = out << 8 | Math.min(255, Math.round(s));
         return out;
     }
 

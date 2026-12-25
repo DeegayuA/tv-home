@@ -61,6 +61,7 @@ import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.PixelCopy;
 import android.view.View;
 import android.view.SoundEffectConstants;
 import android.view.ViewGroup;
@@ -193,6 +194,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** A new tile's picture waits until the arrow keys rest, so running along the row loads nothing. */
     private static final long SHELF_SETTLE_MS = 160, SHELF_STAY_MS = 9_000;
     private static final int SHELF_FADE_MS = 400;
+    /** The looks at the screen that are still to come (tellLights). */
+    private static final Object LOOK = new Object();
     private final Runnable shelfLoad = this::loadShelfPicture;
     private final Runnable shelfNext = () -> stepShelf(1);
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
@@ -2312,7 +2315,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             shelfUp = null;
             fadeHeroArt(0f);
             int colour = adapter.ambientColorAt(lastFocused);
-            Lights.of(this).home(LightColors.rich(new int[]{colour, colour, colour}, 3));   // and its neighbours
+            tellLights(LightColors.rich(new int[]{colour, colour, colour}, 3));   // and its neighbours
             return;
         }
         Shelf.Item item = shelfItems.get(shelfIndex);
@@ -2330,12 +2333,39 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (bitmap != null) {
                 shelfUp = item;
                 showShelfPicture(new BitmapDrawable(getResources(), bitmap));
-                if (resumed) Lights.of(this).home(colours);   // else an app is in front by now, with its own colours
+                tellLights(colours);
             } else {
                 fadeHeroArt(0f);   // better none than the picture of another video
             }
             scheduleShelf();
         });
+    }
+
+    /** The lights take their colours from the screen itself: halfway to the next picture, and when it is there. */
+    private void tellLights(int[] instead) {
+        handler.removeCallbacksAndMessages(LOOK);
+        for (int wait : new int[]{SHELF_FADE_MS / 2, SHELF_FADE_MS + 100}) {
+            handler.postAtTime(() -> lookAtScreen(instead), LOOK, SystemClock.uptimeMillis() + wait);
+        }
+    }
+
+    /** @param instead the colours for a TV that does not let an app copy its own window */
+    private void lookAtScreen(int[] instead) {
+        Lights lights = Lights.of(this);
+        if (!resumed || !lights.on()) return;   // else an app is in front by now, with its own colours
+        Bitmap seen = Bitmap.createBitmap(96, 54, Bitmap.Config.ARGB_8888);   // as LightColors
+        try {
+            PixelCopy.request(getWindow(), seen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(seen) : instead;
+                seen.recycle();
+                handler.post(() -> {
+                    if (resumed) lights.live(colours);
+                });
+            }), handler);
+        } catch (IllegalArgumentException e) {   // the window is not drawn yet
+            seen.recycle();
+            lights.live(instead);
+        }
     }
 
     /** Blends from the picture that is up to the next one. */
@@ -3195,6 +3225,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
         if (lunar) lunarDate.setText(Lunar.today(getResources(), lunarOffset));
+        Weather.show(findViewById(R.id.weather));
     }
 
     // ---- race-weekend panel (a theme's race_calendar) -----------------------------------------------

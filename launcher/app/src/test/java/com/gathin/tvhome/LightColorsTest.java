@@ -77,6 +77,15 @@ public class LightColorsTest {
         for (int one : c) assertTrue(Integer.toHexString(one), r(one) > 200 && g(one) < 70 && b(one) < 90);
     }
 
+    @Test public void onlyAFilmHasBars() {
+        int[] pixels = new int[48 * 27];
+        Arrays.fill(pixels, BLACK);
+        for (int i = 48 * 6; i < 48 * 21; i++) pixels[i] = 0xFF4080C0;
+        assertEquals(0x4080C0, LightColors.edges(pixels, 48, true)[5]);   // as it is, not fuller
+        assertEquals(0, LightColors.edges(pixels, 48, false)[5]);         // the edge of the screen is black
+        assertEquals(0x4080C0, LightColors.edges(pixels, 48, false)[Strip.WIDE + Strip.HIGH / 2]);
+    }
+
     @Test public void aTinyPictureIsNoProblem() {
         assertEquals(3, LightColors.rich(new int[3], 3).length);
         assertEquals(3, LightColors.rich(new int[]{WHITE}, 1).length);

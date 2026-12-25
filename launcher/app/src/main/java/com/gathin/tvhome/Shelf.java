@@ -439,7 +439,7 @@ final class Shelf {
     }
 
     /** "LK". The time zone knows the country. The language does not: many TVs run in American English. */
-    private static String country() {
+    static String country() {
         String zone = android.icu.util.TimeZone.getRegion(java.util.TimeZone.getDefault().getID());
         return zone.length() == 2 ? zone : Locale.getDefault().getCountry();   // "001": the TV has only a time, no place
     }

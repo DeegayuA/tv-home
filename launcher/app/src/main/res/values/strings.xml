@@ -163,4 +163,8 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <!-- The weather beside the clock. -->
+    <string name="weather_state">Weather: %1$s</string>
+    <string name="weather_town">Weather in which town?</string>
+    <string name="weather_about">Until you choose one, it is the city of the TV\'s time zone. Only the name of the town is sent, to Open-Meteo.com, where the weather comes from.</string>
 </resources>

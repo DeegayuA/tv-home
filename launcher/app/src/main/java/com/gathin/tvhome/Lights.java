@@ -82,7 +82,7 @@ final class Lights {
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
     static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
     /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
-    static final String FULL_KEY = "lights_full";
+    static final String FULL_KEY = "lights_fullness";
     private static final float[] FULL = {1f, 0.6f, 1.6f};
     /** Learned by itself: the controller, and how its lights were before. */
     private static final String ADDRESS_KEY = "lights_address", NAME_KEY = "lights_name", BEFORE_KEY = "lights_before";
