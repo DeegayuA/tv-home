@@ -1364,6 +1364,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         wallpaperPlayer.stop();
         stopAmbientAnimation();
         hero.animate().cancel();
+        if (heroShown) {   // cut off on the way to the next title, it would stay invisible or keep the old one
+            fillHero(lastFocused, adapter.labelAt(lastFocused));
+            hero.setAlpha(1f);
+            hero.setTranslationX(0f);
+        }
         ambient.animate().cancel();
         heroArt.animate().cancel();
         handler.removeCallbacks(minuteTick);
@@ -2001,9 +2006,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int color = adapter.ambientColorAt(position);
         // The shelf hangs from the bottom of the screen (activity_main.xml), so a longer title grows upwards.
         float y = dockTopInRoot - 40 * density - root.getHeight();
-        // Also when the text is not the tile's: a second Home press stops the fade that was to change it.
-        boolean changed = selectShelf(position)
-                || !(shelfItems.isEmpty() ? label : shelfItems.get(shelfIndex).name).contentEquals(heroName.getText());
+        boolean changed = selectShelf(position);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the

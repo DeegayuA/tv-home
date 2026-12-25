@@ -16,16 +16,10 @@ expect() { # package, what it proves: waits up to six seconds
   for _ in $(seq 1 30); do front | grep -q "$1" && { echo "ok: $2 ($(($(date +%s%3N) - t)) ms)"; return; }; sleep 0.2; done
   fail "$2, but in front is: $(front)"
 }
-# A press on the real button, sent as the virtual TV's own hardware (172 = Home): "input keyevent" goes past the helper
-# that takes the Home button.
-button() { # number, seconds it is held
-  for v in 1 0; do answer=$(timeout 20 adb emu event send "1:$1:$v" 0:0:0 </dev/null); sleep "$2"; done
-  case "$answer" in *OK*) ;; *) echo "::warning::the button was not accepted: $answer";; esac
-}
-home_button() { button 172 0.1; }
+button() { timeout 60 bash "$here/../press.sh" "$@"; }   # a real remote, as far as Android can tell
 
 go_home() {   # for the next picture; whether the button works is tested on its own
-  home_button; for _ in $(seq 1 25); do front | grep -q "$app" && { sleep 1; return; }; sleep 0.2; done
+  button home; for _ in $(seq 1 25); do front | grep -q "$app" && { sleep 1; return; }; sleep 0.2; done
   tv am start -n $app/.MainActivity > /dev/null; sleep 2
 }
 
@@ -77,7 +71,7 @@ key DPAD_UP; sleep 2; shot 03-button
 key DPAD_RIGHT; sleep 2; shot 04-next-episode
 key DPAD_CENTER; sleep 2; expect com.google.android.youtube.tv "OK on the button opens YouTube"
 tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
-home_button; expect "$app" "the Home button brings the home screen back"; sleep 2; shot 05-after-home
+button home; expect "$app" "the Home button brings the home screen back"; sleep 2; shot 05-after-home
 key DPAD_RIGHT DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile opens YouTube"
 tv input keyevent HOME; expect "$app" "when Google's home comes up, this home takes its place"
 # Standby and back, then the screensaver: Home has to end it, although Android never sees the press.
@@ -86,7 +80,7 @@ tv settings put secure screensaver_enabled 1; tv settings put secure screensaver
 tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 3
 awake() { tv dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; }
 [ "$(awake)" = mWakefulness=Dreaming ] || fail "the screensaver does not start: $(awake)"
-shot 05b-screensaver; home_button; sleep 2
+shot 05b-screensaver; button home; sleep 2
 [ "$(awake)" = mWakefulness=Awake ] && echo "ok: the Home button ends the screensaver" || fail "the screensaver stays: $(awake)"
 key DPAD_DOWN DPAD_DOWN; shot 06-all-apps; key BACK; sleep 1; shot 07-after-back
 go_home; i=8
@@ -94,14 +88,14 @@ for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$
 key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
 key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
-button 103 1.5; shot 15b-up-held   # a held Up stops at "Watch on YouTube"
+button up 1500; shot 15b-up-held   # a held Up stops at "Watch on YouTube"
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
 echo "--- 1500 random presses on the remote"
 timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
-home_button; expect "$app" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
+button home; expect "$app" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
 adb logcat -d > "$out/log.txt"
 grep -E "FATAL EXCEPTION|ANR in" -A 12 "$out/log.txt" | grep -A 12 -E "$app|FATAL|ANR" | head -40 > "$out/crashes.txt"
 [ -s "$out/crashes.txt" ] && { cat "$out/crashes.txt"; fail "the log shows a crash"; }
