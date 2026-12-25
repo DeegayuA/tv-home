@@ -133,7 +133,10 @@ You do not have to write code:
 TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
 project would not exist.
 
-- Code: [MIT](LICENSE)
+- Code: [GNU General Public License 3.0](LICENSE). It is free to use, to change and to pass on. Whoever passes on a changed version
+  has to publish its code under the same licence and keep the names of the authors.
+- The parts from CleanYourTV: [MIT](LICENSE-CLEANYOURTV.txt)
+- What you send in a pull request comes under the GPL 3.0 too, and stays yours
 - Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
 - Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
 - Photos: [credits](wallpapers/CREDITS.md)
