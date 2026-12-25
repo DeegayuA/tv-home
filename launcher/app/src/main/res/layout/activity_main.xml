@@ -12,8 +12,7 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <!-- Cinematic top shelf (cinematic_home): the focused dock app's artwork, a few pixels across and
-         stretched over the screen, which softens it like a blur without the cost of one. Hidden otherwise. -->
+    <!-- The picture of a new trailer or episode for the selected tile of the first row (Shelf). -->
     <ImageView
         android:id="@+id/heroArt"
         android:layout_width="match_parent"
@@ -137,6 +136,7 @@
         android:id="@+id/hero"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom|left"
         android:layout_marginStart="68dp"
         android:orientation="vertical"
         android:alpha="0">
@@ -150,9 +150,11 @@
             android:fontFamily="@string/font_light"
             android:letterSpacing="-0.02"
             android:includeFontPadding="false"
-            android:singleLine="true" />
+            android:maxWidth="600dp"
+            android:maxLines="2"
+            android:ellipsize="end" />
 
-        <!-- Cinematic shelf only: when the app was last opened, and the dock position dots. -->
+        <!-- What the video is and whose it is, and one dot per video. -->
         <TextView
             android:id="@+id/heroMeta"
             android:layout_width="wrap_content"
@@ -160,9 +162,9 @@
             android:layout_marginStart="4dp"
             android:layout_marginTop="12dp"
             android:singleLine="true"
-            android:textColor="#B3FFFFFF"
-            android:textSize="15sp"
-            android:fontFamily="@string/font_light"
+            android:textColor="#D9FFFFFF"
+            android:textSize="19sp"
+            android:fontFamily="@string/font_body"
             android:visibility="gone" />
 
         <LinearLayout
@@ -170,9 +172,19 @@
             android:layout_width="wrap_content"
             android:layout_height="6dp"
             android:layout_marginStart="4dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:orientation="horizontal"
             android:visibility="gone" />
+
+        <!-- Plays the trailer or the episode whose picture is up: one press up from the first row. -->
+        <TextView
+            android:id="@+id/heroWatch"
+            style="@style/TopButton"
+            android:layout_marginStart="2dp"
+            android:layout_marginTop="14dp"
+            android:drawableStart="@drawable/ic_play"
+            android:text="@string/watch"
+            android:visibility="invisible" />
     </LinearLayout>
 
     <LinearLayout

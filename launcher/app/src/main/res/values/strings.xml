@@ -154,6 +154,7 @@
     <string name="race_countdown_days">%1$dd %2$dh</string>
     <!-- Cinematic top shelf (cinematic_home): the line under the focused dock app's name; %1$s is when it was
          last opened, e.g. "5 minutes ago" or "yesterday, 9:40 pm". -->
+    <string name="watch" translatable="false">Watch on YouTube</string>
     <string name="last_opened">Last opened %1$s</string>
     <!-- game_day: a game on now, in the race panel. -->
     <string name="game_live">Live now</string>

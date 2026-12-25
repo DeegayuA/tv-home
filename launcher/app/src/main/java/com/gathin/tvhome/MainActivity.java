@@ -28,6 +28,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.TransitionDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
@@ -89,6 +90,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -168,10 +170,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean heroDotsShown = true;
     /** The artwork's opacity behind the cinematic shelf (config.xml cinematic_art); 0 leaves it out. */
     private float heroArtAlpha = 0.5f;
-    /** Softened artwork per app (HeroArt, about 5 KB each), made the first time its dock tile is focused. */
-    private final Map<String, Bitmap> heroArtCache = new HashMap<>();
-    /** The app whose artwork heroArt shows, so focusing it again only fades it back in. */
-    private String heroArtKey;
+    /** The trailers and episodes behind the first row (Shelf), and the button that plays the one showing. */
+    private Shelf shelf;
+    private TextView heroWatch;
+    /** The tile the pictures belong to, its videos (empty when it has none) and which of them is showing. */
+    private String shelfTile;
+    private List<Shelf.Item> shelfItems = Collections.emptyList();
+    private int shelfIndex;
+    /** The video whose picture is up. */
+    private Shelf.Item shelfUp;
+    /** A new tile's picture waits until the arrow keys rest, so running along the row loads nothing. */
+    private static final long SHELF_SETTLE_MS = 160, SHELF_STAY_MS = 9_000;
+    private static final int SHELF_FADE_MS = 400;
+    private final Runnable shelfLoad = this::loadShelfPicture;
+    private final Runnable shelfNext = () -> stepShelf(1);
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
     private int glassAccent;
     private int ambientColor = -1;
@@ -457,6 +469,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (festive) updateWifiLabel();
             sky.update();
             wallpaperPlayer.update();
+            shelf.refresh();
             handler.postDelayed(this, MINUTE_MS);
         }
     };
@@ -552,6 +565,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cinematicWhiteFocus = cfg.cinematicWhiteFocus;
         heroArtAlpha = cfg.cinematicArt / 100f;
         if (cinematic) setUpCinematicShelf(cfg.cinematicScrim);
+        setUpShelf();
         // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
         // still follows the dock.
         if (!cfg.dockTitle) hero.setVisibility(View.GONE);
@@ -1159,9 +1173,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLiveTvAfterBoot()) return;
         updateGreeting();
         updatePanel();
-        // Back from an app opened from its tile, focus is still on that tile, so the cinematic "Last opened" line kept
-        // the time from before this launch ("2 days ago" right after opening it). Refresh it.
-        if (cinematic && heroMeta != null && lastFocused >= 0 && lastFocused < adapter.appCount()) updateHeroMeta(lastFocused);
+        shelf.refresh();
+        scheduleShelf();   // the pictures go on where they stopped
         // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
         // when the network or the inputs change, so this refresh only catches anything missed. Its binder calls
         // (about 7 ms on a TCL C755, most of it WifiManager.getConnectionInfo) would hold up the first frame back
@@ -1247,8 +1260,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             heroShown = false;
             hero.setAlpha(0f);
             ambient.setAlpha(0f);
-            heroArt.animate().cancel();
-            heroArt.setAlpha(0f);
         }
         if (rebuild) reloadTiles();
         if (animate && entrance && animations && !reducedMotion) {
@@ -1296,9 +1307,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
         final List<Cards.Card> none = Collections.emptyList();
-        // An updated app may bring new artwork; the backdrop is cheap to make again.
-        heroArtCache.clear();
-        heroArtKey = null;
         // One LEANBACK query for both the tiles and the card checks.
         final List<ResolveInfo> leanback = getPackageManager().queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
@@ -1350,6 +1358,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         RemoteKeys.release(this);
         cancelHoldOk();
         root.removeCallbacks(showIdleClock);
+        handler.removeCallbacks(shelfLoad);
+        handler.removeCallbacks(shelfNext);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
         stopAmbientAnimation();
@@ -1403,8 +1413,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
-        heroArtCache.clear();
-        heroArtKey = null;
+        heroArt.setImageDrawable(null);
+        shelfTile = null;
+        shelfUp = null;
         wallpaperPlayer.releaseForMemoryPressure();
         tileRefresh.invalidate();
     }
@@ -1452,6 +1463,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             waitingForStorage = false;
         }
         wallpaperPlayer.close();
+        shelf.close();
         ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);   // as registered
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) tim.unregisterCallback(inputCallback);
@@ -1985,9 +1997,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void showHero(int position, float dockTopInRoot) {
         String label = adapter.labelAt(position);
         int color = adapter.ambientColorAt(position);
-        float y = dockTopInRoot - 14 * density - 26 * density - hero.getHeight();
-        boolean changed = !label.contentEquals(heroName.getText());
-        if (cinematic && heroArtAlpha > 0f) showHeroArt(position);
+        // The shelf hangs from the bottom of the screen (activity_main.xml), so a longer title grows upwards.
+        float y = dockTopInRoot - 40 * density - root.getHeight();
+        boolean changed = selectShelf(position);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
@@ -1995,7 +2007,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             hero.animate().cancel();
             ambient.animate().cancel();
             fillHero(position, label);
-            hero.setY(y);
+            hero.setTranslationY(y);
             hero.setTranslationX(0f);
             hero.setAlpha(1f);
             if (ambientGlow) {
@@ -2011,7 +2023,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             hero.animate().cancel();
             ambient.animate().cancel();
             fillHero(position, label);
-            hero.setY(y);
+            hero.setTranslationY(y);
             hero.setTranslationX(0f);
             hero.animate().alpha(1f).setDuration(260).start();
             if (ambientGlow) {
@@ -2023,7 +2035,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (advancedEffects) hero.animate().cancel();
             hero.animate().alpha(0f).translationX(-12 * density).setDuration(120).withEndAction(() -> {
                 fillHero(position, label);
-                hero.setY(y);
+                hero.setTranslationY(y);
                 hero.setTranslationX(12 * density);
                 hero.animate().alpha(1f).translationX(0f).setDuration(200).start();
             }).start();
@@ -2040,7 +2052,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }).start();
             }
         } else {
-            hero.setY(y);
+            hero.setTranslationY(y);
             // onPause cancels the fade-ins, and a second Home during one lands on the same tile, which starts none:
             // finish them, or the shelf and the glow stay dim until focus moves to another app.
             if (hero.getAlpha() < 1f) hero.animate().alpha(1f).setDuration(260).start();
@@ -2050,12 +2062,140 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    /** The shelf's text for this dock app: its name and, on the cinematic shelf, "Last opened" and the dots. */
+    /** The shelf's text: the video that is showing, or just the tile's name when it has none. */
     private void fillHero(int position, String label) {
-        heroName.setText(label);
-        if (!cinematic) return;
-        updateHeroMeta(position);
-        updateHeroDots(position);
+        boolean video = !shelfItems.isEmpty();
+        heroName.setText(video ? shelfItems.get(shelfIndex).name : label);
+        heroWatch.setVisibility(video ? View.VISIBLE : View.INVISIBLE);
+        if (video) {
+            heroMeta.setText(shelfItems.get(shelfIndex).note);
+            heroMeta.setVisibility(View.VISIBLE);
+        } else {
+            updateHeroMeta(position);
+        }
+        updateHeroDots();
+    }
+
+    // ---- pictures above the first row (Shelf) ----------------------------------------------------
+
+    private void setUpShelf() {
+        shelf = new Shelf(this, this::shelfChanged);
+        heroWatch = findViewById(R.id.heroWatch);
+        heroWatch.setOnClickListener(v -> {
+            if (shelfItems.isEmpty()) return;
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + shelfItems.get(shelfIndex).id))
+                    .setPackage("com.google.android.youtube.tv"));
+        });
+        heroWatch.setOnFocusChangeListener((v, focused) -> scheduleShelf());
+        heroWatch.setOnKeyListener((v, code, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (event.getRepeatCount() == 0) stepShelf(code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    firstTopButton().requestFocus();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    focusTile(lastFocused);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+    }
+
+    /** Turns to this tile's pictures; false when they are already up. */
+    private boolean selectShelf(int position) {
+        String tile = adapter.packageAt(position);
+        boolean changed = !Objects.equals(tile, shelfTile);
+        if (changed) {
+            shelfTile = tile;
+            shelfItems = shelf.items(tile);
+            shelfIndex = 0;
+        }
+        handler.removeCallbacks(shelfNext);
+        handler.removeCallbacks(shelfLoad);
+        handler.postDelayed(shelfLoad, SHELF_SETTLE_MS);
+        return changed;
+    }
+
+    /** The next picture in a while. Not while the button is selected: OK plays what the eye saw. */
+    private void scheduleShelf() {
+        handler.removeCallbacks(shelfNext);
+        if (resumed && heroShown && !heroWatch.isFocused()) handler.postDelayed(shelfNext, SHELF_STAY_MS);
+    }
+
+    private void loadShelfPicture() {
+        if (shelfItems.isEmpty()) {
+            shelfUp = null;
+            fadeHeroArt(0f);
+            return;
+        }
+        Shelf.Item item = shelfItems.get(shelfIndex);
+        if (item.equals(shelfUp)) {   // back from an app: it is still there
+            fadeHeroArt(heroArtAlpha);
+            scheduleShelf();
+            return;
+        }
+        shelf.picture(item, bitmap -> {
+            // The arrow keys may have moved on while the picture was read.
+            if (isDestroyed() || !heroShown || shelfItems.isEmpty() || shelfItems.get(shelfIndex) != item) return;
+            if (bitmap != null) {
+                shelfUp = item;
+                showShelfPicture(new BitmapDrawable(getResources(), bitmap));
+            }
+            scheduleShelf();
+        });
+    }
+
+    /** Blends from the picture that is up to the next one. */
+    private void showShelfPicture(Drawable next) {
+        Drawable now = heroArt.getDrawable();
+        if (now instanceof TransitionDrawable) now = ((TransitionDrawable) now).getDrawable(1);
+        if (now == null || heroArt.getAlpha() == 0f || !animations || reducedMotion) {
+            heroArt.setImageDrawable(next);
+        } else {
+            TransitionDrawable blend = new TransitionDrawable(new Drawable[]{now, next});
+            heroArt.setImageDrawable(blend);
+            blend.startTransition(SHELF_FADE_MS);
+            // Afterwards only the new picture: the pair would go on drawing, and holding, both.
+            handler.postDelayed(() -> {
+                if (heroArt.getDrawable() == blend) heroArt.setImageDrawable(next);
+            }, SHELF_FADE_MS + 100);
+        }
+        fadeHeroArt(heroArtAlpha);
+    }
+
+    private void fadeHeroArt(float alpha) {
+        heroArt.animate().cancel();
+        if (animations && !reducedMotion) heroArt.animate().alpha(alpha).setDuration(SHELF_FADE_MS).start();
+        else heroArt.setAlpha(alpha);
+    }
+
+    /** The next or the previous video of the selected tile. */
+    private void stepShelf(int by) {
+        if (!heroShown || shelfItems.size() < 2) return;
+        shelfIndex = Math.floorMod(shelfIndex + by, shelfItems.size());
+        fillHero(lastFocused, adapter.labelAt(lastFocused));
+        if (animations && !reducedMotion) for (View text : new View[]{heroName, heroMeta}) {
+            text.setAlpha(0f);
+            text.animate().alpha(1f).setDuration(SHELF_FADE_MS).start();
+        }
+        loadShelfPicture();
+    }
+
+    /** New videos arrived. The one that is showing stays, unless it is gone or there was none. */
+    private void shelfChanged() {
+        if (isDestroyed() || shelfTile == null) return;
+        Shelf.Item showing = shelfItems.isEmpty() ? null : shelfItems.get(shelfIndex);
+        shelfItems = shelf.items(shelfTile);
+        int at = shelfItems.indexOf(showing);
+        shelfIndex = Math.max(0, at);
+        if (!heroShown) return;
+        fillHero(lastFocused, adapter.labelAt(lastFocused));
+        if (at < 0 && resumed) loadShelfPicture();
     }
 
     // ---- cinematic shelf -------------------------------------------------------------------------
@@ -2065,8 +2205,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * scrimPercent of its strength (cinematic_scrim). cinematic_art 0 leaves the artwork out, 0 percent the scrim.
      */
     private void setUpCinematicShelf(int scrimPercent) {
-        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 68f);
-        heroName.setLetterSpacing(-0.025f);
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f);
         heroMeta.setVisibility(View.INVISIBLE);   // keeps its height, so the name does not jump when it fills in
         heroDots.setVisibility(heroDotsShown ? View.VISIBLE : View.GONE);
         heroArt.setVisibility(heroArtAlpha > 0f ? View.VISIBLE : View.GONE);
@@ -2092,47 +2231,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         Paint paint = new Paint();
         paint.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0,
-                new int[]{0xD1060406, 0x59060406, 0x00060406}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
+                new int[]{0xB3060406, 0x66060406, 0x00060406}, new float[]{0f, 0.36f, 0.7f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
+        // A little shade behind the clock, none over the middle of the picture, most of it behind the tiles.
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
-                Shader.TileMode.CLAMP));
+                new int[]{0x80060406, 0x00060406, 0x00060406, 0x99060406, 0xE6060406},
+                new float[]{0f, 0.22f, 0.4f, 0.68f, 0.9f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         BitmapDrawable scrim = new BitmapDrawable(getResources(), bmp);
         scrim.setGravity(Gravity.FILL);
         return scrim;
-    }
-
-    /** Swaps the backdrop to this app's artwork: fade out, swap, fade in, the way the shelf's name changes. */
-    private void showHeroArt(int position) {
-        String key = adapter.keyAt(position);
-        if (key == null) return;
-        heroArt.animate().cancel();
-        if (key.equals(heroArtKey)) {
-            fadeHeroArt(420);
-            return;
-        }
-        Bitmap art = heroArtCache.get(key);
-        if (art == null) {
-            art = HeroArt.from(adapter.artworkAt(position));
-            if (art != null) heroArtCache.put(key, art);
-        }
-        heroArtKey = key;
-        final Bitmap next = art;
-        if (!animations || reducedMotion || heroArt.getAlpha() == 0f) {
-            heroArt.setImageBitmap(next);
-            fadeHeroArt(600);
-            return;
-        }
-        heroArt.animate().alpha(0f).setDuration(140).withEndAction(() -> {
-            heroArt.setImageBitmap(next);
-            heroArt.animate().alpha(heroArtAlpha).setDuration(420).start();
-        }).start();
-    }
-
-    private void fadeHeroArt(int ms) {
-        if (!animations) heroArt.setAlpha(heroArtAlpha);
-        else heroArt.animate().alpha(heroArtAlpha).setDuration(reducedMotion ? Math.min(ms, Motion.REDUCED_MS) : ms).start();
     }
 
     /** "Last opened yesterday, 9:40 PM", the time in white; nothing (but the same height) when it was never seen. */
@@ -2151,10 +2259,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroMeta.setVisibility(View.VISIBLE);
     }
 
-    /** One dot per dock app, the focused one drawn long and white. Hebrew docks start on the right, so do the dots. */
-    private void updateHeroDots(int position) {
+    /** One dot per video of the selected tile, the one showing drawn long and white. */
+    private void updateHeroDots() {
         if (!heroDotsShown) return;
-        int count = Math.min(adapter.dockFilled(), COLUMNS);
+        int count = shelfItems.size();
         heroDots.setVisibility(count > 1 ? View.VISIBLE : View.INVISIBLE);
         if (heroDots.getChildCount() != count) {
             heroDots.removeAllViews();
@@ -2169,8 +2277,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         for (int i = 0; i < count; i++) {
-            View dot = heroDots.getChildAt(rtlAppGrid ? count - 1 - i : i);
-            boolean on = i == position;
+            View dot = heroDots.getChildAt(i);
+            boolean on = i == shelfIndex;
             ((GradientDrawable) dot.getBackground()).setColor(on ? 0xFFFFFFFF : 0x4DFFFFFF);
             ViewGroup.LayoutParams lp = dot.getLayoutParams();
             int w = (int) ((on ? 20 : 6) * density);
@@ -2268,8 +2376,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         hero.setAlpha(0f);
-        heroArt.animate().cancel();
-        heroArt.setAlpha(0f);
+        handler.removeCallbacks(shelfLoad);
+        handler.removeCallbacks(shelfNext);
+        fadeHeroArt(0f);
+        heroWatch.setVisibility(View.INVISIBLE);
         heroShown = false;
         if (!ambientGlow) return;
         if (!animations || reducedMotion) {
@@ -2545,7 +2655,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position < COLUMNS) return false;          // dock row: let focus move to the top bar
+            // The first row: up to the button that plays the video, or to the top bar when the tile has none.
+            if (position < COLUMNS) {
+                if (heroWatch.getVisibility() != View.VISIBLE || !heroWatch.requestFocus()) return false;
+                grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                return true;
+            }
             target = position - COLUMNS;
         } else {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
