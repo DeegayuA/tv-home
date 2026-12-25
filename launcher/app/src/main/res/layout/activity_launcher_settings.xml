@@ -22,6 +22,14 @@
             android:textSize="34sp" />
 
         <TextView
+            android:id="@+id/version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#FFACB8C1"
+            android:textSize="18sp" />
+
+        <TextView
             android:id="@+id/editChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="28dp"
@@ -91,7 +99,7 @@
             android:layout_marginTop="8dp"
             android:text="@string/advanced_effects_warning"
             android:textColor="#FFACB8C1"
-            android:textSize="14sp" />
+            android:textSize="18sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -196,7 +204,7 @@
             android:layout_marginTop="7dp"
             android:text="@string/follow_theme_hint"
             android:textColor="#FFACB8C1"
-            android:textSize="14sp" />
+            android:textSize="18sp" />
 
         <TextView
             android:id="@+id/defaultHomeChoice"
@@ -210,7 +218,7 @@
             android:layout_marginTop="7dp"
             android:text="@string/home_settings_help"
             android:textColor="#FFACB8C1"
-            android:textSize="14sp" />
+            android:textSize="18sp" />
 
         <TextView
             android:id="@+id/tvSettingsChoice"
@@ -218,12 +226,5 @@
             android:layout_marginTop="18dp"
             android:text="@string/tv_settings" />
 
-        <TextView
-            android:id="@+id/version"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:textColor="#FFACB8C1"
-            android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>
