@@ -15,21 +15,44 @@
     <!-- Between the picture and the clock LofiDream puts the videos (LofiVideo). -->
 
     <!-- All scenes are calm in this corner. LofiDream moves the clock a little every minute. -->
-    <TextClock
-        android:id="@+id/lofiClock"
+    <LinearLayout
+        android:id="@+id/lofiCorner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="44dp"
         android:layout_marginTop="30dp"
-        android:format12Hour="h:mm"
-        android:format24Hour="HH:mm"
-        android:textColor="#E6FFFFFF"
-        android:textSize="60sp"
-        android:fontFamily="@string/font_extralight"
-        android:letterSpacing="-0.02"
-        android:shadowColor="#99000000"
-        android:shadowRadius="14"
-        android:includeFontPadding="false" />
+        android:orientation="vertical">
+
+        <TextClock
+            android:id="@+id/lofiClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="h:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="#E6FFFFFF"
+            android:textSize="60sp"
+            android:fontFamily="@string/font_extralight"
+            android:letterSpacing="-0.02"
+            android:shadowColor="#99000000"
+            android:shadowRadius="14"
+            android:includeFontPadding="false" />
+
+        <!-- "25° Colombo", see Weather. -->
+        <TextView
+            android:id="@+id/lofiWeather"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="6dp"
+            android:drawablePadding="9dp"
+            android:textColor="#E6FFFFFF"
+            android:textSize="22sp"
+            android:fontFamily="@string/font_regular"
+            android:shadowColor="#99000000"
+            android:shadowRadius="10"
+            android:includeFontPadding="false"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/lofiBar"

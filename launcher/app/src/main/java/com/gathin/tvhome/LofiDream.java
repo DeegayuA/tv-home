@@ -18,12 +18,12 @@ import java.util.Arrays;
  */
 public class LofiDream extends DreamService {
     /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
-    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all";
+    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all", WEATHER = "weather";
     /** The drawn ones, the kinds of videos (VIDEOS), all videos, all drawn ones. */
-    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, "colours", "calm", "oled", "nature", "city", "drive", "ocean", "space",
+    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", WEATHER, VIDEO, "colours", "calm", "oled", "nature", "city", "drive", "ocean", "space",
             "fireplace", "cartoon", "videos", ALL}, SOUNDS = {"off", "nature", "music"};
     static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
-            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofivideo_colours, R.string.lofivideo_calm,
+            R.string.lofi_fire, R.string.lofi_weather, R.string.lofivideo_name, R.string.lofivideo_colours, R.string.lofivideo_calm,
             R.string.lofivideo_oled, R.string.lofivideo_nature, R.string.lofivideo_city,
             R.string.lofivideo_drive, R.string.lofivideo_ocean, R.string.lofivideo_space, R.string.lofivideo_fireplace,
             R.string.lofivideo_cartoon, R.string.lofivideo_all, R.string.lofi_all};
@@ -114,6 +114,8 @@ public class LofiDream extends DreamService {
         private int minutes, pressed;
         /** drawing: AmbientView runs. missing: the videos were chosen, and none plays. */
         private boolean running, drawing, missing;
+        private boolean told;
+        private final TextView weather;
 
         /** @param leave closes the screen saver */
         Show(Window window, Runnable leave) {
@@ -123,17 +125,19 @@ public class LofiDream extends DreamService {
             settings = root.getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE);
             ClockFormat.apply(root, Config.load(root.getContext()).clockFormat);
             refresh = new ClockRefresh(root);
-            clock = root.findViewById(R.id.lofiClock);
+            clock = root.findViewById(R.id.lofiCorner);
+            weather = root.findViewById(R.id.lofiWeather);
             bar = root.findViewById(R.id.lofiBar);
             name = root.findViewById(R.id.lofiScene);
             lights = Lights.of(root.getContext());
             picture = root.findViewById(R.id.lofiPicture);
-            picture.setColours(lights::home);   // not scene(): that is for a video in an app, and Home ignores it
+            picture.setColours(this::tell);
             picture.setScaleX(1 + PICTURE_MOVES);
             picture.setScaleY(1 + PICTURE_MOVES);
             sounds = new AmbientSound(root.getContext());
             scene = Math.max(0, Arrays.asList(SCENES).indexOf(settings.getString(SCENE_KEY, "rain")));
             sound = Math.max(0, Arrays.asList(SOUNDS).indexOf(settings.getString(SOUND_KEY, "off")));
+            if (SCENES[scene].equals(WEATHER) && !settings.contains(SOUND_KEY)) sound = SOUNDS.length - 1;   // music
             lastSound = sound > 0 ? sound
                     : Math.max(1, Arrays.asList(SOUNDS).indexOf(settings.getString(LAST_SOUND_KEY, "nature")));
         }
@@ -141,6 +145,8 @@ public class LofiDream extends DreamService {
         void start() {
             if (running) return;
             running = true;
+            told = false;
+            showWeather();
             lights.saver(true);
             refresh.start();
             clock.postDelayed(minute, MINUTE_MS);
@@ -318,7 +324,26 @@ public class LofiDream extends DreamService {
         private void hear() {
             if (video != null) video.sound(sound != 0);
             if (sound == 0) sounds.stop();
-            else if (video == null) sounds.play(AmbientView.SCENES[shown], SOUNDS[sound]);
+            else if (video == null) sounds.play(heard(), SOUNDS[sound]);
+        }
+
+        /** The weather sounds like the rain, or like a quiet evening. */
+        private String heard() {
+            String scene = AmbientView.SCENES[shown];
+            return !scene.equals(WEATHER) ? scene : Weather.sky(root.getContext())[1] > 0 ? "rain" : "lanterns";
+        }
+
+        /** Beside the clock, and in the scene. */
+        private void showWeather() {
+            Weather.show(weather);
+            picture.setWeather(Weather.sky(root.getContext()));
+        }
+
+        /** The first colours as Home does: they light up dark lights. The next ones follow the picture at once. */
+        private void tell(int[] colours) {
+            if (told) lights.live(colours);
+            else lights.home(colours);
+            told = true;
         }
 
         private void setName() {
@@ -356,6 +381,7 @@ public class LofiDream extends DreamService {
             float dp = CLOCK_MOVES_DP * root.getResources().getDisplayMetrics().density;
             clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
             if (drawing) wander();
+            showWeather();
             boolean all = SCENES[scene].equals(ALL);
             if (!all && !missing || ++minutes % SCENE_MINUTES != 0) return;
             if (all) {

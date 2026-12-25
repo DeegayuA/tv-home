@@ -304,7 +304,7 @@ final class TubeColours {
         }
         Story story = story();
         if (story == null) return;
-        long at = playing.positionMs() + EARLY_MS;
+        long at = Math.max(0, playing.positionMs() + EARLY_MS + Lights.early);
         load(story, story.at(at));
         load(story, story.at(at + AHEAD_MS));
         int[] colours = story.moment(at);

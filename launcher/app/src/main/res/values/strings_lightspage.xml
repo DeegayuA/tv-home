@@ -25,7 +25,7 @@
     <string name="lightspage_move_flow">Flowing colours</string>
     <string name="lightspage_move_sparkle">Sparkles</string>
     <string name="lightspage_move_still">Still</string>
-    <string name="lightspage_speed">Smoothness</string>
+    <string name="lightspage_speed">Updates</string>
     <string name="lightspage_speed_about">By itself: up to 60 a second, and less while a 4K film needs the TV.</string>
     <string name="lightspage_speed_says">How often the LEDs change.</string>
     <string name="lightspage_speed_auto">By itself</string>
@@ -155,4 +155,20 @@
         <item name="android:duplicateParentState">true</item>
         <item name="android:accessibilityLiveRegion">polite</item>
     </style>
+    <string name="lightspage_soft">Smoothness</string>
+    <string name="lightspage_soft_about">How long the lights take from one colour to the next.</string>
+    <string name="lightspage_soft_says">How softly the colours change.</string>
+    <string name="lightspage_soft_once">At once</string>
+    <string name="lightspage_soft_soft">Soft</string>
+    <string name="lightspage_soft_very">Very soft</string>
+    <string name="lightspage_early">Timing</string>
+    <string name="lightspage_early_about">For videos and films. If the light comes too late, choose earlier.</string>
+    <string name="lightspage_early_says">When the light changes, against the picture.</string>
+    <string name="lightspage_early_same">With the picture</string>
+    <string name="lightspage_early_200">0.2 seconds earlier</string>
+    <string name="lightspage_early_500">0.5 seconds earlier</string>
+    <string name="lightspage_early_1000">1 second earlier</string>
+    <string name="lightspage_late_1000">1 second later</string>
+    <string name="lightspage_late_500">0.5 seconds later</string>
+    <string name="lightspage_late_200">0.2 seconds later</string>
 </resources>

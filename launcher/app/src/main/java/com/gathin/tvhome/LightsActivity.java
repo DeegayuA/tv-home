@@ -187,6 +187,13 @@ public final class LightsActivity extends Activity {
         full = new Row(R.id.lightsFull, R.drawable.lights_bulb, R.string.lightspage_full_about, null).names(Lights.FULL_KEY,
                 R.string.lightspage_full_natural, R.string.lightspage_full_soft, R.string.lightspage_full_strong);
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
+        new Row(R.id.lightsSoft, R.drawable.lights_video, R.string.lightspage_soft_about, null).names(Lights.SOFT_KEY,
+                R.string.lightspage_speed_auto, R.string.lightspage_soft_once, R.string.lightspage_soft_soft,
+                R.string.lightspage_soft_very);
+        new Row(R.id.lightsEarly, R.drawable.lights_video, R.string.lightspage_early_about, null).names(Lights.EARLY_KEY,
+                R.string.lightspage_early_same, R.string.lightspage_early_200, R.string.lightspage_early_500,
+                R.string.lightspage_early_1000, R.string.lightspage_late_1000, R.string.lightspage_late_500,
+                R.string.lightspage_late_200);
         speed = new Row(R.id.lightsSpeed, R.drawable.lights_video, R.string.lightspage_speed_about, null);
         strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null).names(Lights.RANGE_KEY,
                 R.string.lightspage_strong_auto, R.string.lightspage_strong_sdr, R.string.lightspage_strong_hdr);
@@ -459,6 +466,7 @@ public final class LightsActivity extends Activity {
         if (selected == move) return R.string.lightspage_move_says;
         if (selected == follow) return R.string.lightspage_follow_says;
         if (selected == byTime) return R.string.lightspage_by_time_says;
+        if (selected.names != null) return Lights.SOFT_KEY.equals(selected.number) ? R.string.lightspage_soft_says : R.string.lightspage_early_says;
         // Where the picture is not among the choices, the page says why.
         boolean hidden = look == Look.SOUND && !Arrays.asList(selected.looks).contains(Look.PICTURE);
         return hidden ? R.string.lightspage_sound_only_says : look.says;

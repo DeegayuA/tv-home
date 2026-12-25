@@ -93,6 +93,10 @@ final class Lights {
      *  a picture leaves them off. Kept in the settings, as the TV may end this app in standby. */
     private static final String DARK_KEY = "lights_dark";
     /** A picture sends its colours after this time: walking along the tiles is one message, not ten. */
+    /** How soon a change comes, against the moment of the video that the player tells: in ms, by the choice. */
+    static final String SOFT_KEY = "lights_soft", EARLY_KEY = "lights_early";
+    static final int[] EARLY = {0, 200, 500, 1_000, -1_000, -500, -200};
+    static volatile int early;
     private static final long PICTURE_MS = 600L;
     /** The controller goes dark by itself after ALONE minutes: no light burns all night because the TV has lost its power
      *  or the Wi-Fi. While the TV is on it says so every few minutes. */
@@ -527,6 +531,8 @@ final class Lights {
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         if (source.equals(FILMS)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
+        Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
+        early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
         if (source.equals(GAMES) && game != null) colours = game;

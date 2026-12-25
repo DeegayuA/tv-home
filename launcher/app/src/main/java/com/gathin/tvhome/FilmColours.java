@@ -124,7 +124,7 @@ final class FilmColours {
             main.postAtTime(step, settled);
             return;
         }
-        long at = track.positionMs() + EARLY_MS;
+        long at = Math.max(0, track.positionMs() + EARLY_MS + Lights.early);
         if (!film.busy) {
             film.busy = true;
             worker.execute(() -> {

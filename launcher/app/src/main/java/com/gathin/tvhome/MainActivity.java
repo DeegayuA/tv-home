@@ -194,8 +194,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** A new tile's picture waits until the arrow keys rest, so running along the row loads nothing. */
     private static final long SHELF_SETTLE_MS = 160, SHELF_STAY_MS = 9_000;
     private static final int SHELF_FADE_MS = 400;
-    /** The looks at the screen that are still to come (tellLights). */
-    private static final Object LOOK = new Object();
+    /** After a press or a new picture the lights follow the screen for LOOK_MS (tellLights). */
+    private static final long LOOK_MS = 1_500, LOOK_EVERY_MS = 60;
+    private final Bitmap screenSeen = Bitmap.createBitmap(96, 54, Bitmap.Config.ARGB_8888);   // as LightColors
+    private int[] insteadOfScreen;
+    private long lookUntil;
+    private boolean looking;
     private final Runnable shelfLoad = this::loadShelfPicture;
     private final Runnable shelfNext = () -> stepShelf(1);
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
@@ -1403,6 +1407,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     public void onUserInteraction() {
         super.onUserInteraction();
+        if (resumed) tellLights(null);
         restartIdleClock();
     }
 
@@ -2351,30 +2356,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
-    /** The lights take their colours from the screen itself: halfway to the next picture, and when it is there. */
+    /** The lights take their colours from the screen itself, as long as something moves on it.
+     *  @param instead the colours for a TV that does not let an app copy its own window, or null */
     private void tellLights(int[] instead) {
-        handler.removeCallbacksAndMessages(LOOK);
-        for (int wait : new int[]{SHELF_FADE_MS / 2, SHELF_FADE_MS + 100}) {
-            handler.postAtTime(() -> lookAtScreen(instead), LOOK, SystemClock.uptimeMillis() + wait);
-        }
+        if (instead != null) insteadOfScreen = instead;
+        lookUntil = SystemClock.uptimeMillis() + LOOK_MS;
+        if (!looking) lookAtScreen();
     }
 
-    /** @param instead the colours for a TV that does not let an app copy its own window */
-    private void lookAtScreen(int[] instead) {
+    private void lookAtScreen() {
         Lights lights = Lights.of(this);
-        if (!resumed || !lights.on()) return;   // else an app is in front by now, with its own colours
-        Bitmap seen = Bitmap.createBitmap(96, 54, Bitmap.Config.ARGB_8888);   // as LightColors
+        looking = resumed && lights.on() && SystemClock.uptimeMillis() < lookUntil;   // else an app has its own colours
+        if (!looking) return;
         try {
-            PixelCopy.request(getWindow(), seen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
-                int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(seen) : instead;
-                seen.recycle();
+            PixelCopy.request(getWindow(), screenSeen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(screenSeen) : insteadOfScreen;
                 handler.post(() -> {
-                    if (resumed) lights.live(colours);
+                    if (resumed && colours != null) lights.live(colours);
+                    handler.postDelayed(this::lookAtScreen, LOOK_EVERY_MS);
                 });
             }), handler);
         } catch (IllegalArgumentException e) {   // the window is not drawn yet
-            seen.recycle();
-            lights.live(instead);
+            handler.postDelayed(this::lookAtScreen, LOOK_EVERY_MS);
         }
     }
 

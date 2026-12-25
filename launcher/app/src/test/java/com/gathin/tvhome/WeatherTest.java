@@ -26,4 +26,14 @@ public class WeatherTest {
         assertEquals(R.drawable.weather_snow, Weather.picture(85, true));
         assertEquals(R.drawable.weather_storm, Weather.picture(95, true));
     }
+
+    @Test public void theScreenSaverDrawsWhatIsOutside() {
+        assertEquals(0, Weather.sky(0, true)[0], 0);     // no cloud
+        assertEquals(1, Weather.sky(65, true)[1], 0);    // rain
+        assertEquals(1, Weather.sky(73, false)[2], 0);   // snow
+        assertEquals(1, Weather.sky(95, true)[3], 0);    // thunder
+        assertEquals(0, Weather.sky(3, false)[4], 0);    // night
+        assertEquals(1, Weather.sky(45, true)[5], 0);    // fog
+        for (int code = 0; code < 100; code++) assertEquals(6, Weather.sky(code, true).length);
+    }
 }

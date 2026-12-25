@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
 import java.util.TimeZone;
 
 /**
@@ -82,6 +83,17 @@ final class Weather {
         });
     }
 
+    /** The sky outside now. Not known: a clear one, by the clock. */
+    static float[] sky(Context context) {
+        SharedPreferences known = context.getSharedPreferences("weather", Context.MODE_PRIVATE);
+        long age = System.currentTimeMillis() - known.getLong("at", 0);
+        if (age >= 0 && age < OLD_MS && !known.getString("text", "").isEmpty()) {
+            return sky(known.getInt("code", 0), known.getBoolean("day", true));
+        }
+        int hour = LocalTime.now().getHour();
+        return sky(0, hour >= 6 && hour < 18);
+    }
+
     private static JSONObject ask(String place) throws IOException, JSONException {
         JSONArray towns = get(TOWN + URLEncoder.encode(place, "UTF-8")).optJSONArray("results");
         if (towns == null || towns.length() == 0) return null;
@@ -108,6 +120,16 @@ final class Weather {
     static String city(String zone) {
         if (!zone.contains("/") || zone.startsWith("Etc/")) return "";
         return zone.substring(zone.lastIndexOf('/') + 1).replace('_', ' ');
+    }
+
+    /** What the screen saver draws: clouds, rain, snow, thunder, day, fog, each from 0 to 1. */
+    static float[] sky(int code, boolean day) {
+        float light = day ? 1 : 0;
+        if (code >= 95) return new float[]{1, 1, 0, 1, light, 0};
+        if (code >= 71 && code <= 77 || code == 85 || code == 86) return new float[]{0.9f, 0, 1, 0, light, 0.2f};
+        if (code >= 51) return new float[]{0.95f, code <= 57 ? 0.4f : code == 61 || code == 80 ? 0.7f : 1, 0, 0, light, 0};
+        if (code >= 45) return new float[]{0.7f, 0, 0, 0, light, 1};
+        return new float[]{new float[]{0, 0.3f, 0.5f, 0.85f}[Math.max(0, Math.min(3, code))], 0, 0, 0, light, 0};
     }
 
     static String degrees(double warm) {

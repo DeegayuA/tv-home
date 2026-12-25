@@ -30,6 +30,9 @@ final class Strip {
      cent, as they are for most strips; MatchActivity changes them. */
     static final int[] EVEN = {100, 96, 79};
     static volatile int[] even = EVEN;
+    /** How long the lights take from one colour to the next, by the choice in the settings, in ms. 0: Strip decides. */
+    static final int[] SOFT = {0, 30, 600, 1_800};
+    static volatile int soft;
 
     /** What moves. The colour of an LED stays the one of the picture; only sparks are lighter. */
     enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
@@ -69,7 +72,7 @@ final class Strip {
         long now = System.nanoTime() / 1_000_000L;
         from = fade && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
-        this.fade = fade ? fade(from, leds, now - since) : 1;
+        this.fade = !fade ? 1 : soft > 0 ? soft : fade(from, leds, now - since);
         since = now;
         this.address = address;
         if (sender == null) {

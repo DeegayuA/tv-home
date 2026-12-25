@@ -1,11 +1,16 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
+import android.os.AsyncTask;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Choreographer;
+import android.view.PixelCopy;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -17,23 +22,23 @@ import javax.microedition.khronos.opengles.GL10;
 
 /**
  * The calm pictures of the screensaver LofiDream: a window in the rain, the sea by moonlight, paper lanterns over a
- * lake, a fireplace. Small programs on the graphics chip draw them, as the TV's slow processor cannot bend the light in
+ * lake, a fireplace, and the weather outside. Small programs on the graphics chip draw them, as the TV's slow processor cannot bend the light in
  * each drop or move each wave thirty times a second. A scene has three of them: "still" runs once and keeps what never
  * changes, "far" draws the soft background into a tiny picture (whose even smaller copies are its blur), and "near" puts
  * both together on the screen.
  */
 public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer, Choreographer.FrameCallback {
-    static final String[] SCENES = {"rain", "sea", "lanterns", "fire"};
+    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", "weather"};
 
     private static final float FADE_S = 0.75f;
     /** Seconds in a scene. Numbers lose their last digits as they grow, so after an hour it fades and starts again. */
     private static final float FIRST_S = 100, LAST_S = 3700;
     /** The lights take three seconds to fade; new colours before that would make them jump. */
-    private static final long COLOURS_NS = 4_000_000_000L;
+    private static final long COLOURS_NS = 4_000_000_000L, LOOK_NS = 120_000_000L;
     /** Thirty pictures a second leave 33 ms for each; the rest belongs to the TV. */
     private static final long SLOW_NS = 22_000_000L, WARM_UP_NS = 600_000_000L;
     /** How many lines each scene is drawn with: fewer once it was too slow. The TV's display hardware scales it up. */
-    private static final int[] LINES = {720, 720, 720, 720};
+    private static final int[] LINES = {720, 720, 720, 720, 720};
     private static final int FAR_WIDTH = 256, FAR_HEIGHT = 128, NOISE = 256;
 
     private volatile int scene, drawn = -1;
@@ -41,6 +46,12 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
     private long last, told;
     private int lines;
     private Consumer<int[]> lights;
+    /** See Weather.sky. */
+    private volatile float[] weather = {0, 0, 0, 0, 0, 0};
+    private final Bitmap seen = Bitmap.createBitmap(96, 54, Bitmap.Config.ARGB_8888);   // as LightColors
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean looking, running;
+    private volatile boolean hidden;
 
     // For the drawing thread only.
     private final int[] textures = new int[3], canvas = new int[1];
@@ -60,12 +71,18 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
         scene = Math.max(0, Arrays.asList(SCENES).indexOf(name));
     }
 
-    /** Every few seconds, on the main thread: three colours (left, middle, right) for the lights behind the TV. */
+    void setWeather(float[] sky) {
+        weather = sky;
+    }
+
+    /** On the main thread, about eight times a second: the colours at the edges of the picture (LightColors). On a TV that
+     *  does not let an app copy its picture, only three every few seconds, those of the scene. */
     void setColours(Consumer<int[]> lights) {
         this.lights = lights;
     }
 
     void start() {
+        running = true;
         fade = 0;
         time = FIRST_S + new Random().nextInt(1000);   // not the same picture each evening
         onResume();
@@ -74,6 +91,7 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
 
     /** Gives back all graphics memory too: the drawing thread drops everything when it pauses. */
     void stop() {
+        running = false;
         Choreographer.getInstance().removeFrameCallback(this);
         onPause();
     }
@@ -95,9 +113,20 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
             }
         }
         requestRender();
-        if (lights != null && now - told > COLOURS_NS) {
-            told = now;
-            lights.accept(colours(SCENES[scene], time));
+        if (lights == null || looking || now - told < (hidden ? COLOURS_NS : LOOK_NS)) return;
+        told = now;
+        try {
+            looking = true;
+            PixelCopy.request(this, seen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                hidden = result != PixelCopy.SUCCESS && result != PixelCopy.ERROR_SOURCE_NO_DATA;
+                int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(seen) : colours(SCENES[scene], time);
+                main.post(() -> {
+                    looking = false;
+                    if (running) lights.accept(colours);
+                });
+            }), main);
+        } catch (IllegalArgumentException e) {   // there is no surface yet
+            looking = false;
         }
     }
 
@@ -187,6 +216,9 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "t"), time);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "fade"), light);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "px"), (float) (Math.log(wide / 256.) / Math.log(2)));
+        float[] sky = weather;
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "sky"), sky[0], sky[1], sky[2], sky[3]);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "air"), sky[4], sky[5]);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
@@ -238,7 +270,8 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
             {0xFF8A1E, 0xE8203A, 0x2A48FF, 0xC02A90, 24},
             {0x0A5BC4, 0x2FA8D8, 0x0B3FA0, 0x1480B8, 30},
             {0xFF8A2A, 0xC23A6A, 0x6A2FA8, 0xFF6A1E, 24},
-            {0xFF5A0A, 0xFF7C18, 0xF04A08, 0xFF6A10, 5}};
+            {0xFF5A0A, 0xFF7C18, 0xF04A08, 0xFF6A10, 5},
+            {0x1E5AE0, 0x2FA8D8, 0x0B3FA0, 0x1480B8, 30}};
 
     /** Three colours (left, middle, right) as 0xRRGGBB. They wander along behind the TV, one slowly becoming the next. */
     static int[] colours(String scene, double seconds) {
@@ -786,6 +819,108 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
                 float k = sparks(p + 2., .085, .10, .0034, 5.) + sparks(p + 5.3, .15, .15, .0050, 25.);
                 c += vec3(1., .40, .09) * k * 2.4 * ramp(1.02, .30, p.y) * ramp(.14, .3, p.y)
                         * ramp(.60, .05, abs(p.x) - .25 * p.y);
+                gl_FragColor = vec4(sqrt(1. - exp(-c * 2.)) * fade + grain(), 1.);
+            }
+            """}, {"""
+            uniform vec4 sky;                                                   // how much: clouds, rain, snow, thunder
+            uniform vec2 air;                                                   // day (1) or night (0), fog
+            const vec2 SUN = vec2(1.24, .74);
+
+            // Lightning, now and then: x = how bright, y = where.
+            vec2 flash() {
+                float cell = floor(t / 9.);
+                vec4 r = rnd(vec2(cell, 5.));
+                float f = t - 9. * cell - r.x * 6.;
+                return vec2(sky.w * step(0., f) * exp(-f * 5.) * (.65 + .35 * sin(f * 55.)), r.y * WIDE);
+            }
+            """, """
+            // r = stars, g = how they twinkle, b = the far hills, a = the near ones with their trees.
+            void main() {
+                vec2 p = place();
+                vec2 q = mat2(.8, .6, -.6, .8) * p / .024;
+                vec4 r = rnd(q);
+                vec2 d = (fract(q) - .12 - .76 * r.xy) * .024;
+                float star = (pow(r.z, 9.) * 1.1 + .06) * step(fract(r.w * 9.), .5) * ramp(2.6e-6, 0., dot(d, d));
+                float distant = .235 + .085 * wave(vec2(p.x * 1.9 + 3., 2.)).x + .020 * wave(vec2(p.x * 9., 7.)).y;
+                float close = .085 + .085 * wave(vec2(p.x * 1.3 + 8., 21.)).x;
+                for (float i = 0.; i < 2.; i++) {                               // two rows of firs along the ridge
+                    float n = p.x * (30. - 9. * i) + i * .4;
+                    vec4 tree = rnd(vec2(n, 33. + i));
+                    float high = (.022 + .050 * tree.x) * step(.25, tree.y), e = abs(fract(n) - .5) * 2.;
+                    close = max(close, .085 + .085 * wave(vec2(p.x * 1.3 + 8., 21.)).x - .006 * i
+                            + high * (1. - e * (1.05 + .35 * sin(e * 26.))));
+                }
+                gl_FragColor = vec4(sqrt(star), r.w, ramp(distant + .0015, distant - .0015, p.y),
+                        ramp(close + .0015, close - .0015, p.y));
+            }
+            """, """
+            // The sky with its clouds. a = clouds.
+            void main() {
+                vec2 p = place();
+                float up = clamp((p.y - .22) / .78, 0., 1.), m = length(p - SUN), day = air.x, grey = sky.x * sky.x;
+                vec3 c = mix(mix(vec3(.010, .026, .050), vec3(.0014, .0046, .0170), up),
+                        mix(vec3(.300, .420, .500), vec3(.035, .130, .360), up), day);
+                c += mix(vec3(.080, .095, .100) * exp(-m * 8.), vec3(.60, .42, .20) * exp(-m * 5.), day) * (1. - .8 * grey);
+                vec2 q = p * vec2(1.3, 2.7) + vec2(t * .012, 0.);
+                float n = wave(q).x * .50 + wave(q * 2.1 + 7.).y * .27 + wave(q * 4.3 + vec2(t * .015, 3.)).z * .15
+                        + wave(q * 9.1).w * .08;
+                q += (SUN - p) * vec2(.10, .22);
+                float other = wave(q).x * .50 + wave(q * 2.1 + 7.).y * .27 + wave(q * 4.3 + vec2(t * .015, 3.)).z * .15 + .04;
+                float cloud = ramp(mix(.66, .12, sky.x), mix(.90, .50, sky.x), n) * step(.02, sky.x);
+                float lit = ramp(-.10, .16, n - other) * (1. - .55 * max(sky.y, sky.w));
+                vec3 body = mix(mix(vec3(.0060, .0090, .0170), vec3(.040, .048, .060), lit),
+                        mix(vec3(.130, .150, .180), vec3(.640, .620, .590), lit), day);
+                body += mix(vec3(.05, .06, .06), vec3(.30, .20, .09), day) * exp(-m * 5.) * (1. - grey);
+                c = mix(c, body, cloud * .94);
+                vec2 f = flash();
+                c += vec3(.50, .56, .85) * f.x * exp(-length(p - vec2(f.y, .85)) * 2.2) * (.35 + n);
+                gl_FragColor = vec4(sqrt(min(c, 1.)) + grain(), cloud);
+            }
+            """, """
+            void main() {
+                vec2 p = place();
+                vec4 kept = texture2D(still, v), above = seen(p, -9.);
+                float day = air.x, m = length(p - SUN), clear = 1. - above.a;
+                vec3 c = above.rgb;
+                float star = kept.r * kept.r * (.75 + .25 * sin(t * (.8 + 2. * kept.g) + kept.g * 90.));
+                c += mix(vec3(.66, .80, 1.), vec3(1., .86, .70), kept.g) * star * (1. - day) * clear * ramp(.3, .5, p.y)
+                        * ramp(.06, .4, m);
+                float face = .86 + .22 * (wave((p - SUN) * 34. + 4.).y - .5);
+                c = mix(c, mix(vec3(1., .955, .83) * .8 * face, vec3(1.9, 1.55, .95), day),
+                        ramp(.0430, .0405, m) * clear * clear);
+                // The land lies in the light of the sky, and under snow when it snows.
+                vec3 haze = seen(vec2(p.x, .30), 2.5).rgb;
+                vec3 distant = mix(mix(vec3(.10, .17, .19), vec3(.42, .46, .52), sky.z) * mix(.050, 1., day), haze, .45);
+                vec3 close = mix(vec3(.022, .050, .036), vec3(.30, .34, .40), sky.z * .8) * mix(.060, 1., day);
+                float dull = 1. - .45 * sky.x;
+                float bolt = 1. + 5. * flash().x;
+                c = mix(c, distant * dull * bolt, kept.b);
+                c = mix(c, close * dull * bolt, kept.a);
+                float mist = air.y * ramp(.95, .10, p.y) * (.55 + .45 * wave(p * vec2(1.4, 4.) + vec2(t * .03, 0.)).x);
+                c = mix(c, mix(vec3(.020, .026, .034), vec3(.42, .46, .49), day), clamp(mist, 0., .92));
+                // Rain in three depths, a little slanted.
+                float wet = 0.;
+                for (float i = 0.; i < 3.; i++) {
+                    float fine = 46. + 34. * i, x = (p.x + p.y * .10) * fine;
+                    vec4 r = rnd(vec2(x, 60. + i * 9.));
+                    float y = p.y * (1.5 + .5 * i) + t * (1.9 + .5 * r.y - .25 * i) + r.x * 7.;
+                    vec4 k = rnd(vec2(x, floor(y) + i * 31.));
+                    float line = ramp(.10, .03, abs(fract(x) - .5) * (.55 + .2 * i));
+                    y = fract(y);
+                    wet += line * ramp(.0, .02, y) * ramp(.16, .03, y) * step(k.z, .75) * (1. - .22 * i);
+                }
+                c += mix(vec3(.050, .060, .080), vec3(.26, .30, .34), day) * wet * sky.y;
+                // Snow in four depths.
+                float white = 0.;
+                for (float i = 0.; i < 4.; i++) {
+                    float size = .150 - .031 * i;
+                    vec2 q = p / size + vec2(.35 * sin(t * (.32 + .07 * i) + i * 2.) + i * 3.7, t * (.55 - .02 * i));
+                    vec4 r = rnd(q + i * 40.);
+                    vec2 d = (fract(q) - .5 - (r.xy - .5) * .62) * size;
+                    float large = mix(.0030, .0085, r.w) * (1. - .16 * i);
+                    white += ramp(large, large * .25, length(d)) * step(r.z, .62) * (.95 - .17 * i);
+                }
+                c = mix(c, mix(vec3(.30, .33, .40), vec3(1.), day), clamp(white * sky.z, 0., 1.));
                 gl_FragColor = vec4(sqrt(1. - exp(-c * 2.)) * fade + grain(), 1.);
             }
             """}};
