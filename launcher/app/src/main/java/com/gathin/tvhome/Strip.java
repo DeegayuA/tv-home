@@ -7,6 +7,8 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Every LED of the strip behind the TV in its own colour: the one at the edge of the picture right in front of it. For
@@ -21,7 +23,7 @@ final class Strip {
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
     private static final long FADE_MS = 1_200L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
-            BETTER_MS = 60_000L;
+            BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
     /** The three parts of an LED are not equally strong: so white looks white on the wall. */
@@ -30,6 +32,23 @@ final class Strip {
     /** What moves. The colour of an LED stays the one of the picture; only sparks are lighter. */
     enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
 
+    /** A controller in the network, with the name it gives itself and its number of LEDs. */
+    static final class Box {
+        final String service, name, address;
+        final int count;
+
+        Box(String service, String name, String address, int count) {
+            this.service = service;
+            this.name = name;
+            this.address = address;
+            this.count = Math.max(1, count);
+        }
+    }
+
+    /** More strips, which show the same colours as the one behind the TV. */
+    volatile List<Box> others = Collections.emptyList();
+    /** The page Lights shows what "by turns" means: every movement for some seconds only. */
+    volatile boolean quick;
     private Move move = Move.STILL;
     private int speed;
     private Thread sender;
@@ -85,14 +104,20 @@ final class Strip {
                     if (this.to == null) {
                         sender = null;
                         packet(line, InetAddress.getByName(address), new byte[]{4, 0});   // no longer waits for the next one
+                        for (Box box : others) packet(line, InetAddress.getByName(box.address), new byte[]{4, 0});
                         return;
                     }
                     leds = at(began);
                     moves = began - since < fade || move != Move.STILL;
                 }
                 if (!address.equals(known)) to = InetAddress.getByName(known = address);
-                leds = moved(leds, move, began);
+                leds = moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
                 for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
+                for (Box box : others) {
+                    int[] same = stretched(leds, box.count);
+                    InetAddress there = InetAddress.getByName(box.address);
+                    for (int first = 0; first < same.length; first += MOST) packet(line, there, bytes(same, first));
+                }
                 long frame = 1000L / (speed > 0 ? speed : pace.speed(began, moves));
                 synchronized (this) {
                     if (this.to != null) wait(moves ? Math.max(1, began + frame - System.nanoTime() / 1_000_000L) : STILL_MS);
@@ -148,11 +173,15 @@ final class Strip {
 
     /** These colours with the movement of this moment. AUTO: one after the other, and they melt into each other. */
     static int[] moved(int[] leds, Move move, long ms) {
+        return moved(leds, move, ms, TURN_MS);
+    }
+
+    private static int[] moved(int[] leds, Move move, long ms, long each) {
         if (move == Move.STILL) return leds;
         if (move != Move.AUTO) return one(leds, move, ms);
         Move[] turns = {Move.WAVES, Move.FLOW, Move.RUN, Move.SPARKLE};
-        int turn = (int) (ms / TURN_MS % turns.length);
-        long left = TURN_MS - ms % TURN_MS;
+        int turn = (int) (ms / each % turns.length);
+        long left = each - ms % each;
         int[] out = one(leds, turns[turn], ms);
         if (left >= BETWEEN_MS) return out;
         int[] next = one(leds, turns[(turn + 1) % turns.length], ms);
@@ -185,6 +214,25 @@ final class Strip {
                     double glow = spark ? Math.pow(Math.sin(Math.PI * (life - Math.floor(life))), 2) : 0;
                     int c = light(leds[i], 0.85);
                     out[i] = mix(c, light(mix(leds[i], full(leds[i]), 0.35f), 1), (float) glow);
+            }
+        }
+        return out;
+    }
+
+    /** The same colours on a strip with another number of LEDs. */
+    static int[] stretched(int[] leds, int count) {
+        int[] out = new int[count];
+        for (int i = 0; i < count; i++) out[i] = leds[(int) ((long) i * leds.length / count)];
+        return out;
+    }
+
+    /** Colours to try a setting on (as LightColors.edges): the rainbow around the TV, with dark and bright places. */
+    static int[] rainbow() {
+        int[] out = new int[3 + AROUND];
+        for (int i = 0; i < out.length; i++) {
+            double at = 2 * Math.PI * (i < 3 ? i / 3.0 : (i - 3) / (double) AROUND), light = i < 3 ? 1 : 0.6 + 0.4 * Math.cos(4 * at);
+            for (int k = 0; k < 3; k++) {
+                out[i] = out[i] << 8 | (int) Math.round(255 * light * Math.max(0, Math.min(1, 0.5 + Math.cos(at - k * 2 * Math.PI / 3))));
             }
         }
         return out;

@@ -25,6 +25,11 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -51,8 +56,11 @@ final class Lights {
     static final String FOLLOW_KEY = "lights_follow_tv";
     /** How the lights move (Strip.Move, in small letters). */
     static final String MOVE_KEY = "lights_move";
-    /** So many changes of the LEDs a second; 0: as the TV can. And the range of their light, as HDR has it. */
-    static final String SPEED_KEY = "lights_speed", STRONG_KEY = "lights_strong";
+    /** So many changes of the LEDs a second; 0: as the TV can. */
+    static final String SPEED_KEY = "lights_speed";
+    /** The range of their light. 0: as the picture on the TV, 1: SDR, 2: HDR. */
+    static final String RANGE_KEY = "lights_range";
+    private static final int SDR = 1, HDR = 2;
     /** The colours for games, as nothing tells an app what a console shows: those of Home, or a pair for loud and quiet. */
     static final String GAME_KEY = "lights_game";
     static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
@@ -70,6 +78,9 @@ final class Lights {
     private static final float[] FULL = {1f, 0.6f, 1.6f};
     /** Learned by itself: the controller, and how its lights were before. */
     private static final String ADDRESS_KEY = "lights_address", NAME_KEY = "lights_name", BEFORE_KEY = "lights_before";
+    /** More controllers that show the same: a list with the service, name, address and count of each, and its state before. */
+    private static final String OTHERS_KEY = "lights_others";
+    private static final long QUIET_MS = 3_000L;
     /** The lights are dark because of this app, so the next picture lights them. When somebody else switched them off,
      *  a picture leaves them off. Kept in the settings, as the TV may end this app in standby. */
     private static final String DARK_KEY = "lights_dark";
@@ -108,6 +119,9 @@ final class Lights {
     private float[] places;
     /** The set-up shows single LEDs. */
     private boolean setUp;
+    /** The page Lights tries a setting: "picture" with the colours of the rainbow, or "sound". */
+    private volatile String preview;
+    private Strip.Move previewMove;
     /** What the controller shows by itself should the packets for single LEDs stop. It is told once, and not with every
      *  picture: a message makes it stumble. */
     private int[] under;
@@ -118,7 +132,8 @@ final class Lights {
     private final AtomicReference<String> wanted = new AtomicReference<>();
     private volatile long searchedAt = -SEARCH_AGAIN_MS;
     private String sent;   // background thread, like the next two
-    private long fadedAt;
+    private long fadedAt, othersAt;   // othersAt: one of them did not answer, not before then again
+    private boolean lost;
     /** This app has lit them, and has not switched them off since. */
     private boolean lit;
 
@@ -127,6 +142,7 @@ final class Lights {
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         // The app may have been restarted while they shone: their timer still needs renewing.
         places();
+        strip.others = others();
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
     }
 
@@ -162,6 +178,13 @@ final class Lights {
         searchedAt = -SEARCH_AGAIN_MS;   // somebody is looking at the lights
         if (on) show(true);
         else send(BACK);
+    }
+
+    /** Until it is null again the lights show what a setting does, not what the TV shows. */
+    void preview(String look, Strip.Move move) {
+        preview = look;
+        previewMove = move;
+        strip.quick = look != null;
     }
 
     /** Another choice. app() shows at once what one for films looks like, and home(null) ends that. */
@@ -231,6 +254,11 @@ final class Lights {
         return settings.getBoolean(FOLLOW_KEY, true) ? TvLight.percent(chosen, TvLight.now()) : chosen;
     }
 
+    private boolean wide() {
+        int range = settings.getInt(RANGE_KEY, 0);
+        return range == HDR || range != SDR && TvLight.hdr();
+    }
+
     Strip.Move move() {
         try {
             return Strip.Move.valueOf(settings.getString(MOVE_KEY, "auto").toUpperCase(Locale.ROOT));
@@ -288,10 +316,122 @@ final class Lights {
         }
     }
 
+    /** Every controller in the network; the one that is in use too when it does not say its name. Up to 20 seconds. */
+    void find(Consumer<List<Strip.Box>> done) {
+        network.execute(() -> {
+            List<Strip.Box> boxes = new ArrayList<>();
+            for (NsdServiceInfo one : scan(null, true)) {
+                Strip.Box box = box(one.getServiceName(), one.getHost().getHostAddress());
+                if (box != null) boxes.add(box);
+            }
+            Strip.Box known = boxes.isEmpty() && known() ? box(settings.getString(NAME_KEY, ""), settings.getString(ADDRESS_KEY, null)) : null;
+            if (known != null) boxes.add(known);
+            main.post(() -> done.accept(boxes));
+        });
+    }
+
+    private Strip.Box box(String service, String address) {
+        String info = ask(address, "/json/info", null);
+        try {
+            JSONObject answer = info == null ? null : new JSONObject(info);
+            return answer == null ? null : new Strip.Box(service, answer.getString("name"), address, answer.getJSONObject("leds").getInt("count"));
+        } catch (JSONException otherDevice) {
+            return null;
+        }
+    }
+
+    /** The set-up lights whole strips, so that somebody sees which ones they are. */
+    void showStrips(List<Strip.Box> boxes) {
+        setUp = true;
+        strip.others = boxes.subList(1, boxes.size());
+        int[] leds = new int[boxes.get(0).count];
+        Arrays.fill(leds, 0x404040);
+        strip.show(boxes.get(0).address, leds, false, Strip.Move.STILL, 0);
+    }
+
+    /** From now on these strips: the first one is behind the TV, the others show the same. Those that are no longer in
+     *  use get back what they showed before. */
+    void choose(List<Strip.Box> boxes, Runnable done) {
+        network.execute(() -> {
+            Strip.Box first = boxes.get(0);
+            String before = settings.getString(BEFORE_KEY, null);
+            boolean same = first.service.equals(settings.getString(NAME_KEY, ""));
+            SharedPreferences.Editor edit = settings.edit();
+            if (!same) {
+                if (before != null) ask("/json/state", asBefore(before));
+                edit.remove(BEFORE_KEY).remove(CORNERS_KEY);
+            }
+            JSONArray list = new JSONArray();
+            try {
+                JSONArray old = new JSONArray(settings.getString(OTHERS_KEY, "[]"));
+                for (int i = 0; i < old.length(); i++) {
+                    JSONObject one = old.getJSONObject(i);
+                    if (one.has("before")) ask(one.getString("address"), "/json/state", asBefore(one.getString("before")));
+                }
+                for (Strip.Box box : boxes.subList(1, boxes.size())) {
+                    list.put(new JSONObject().put("service", box.service).put("name", box.name).put("address", box.address).put("count", box.count));
+                }
+            } catch (JSONException broken) {   // none then
+            }
+            edit.putString(NAME_KEY, first.service).putString(ADDRESS_KEY, first.address).putInt(COUNT_KEY, first.count)
+                    .putString(OTHERS_KEY, list.toString()).apply();
+            sent = null;
+            lost = false;
+            othersAt = 0;
+            main.post(() -> {
+                places();
+                done.run();
+            });
+        });
+    }
+
+    private List<Strip.Box> others() {
+        List<Strip.Box> out = new ArrayList<>();
+        try {
+            JSONArray list = new JSONArray(settings.getString(OTHERS_KEY, "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject one = list.getJSONObject(i);
+                out.add(new Strip.Box(one.getString("service"), one.getString("name"), one.getString("address"), one.getInt("count")));
+            }
+        } catch (JSONException broken) {   // none then
+        }
+        return out;
+    }
+
+    /** The other strips get the same message. One that does not answer never holds up the one behind the TV for long:
+     *  it is left alone for a minute, and then looked for, as it may have a new address. */
+    private void tellOthers(String message, boolean back) {
+        if (settings.getString(OTHERS_KEY, "[]").equals("[]") || SystemClock.elapsedRealtime() < othersAt) return;
+        try {
+            JSONArray list = new JSONArray(settings.getString(OTHERS_KEY, "[]"));
+            List<NsdServiceInfo> now = lost ? scan(null, true) : new ArrayList<>();
+            lost = false;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject one = list.getJSONObject(i);
+                for (NsdServiceInfo found : now) {
+                    if (found.getServiceName().equals(one.getString("service"))) one.put("address", found.getHost().getHostAddress());
+                }
+                String address = one.getString("address"), state = one.has("before") || back ? null : ask(address, "/json/state", null);
+                if (state != null) one.put("before", state);
+                if (back && !one.has("before")) continue;
+                if (one.has("before") && ask(address, "/json/state", back ? asBefore(one.getString("before")) : message) != null) {
+                    if (back) one.remove("before");
+                } else {
+                    lost = true;
+                    othersAt = SystemClock.elapsedRealtime() + SEARCH_AGAIN_MS;
+                }
+            }
+            settings.edit().putString(OTHERS_KEY, list.toString()).apply();
+            if (!setUp) strip.others = others();
+        } catch (JSONException broken) {   // none then
+        }
+    }
+
     /** The set-up lights single LEDs (0xRRGGBB, one for each). null: it is over. */
     void setUp(int[] leds) {
         String address = settings.getString(ADDRESS_KEY, null);
         setUp = leds != null;
+        strip.others = setUp ? Collections.emptyList() : others();
         if (setUp && address != null) {
             strip.show(address, leds, false, Strip.Move.STILL, 0);
         } else {
@@ -355,16 +495,18 @@ final class Lights {
             asked = true;
             status(text -> show(false));
         }
-        String look = shines() ? choice(source) : "off";
+        String look = !shines() ? "off" : preview != null ? preview : choice(source);
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
         if (source.equals(GAMES) && game != null) colours = game;
+        boolean trying = look.equals("picture") && preview != null;
+        if (trying) colours = Strip.rainbow();
         String address = settings.getString(ADDRESS_KEY, null);
         if (places != null && address != null && look.equals("picture")) {
             strip.show(address, Strip.leds(places, Strip.vivid(Strip.around(colours), FULL[Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length)]), percent,
-                    settings.getBoolean(STRONG_KEY, false)), true, move(), settings.getInt(SPEED_KEY, 0));
+                    wide()), !trying, trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
             colours = under;
         } else {
@@ -426,21 +568,26 @@ final class Lights {
     }
 
     /** New colours in the middle of a fade make the lights jump: waits for its end. Only "off" goes at once, as the Wi-Fi
-     *  may be gone soon after the screen. */
+     *  may be gone soon after the screen, and what somebody tries on the page Lights. */
     private void faded() {
-        while (SystemClock.elapsedRealtime() < fadedAt && !OFF.equals(wanted.get())) SystemClock.sleep(50L);
+        while (SystemClock.elapsedRealtime() < fadedAt && preview == null && !OFF.equals(wanted.get())) SystemClock.sleep(50L);
     }
 
     /** Starts the controller's timer again, which it only does after it was off for a moment. Never while the lights are
      *  dark: it would take that for their brightness, and stay dark when somebody switches them on. */
     private void stay() {
         faded();
-        String now = lit ? ask("/json/state", null) : null;
-        if (now == null || !now.startsWith("{\"on\":true")) return;
-        ask("/json/state", "{" + TIMER_OFF + fade(1) + "}");
-        SystemClock.sleep(TIMER_MS);
-        ask("/json/state", "{" + TIMER + fade(1) + "}");
+        stay(settings.getString(ADDRESS_KEY, null));
+        if (SystemClock.elapsedRealtime() >= othersAt) for (Strip.Box box : others()) stay(box.address);
         fadedAt = SystemClock.elapsedRealtime() + 200L;
+    }
+
+    private void stay(String address) {
+        String now = lit ? ask(address, "/json/state", null) : null;
+        if (now == null || !now.startsWith("{\"on\":true")) return;
+        ask(address, "/json/state", "{" + TIMER_OFF + fade(1) + "}");
+        SystemClock.sleep(TIMER_MS);
+        ask(address, "/json/state", "{" + TIMER + fade(1) + "}");
     }
 
     /** Delivers the newest message; false when the controller does not answer. */
@@ -463,6 +610,7 @@ final class Lights {
             if (back || switches) lit = !back && !off;
             fadedAt = SystemClock.elapsedRealtime() + (back || off ? SLOW : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
+            tellOthers(message, back);
         }
         if (back) settings.edit().remove(BEFORE_KEY).remove(DARK_KEY).apply();
         sent = look;
@@ -473,8 +621,19 @@ final class Lights {
     /** Looks for a WLED controller in the network and remembers it: always the same one, in a home with several. */
     private boolean search() {
         searchedAt = SystemClock.elapsedRealtime();
+        List<NsdServiceInfo> found = scan(settings.getString(NAME_KEY, null), false);
+        if (found.isEmpty()) return false;
+        settings.edit().putString(ADDRESS_KEY, found.get(0).getHost().getHostAddress())
+                .putString(NAME_KEY, found.get(0).getServiceName()).apply();
+        return true;
+    }
+
+    /** The WLED controllers that answer in this network. @param known only the one with this name, or null
+     *  @param all false: the first one is enough */
+    private List<NsdServiceInfo> scan(String known, boolean all) {
         NsdManager nsd = null;
-        BlockingQueue<NsdServiceInfo> found = new LinkedBlockingQueue<>(), resolved = new LinkedBlockingQueue<>();
+        Map<String, NsdServiceInfo> out = new LinkedHashMap<>();
+        BlockingQueue<NsdServiceInfo> found = new LinkedBlockingQueue<>();
         NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
             @Override public void onServiceFound(NsdServiceInfo service) { found.add(service); }
             @Override public void onServiceLost(NsdServiceInfo service) { }
@@ -489,23 +648,20 @@ final class Lights {
             ear.acquire();
             nsd = application.getSystemService(NsdManager.class);   // not on the main thread: it connects first
             nsd.discoverServices("_wled._tcp.", NsdManager.PROTOCOL_DNS_SD, listener);
-            String known = settings.getString(NAME_KEY, null);
-            NsdServiceInfo service;
-            do {   // ponytail: a new home takes the first one that answers; a choice when somebody has two
-                service = found.poll(SEARCH_MS, TimeUnit.MILLISECONDS);
-                if (service == null) return false;
-            } while (known != null && !known.equals(service.getServiceName()));
-            nsd.resolveService(service, new NsdManager.ResolveListener() {
-                @Override public void onServiceResolved(NsdServiceInfo answer) { resolved.add(answer); }
-                @Override public void onResolveFailed(NsdServiceInfo answer, int error) { }
-            });
-            NsdServiceInfo answer = resolved.poll(SEARCH_MS, TimeUnit.MILLISECONDS);
-            if (answer == null) return false;
-            settings.edit().putString(ADDRESS_KEY, answer.getHost().getHostAddress())
-                    .putString(NAME_KEY, service.getServiceName()).apply();
-            return true;
+            while (out.isEmpty() || all) {
+                NsdServiceInfo service = found.poll(out.isEmpty() ? SEARCH_MS : QUIET_MS, TimeUnit.MILLISECONDS);
+                if (service == null) break;
+                String name = service.getServiceName();
+                if (known != null && !known.equals(name) || out.containsKey(name)) continue;
+                BlockingQueue<NsdServiceInfo> resolved = new LinkedBlockingQueue<>();
+                nsd.resolveService(service, new NsdManager.ResolveListener() {   // one after the other: Android wants it so
+                    @Override public void onServiceResolved(NsdServiceInfo answer) { resolved.add(answer); }
+                    @Override public void onResolveFailed(NsdServiceInfo answer, int error) { }
+                });
+                NsdServiceInfo answer = resolved.poll(SEARCH_MS, TimeUnit.MILLISECONDS);
+                if (answer != null && answer.getHost() != null) out.put(name, answer);
+            }
         } catch (InterruptedException | RuntimeException e) {   // no such service on this TV
-            return false;
         } finally {
             try {
                 nsd.stopServiceDiscovery(listener);
@@ -513,6 +669,7 @@ final class Lights {
             }
             if (ear.isHeld()) ear.release();
         }
+        return new ArrayList<>(out.values());
     }
 
     /**
@@ -520,7 +677,10 @@ final class Lights {
      * without encryption, which the controller does not have. HTTP/1.0: the answer comes in one piece.
      */
     private String ask(String path, String body) {
-        String address = settings.getString(ADDRESS_KEY, null);
+        return ask(settings.getString(ADDRESS_KEY, null), path, body);
+    }
+
+    private String ask(String address, String path, String body) {
         if (address == null) return null;
         String question = body == null ? "GET " + path + " HTTP/1.0\r\n\r\n"
                 : "POST " + path + " HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: "

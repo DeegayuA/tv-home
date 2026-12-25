@@ -1,6 +1,8 @@
 package com.gathin.tvhome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -27,5 +29,10 @@ public class TvLightTest {
         assertEquals(100, TvLight.percent(60, 100));
         assertEquals(60, TvLight.percent(60, -1));
         assertEquals(1, TvLight.percent(60, 0));
+    }
+
+    @Test public void knowsAPictureWithHdr() {
+        for (String kind : new String[]{"HDR10", "HDR10_PLUS", "HLG", "HLG18", "DOLBY", "PRIMIUM"}) assertTrue(TvLight.hdr("EN_HDR_TYPE_" + kind));
+        for (String kind : new String[]{"EN_HDR_TYPE_SDR", "EN_HDR_TYPE_UNKNOW", ""}) assertFalse(TvLight.hdr(kind));
     }
 }

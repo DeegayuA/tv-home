@@ -27,6 +27,8 @@ Free and open source. No account, no advertisements, no tracking.
 - Movements that run softly through these colours: waves, a running light, flowing colours, sparkles.
 - Up to 60 changes a second, and fewer by itself while a 4K film needs the TV.
 - A set-up on the TV: the number of LEDs, and which one sits at which corner.
+- Several controllers in the network: choose the one behind the TV, or let all of them show the same colours.
+- Every setting shows on the LEDs while you choose it. SDR and HDR by itself (on TVs from TCL), or by hand.
 - On TCL TVs the lights can be exactly as bright as the picture.
 - They go off with the TV.
 

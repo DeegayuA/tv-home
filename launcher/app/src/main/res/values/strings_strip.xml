@@ -3,8 +3,13 @@
 <resources>
     <string name="strip_title">Set up the LEDs</string>
     <!-- %1$d is the number of LEDs. -->
-    <string name="strip_count">The strip has %1$d LEDs. Is the red light on the last one?</string>
-    <string name="strip_count_about">Left for one less, Right for one more. OK when it is right.</string>
+    <string name="strip_count">%1$d LEDs. Is the green light on the first one and the red light on the last one?</string>
+    <string name="strip_count_about">No red light? Hold Left until it appears at the end of the strip. Dark LEDs after it? Press Right. OK when it is right.</string>
+    <!-- %1$d is the number of controllers that were found. -->
+    <string name="strip_several">%1$d strips of lights found</string>
+    <string name="strip_choose_about">The strip that shines now. Left and Right show the others. OK for the one behind the TV.</string>
+    <string name="strip_all">All of them</string>
+    <string name="strip_all_about">The longest one goes around the TV, and the others show the same colours. OK to use them all.</string>
     <string name="strip_top_left">Move the white light to the top left corner of the TV.</string>
     <string name="strip_top_right">Now to the top right corner.</string>
     <string name="strip_bottom_right">Now to the bottom right corner.</string>

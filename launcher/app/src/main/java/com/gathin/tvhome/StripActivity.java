@@ -13,7 +13,10 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * "Set up the LEDs": finds the lights, and asks for every corner of the TV which LED sits there. One LED shines, the
@@ -30,7 +33,7 @@ public final class StripActivity extends Activity {
     /** So many LEDs a controller can have. */
     private static final int MOST = 1_000;
     private static final long REST_MS = 700L;
-    private static final int SEARCH = -2, COUNT = -1, CHECK = 4;
+    private static final int CHOOSE = -3, SEARCH = -2, COUNT = -1, CHECK = 4;
     /** The strip runs the other way: Right is one LED back. */
     private static final String TURNED_KEY = "lights_turned";
     private static final int[] SAYS = {R.string.strip_top_left, R.string.strip_top_right, R.string.strip_bottom_right,
@@ -43,8 +46,10 @@ public final class StripActivity extends Activity {
     private final int[] corners = new int[4];
     private Lights lights;
     private SharedPreferences settings;
-    private int step = SEARCH, count, wanted, at;
-    private boolean visible;
+    private List<Strip.Box> boxes = Collections.emptyList();
+    private int step = SEARCH, count, wanted, at, chosen;
+    /** lit: the LEDs show the set-up. busy: the controller learns another number of LEDs. */
+    private boolean visible, lit, busy;
     private TextView found, says, about;
     private Tv tv;
 
@@ -64,6 +69,7 @@ public final class StripActivity extends Activity {
     protected void onStart() {
         super.onStart();
         visible = true;
+        lit = busy = false;
         step = SEARCH;
         search();
     }
@@ -72,7 +78,7 @@ public final class StripActivity extends Activity {
     protected void onStop() {
         visible = false;
         handler.removeCallbacksAndMessages(null);
-        if (step != SEARCH) lights.setUp(null);
+        if (lit) lights.setUp(null);
         super.onStop();
     }
 
@@ -80,15 +86,48 @@ public final class StripActivity extends Activity {
         says.setText(R.string.lightspage_searching);
         about.setText("");
         tv.show(SEARCH);
-        lights.status(text -> {
+        lights.find(all -> {
             if (!visible) return;
             handler.removeCallbacks(search);
-            if (text == null || lights.count() < 4) {
+            all.removeIf(box -> box.count < 4);
+            boxes = all;
+            chosen = 0;
+            if (all.isEmpty()) {
                 says.setText(R.string.lightspage_none);
                 handler.postDelayed(search, SEARCH_AGAIN_MS);
-                return;
+            } else if (all.size() == 1) {
+                use();
+            } else {
+                step = CHOOSE;
+                choose();
             }
-            found.setText(text);
+        });
+    }
+
+    /** Several controllers: the chosen one shines. After the last one comes "all of them". */
+    private void choose() {
+        boolean all = chosen == boxes.size();
+        found.setText(getString(R.string.strip_several, boxes.size()));
+        says.setText(all ? getString(R.string.strip_all) : name(boxes.get(chosen)));
+        about.setText(all ? R.string.strip_all_about : R.string.strip_choose_about);
+        lit = true;
+        lights.showStrips(all ? boxes : boxes.subList(chosen, chosen + 1));
+    }
+
+    private String name(Strip.Box box) {
+        return getString(R.string.lights_found, box.name, box.count);
+    }
+
+    /** The chosen one is the strip behind the TV. With all of them, the longest is. */
+    private void use() {
+        List<Strip.Box> used = new ArrayList<>(boxes);
+        if (chosen < boxes.size()) used = Collections.singletonList(boxes.get(chosen));
+        else used.sort((a, b) -> b.count - a.count);
+        step = SEARCH;   // no button counts until the lights are ready
+        String name = name(used.get(0));
+        lights.choose(used, () -> {
+            if (!visible) return;
+            found.setText(name);
             count = wanted = lights.count();
             if (!lights.on()) lights.setOn(true);
             go(COUNT);
@@ -104,16 +143,25 @@ public final class StripActivity extends Activity {
         light();
     }
 
-    /** The controller learns the new number when the remote rests: it keeps it in its memory. */
+    /** The controller learns the new number, and keeps it in its memory: more when the remote rests, as it cannot light
+     *  them before, and fewer with OK. */
     private void resize() {
+        busy = true;
         lights.count(wanted, now -> {
+            busy = false;
             if (!visible) return;
+            boolean less = wanted < count;
+            if (less && now != wanted) {   // the controller did not take it
+                about.setText(R.string.lightspage_none);
+                return;
+            }
             count = wanted = now;
-            go(COUNT);
+            go(less ? 0 : COUNT);   // with fewer LEDs OK was the question
         });
     }
 
     private void light() {
+        lit = true;
         if (step == CHECK) {
             int[] around = new int[Strip.AROUND];
             for (int i = 0; i < around.length; i++) {
@@ -124,11 +172,15 @@ public final class StripActivity extends Activity {
         }
         int[] leds = new int[count];
         if (step == COUNT) {
-            Arrays.fill(leds, 0x000018);
-            leds[count - 1] = 0xFF0000;
+            int last = Math.min(wanted, count) - 1;
+            Arrays.fill(leds, 0, last, 0x000018);
+            leds[0] = 0x00FF00;
+            leds[last] = 0xFF0000;
             lights.setUp(leds);
             return;
         }
+        leds[0] = 0x002000;   // the start and the end of the strip
+        leds[count - 1] = 0x300000;
         leds[(at + 1) % count] = leds[(at + count - 1) % count] = 0x000030;
         leds[at] = 0xC0C0C0;
         lights.setUp(leds);
@@ -147,15 +199,26 @@ public final class StripActivity extends Activity {
             return true;
         }
         if (step == SEARCH || by == 0 && !ok) return super.dispatchKeyEvent(event);
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (step == COUNT) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || busy) return true;
+        if (step == CHOOSE) {
+            if (event.getRepeatCount() > 0) return true;
+            if (ok) {
+                use();
+            } else {
+                chosen = Math.floorMod(chosen + by, boxes.size() + 1);
+                choose();
+            }
+        } else if (step == COUNT) {
             if (by != 0) {
-                wanted = Math.max(4, Math.min(MOST, wanted + by));
+                wanted = Math.max(4, Math.min(MOST, wanted + by * (event.getRepeatCount() > 20 ? 5 : 1)));
                 says.setText(getString(R.string.strip_count, wanted));
+                light();
                 handler.removeCallbacks(resize);
-                handler.postDelayed(resize, REST_MS);
+                if (wanted > count) handler.postDelayed(resize, REST_MS);
             } else if (event.getRepeatCount() == 0 && wanted == count) {
                 go(0);
+            } else if (event.getRepeatCount() == 0 && wanted < count) {
+                resize();
             }
         } else if (by != 0 && step < CHECK) {
             if (settings.getBoolean(TURNED_KEY, false)) by = -by;

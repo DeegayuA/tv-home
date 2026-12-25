@@ -140,4 +140,17 @@ public class StripTest {
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);
         assertEquals(4 + 3 * 111, Strip.bytes(new int[600], 489).length);
     }
+
+    @Test public void anotherStripShowsTheSame() {
+        assertArrayEquals(new int[]{1, 1, 2, 2}, Strip.stretched(new int[]{1, 2}, 4));
+        assertArrayEquals(new int[]{1, 3}, Strip.stretched(new int[]{1, 2, 3, 4}, 2));
+        assertArrayEquals(new int[]{7}, Strip.stretched(new int[]{7}, 1));
+    }
+
+    @Test public void theRainbowHasAColourForEveryPlace() {
+        int[] all = Strip.rainbow();
+        assertEquals(3 + Strip.AROUND, all.length);
+        assertEquals(0xFF, all[0] >> 16);   // red, full
+        for (int c : all) assertEquals(0, c >>> 24);
+    }
 }

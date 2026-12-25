@@ -25,7 +25,8 @@ final class TvLight {
     private static final LocalTime LATE = LocalTime.of(22, 30);
     private static final long STEP_MS = 100L;
 
-    private static boolean failed;
+    private static boolean failed, noRange;
+    private static String range;
 
     private TvLight() {
     }
@@ -41,6 +42,28 @@ final class TvLight {
             Log.i("TvLight", "no brightness from this TV: " + otherTv);
             failed = true;
             return -1;
+        }
+    }
+
+    /** The picture on the TV has HDR now, whatever kind of it. false also on a TV that does not say it. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static synchronized boolean hdr() {
+        if (noRange) return false;
+        try {
+            String all = "com.tcl.tv.display.TvDisplayManager";
+            Class<?> type = Class.forName(all);
+            Class info = Class.forName(all + "$EnSignalInfoType");
+            int now = (Integer) type.getMethod("getSignalInfo", info).invoke(type.getMethod("getInstance").invoke(null),
+                    Enum.valueOf(info, "EN_SIGNAL_INFO_DYNAMIC_RANGE"));
+            Object[] kinds = Class.forName(all + "$EnHdrType").getEnumConstants();
+            String name = now < 0 || now >= kinds.length ? "" : ((Enum<?>) kinds[now]).name();
+            if (!name.equals(range)) Log.i("TvLight", "picture: " + now + " " + name);
+            range = name;
+            return hdr(name);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError otherTv) {
+            Log.i("TvLight", "this TV does not say whether a picture has HDR: " + otherTv);
+            noRange = true;
+            return false;
         }
     }
 
@@ -90,6 +113,10 @@ final class TvLight {
     }
 
     // ---- plain functions (TvLightTest) ------------------------------------------------------------
+
+    static boolean hdr(String kind) {
+        return kind.matches(".*(HDR10|HLG|DOLBY|PRIMIUM).*");
+    }
 
     static int part(LocalTime now) {
         return !Lights.evening(now) ? DAY : now.isBefore(LATE) && now.getHour() > 12 ? EVENING : NIGHT;

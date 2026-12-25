@@ -62,8 +62,8 @@ public final class LightsActivity extends Activity {
     private static final int[] SOUNDS = {R.string.lightspage_move_auto, R.string.lightspage_pattern_waves, R.string.lightspage_pattern_middle,
             R.string.lightspage_pattern_flame, R.string.lightspage_pattern_balls, R.string.lightspage_pattern_meter,
             R.string.lightspage_pattern_puddles, R.string.lightspage_pattern_ripples};
-    /** Holding a button is one message to the strip, not ten. */
-    private static final long REST_MS = 250L;
+    /** A held button changes the strip so often at most. */
+    private static final long REST_MS = 60L;
     /** Lights that were not found: somebody may be plugging them in right now. */
     private static final long SEARCH_AGAIN_MS = 5_000L;
     private static final int MOVE_MS = 160;
@@ -143,7 +143,7 @@ public final class LightsActivity extends Activity {
     private int[] home;
     /** How long a movement takes. 0 until the page stands: nothing moves while it opens. */
     private int motion;
-    private boolean visible;
+    private boolean visible, telling;
     private Glow glow;
     private ImageView picture, icon;
     private TextView found, says, about;
@@ -184,7 +184,8 @@ public final class LightsActivity extends Activity {
                 R.string.lightspage_full_natural, R.string.lightspage_full_soft, R.string.lightspage_full_strong);
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
         speed = new Row(R.id.lightsSpeed, R.drawable.lights_video, R.string.lightspage_speed_about, null);
-        strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null);
+        strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null).names(Lights.RANGE_KEY,
+                R.string.lightspage_strong_auto, R.string.lightspage_strong_sdr, R.string.lightspage_strong_hdr);
         new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
         new Row(R.id.lightsSaver, R.drawable.lights_moon, R.string.lightspage_saver_about, Lights.SAVER,
@@ -243,6 +244,8 @@ public final class LightsActivity extends Activity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(rested);
+        telling = false;
+        lights.preview(null, null);
         lights.home(null);
         super.onPause();
     }
@@ -302,7 +305,12 @@ public final class LightsActivity extends Activity {
         return row == app || row == leds;
     }
 
+    /** The LEDs show the selected row. What has no look of its own is shown on the rainbow, or with the sound. */
     private void tell() {
+        telling = false;
+        lights.preview(selected == move || selected == speed || selected == strong || selected == full ? "picture"
+                : selected == sound || selected == music || selected == game ? "sound" : null,
+                selected == speed ? Strip.Move.RUN : null);   // smoothness needs something that runs
         lights.app(shown);
     }
 
@@ -330,8 +338,6 @@ public final class LightsActivity extends Activity {
                 edit.putInt(row.number, Math.floorMod(row.chosen() + by, row.names.length));
             } else if (row == speed) {
                 edit.putInt(Lights.SPEED_KEY, speed(settings.getInt(Lights.SPEED_KEY, 0), by));
-            } else if (row == strong) {
-                edit.putBoolean(Lights.STRONG_KEY, !settings.getBoolean(Lights.STRONG_KEY, false));
             } else if (row == move) {
                 Strip.Move[] all = Strip.Move.values();
                 edit.putString(Lights.MOVE_KEY, all[Math.floorMod(lights.move().ordinal() + by, all.length)].name().toLowerCase(Locale.ROOT));
@@ -340,8 +346,7 @@ public final class LightsActivity extends Activity {
             else if (row == darkOnly) edit.putBoolean(Lights.DARK_ONLY_KEY, !settings.getBoolean(Lights.DARK_ONLY_KEY, true));
             else edit.putString(row.key, next(row.looks, row.look().key, by).key);
             edit.apply();
-            handler.removeCallbacks(rested);
-            handler.postDelayed(rested, REST_MS);
+            if (!telling) telling = handler.postDelayed(rested, REST_MS);
         }
         show(by);
     }
@@ -374,7 +379,6 @@ public final class LightsActivity extends Activity {
         text(move.value, getString(MOVES[lights.move().ordinal()]), by);
         int times = settings.getInt(Lights.SPEED_KEY, 0);
         text(speed.value, times == 0 ? getString(R.string.lightspage_speed_auto) : getString(R.string.lightspage_speed_times, times), by);
-        text(strong.value, getString(settings.getBoolean(Lights.STRONG_KEY, false) ? R.string.lightspage_strong_hdr : R.string.lightspage_strong_sdr), by);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
