@@ -5,6 +5,7 @@ import android.service.dreams.DreamService;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -18,9 +19,19 @@ import java.util.Arrays;
 public class LofiDream extends DreamService {
     /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
     static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all";
-    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, ALL}, SOUNDS = {"off", "nature", "music"};
+    /** The drawn ones, the kinds of videos (VIDEOS), all videos, all drawn ones. */
+    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, "colours", "calm", "oled", "nature", "city", "drive", "ocean", "space",
+            "fireplace", "cartoon", "videos", ALL}, SOUNDS = {"off", "nature", "music"};
     static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
-            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofi_all};
+            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofivideo_colours, R.string.lofivideo_calm,
+            R.string.lofivideo_oled, R.string.lofivideo_nature, R.string.lofivideo_city,
+            R.string.lofivideo_drive, R.string.lofivideo_ocean, R.string.lofivideo_space, R.string.lofivideo_fireplace,
+            R.string.lofivideo_cartoon, R.string.lofivideo_all, R.string.lofi_all};
+    /** The videos of each kind, in the order of SCENES from VIDEO on. */
+    private static final int[][] VIDEOS = {{R.array.lofi_videos}, {R.array.colour_videos},
+            {R.array.nature_videos, R.array.ocean_videos, R.array.space_videos, R.array.fireplace_videos}, {R.array.oled_videos},
+            {R.array.nature_videos}, {R.array.city_videos}, {R.array.drive_videos}, {R.array.ocean_videos},
+            {R.array.space_videos}, {R.array.fireplace_videos}, {R.array.cartoon_videos}};
     static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
 
     private Show show;
@@ -38,7 +49,7 @@ public class LofiDream extends DreamService {
         setFullscreen(true);
         setContentView(R.layout.dream_lofi);
         colours = Lights.of(this).colours();
-        show = new Show(getWindow().getDecorView(), this::wakeUp);
+        show = new Show(getWindow(), this::wakeUp);
     }
 
     @Override
@@ -74,15 +85,17 @@ public class LofiDream extends DreamService {
     static final class Show {
         /** Which sound comes back when it is switched on again. */
         private static final String LAST_SOUND_KEY = "saver_sound_last";
-        private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L;
+        private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L, STEADY_MS = 2_000L;
         /** The sound of a video has ended by then. AmbientSound would take it for another app's, and stay silent. */
         private static final long QUIET_MS = 1_500L;
         /** With "all": how long each scene stays. Also how often a video that did not play is tried again. */
         private static final int SCENE_MINUTES = 5;
         private static final int CLOCK_MOVES_DP = 24;
-        /** What stands still in a picture (the moon, a streamer's logo) wanders by this part of the screen. */
-        private static final float PICTURE_MOVES = 0.05f, VIDEO_MOVES = 0.02f;
+        /** What stands still in a drawn picture (the moon) wanders by this part of the screen. A video fills the screen to
+         *  its edges and changes by itself (LofiVideo). */
+        private static final float PICTURE_MOVES = 0.05f;
 
+        private final Window window;
         private final ViewGroup root;
         private final Runnable leave;
         private final SharedPreferences settings;
@@ -92,7 +105,8 @@ public class LofiDream extends DreamService {
         private final ClockRefresh refresh;
         private final View clock, bar;
         private final TextView name;
-        private final Runnable minute = this::everyMinute, hear = this::hear, hide = this::hideBar;
+        private final Runnable minute = this::everyMinute, hear = this::hear, hide = this::hideBar, look = this::everyLook;
+        private TvLight.Steady steady;
         /** null: a drawn scene is all there is, because it was chosen or because no video plays. */
         private LofiVideo video;
         /** The chosen scene (or "all") and sound, and the drawn scene that is shown last, by number. */
@@ -102,9 +116,10 @@ public class LofiDream extends DreamService {
         private boolean running, drawing, missing;
 
         /** @param leave closes the screen saver */
-        Show(View decor, Runnable leave) {
+        Show(Window window, Runnable leave) {
+            this.window = window;
             this.leave = leave;
-            root = decor.findViewById(R.id.lofiRoot);
+            root = window.getDecorView().findViewById(R.id.lofiRoot);
             settings = root.getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE);
             ClockFormat.apply(root, Config.load(root.getContext()).clockFormat);
             refresh = new ClockRefresh(root);
@@ -129,6 +144,8 @@ public class LofiDream extends DreamService {
             lights.saver(true);
             refresh.start();
             clock.postDelayed(minute, MINUTE_MS);
+            steady = new TvLight.Steady();
+            everyLook();
             play();
             showBar();
         }
@@ -139,6 +156,7 @@ public class LofiDream extends DreamService {
             running = false;
             lights.saver(false);
             clock.removeCallbacks(minute);
+            clock.removeCallbacks(look);
             clock.removeCallbacks(hear);
             bar.removeCallbacks(hide);
             refresh.stop();
@@ -158,6 +176,8 @@ public class LofiDream extends DreamService {
                 case KeyEvent.KEYCODE_VOLUME_UP:
                 case KeyEvent.KEYCODE_VOLUME_DOWN:
                     return false;
+                case KeyEvent.KEYCODE_INFO:   // twice: the lights, see HomeKeyService
+                    return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     if (press && running) {
@@ -199,7 +219,7 @@ public class LofiDream extends DreamService {
         }
 
         private boolean videos() {
-            return SCENES[scene].equals(VIDEO);
+            return scene >= AmbientView.SCENES.length && !SCENES[scene].equals(ALL);
         }
 
         /** Shows the chosen scene. */
@@ -246,13 +266,18 @@ public class LofiDream extends DreamService {
 
         /** A drawn scene stays until a video plays: neither a slow network nor none at all leaves the screen black. */
         private void openVideo() {
-            if (video != null) return;
+            int kind = scene - AmbientView.SCENES.length;
+            int[] lists = kind < VIDEOS.length ? VIDEOS[kind]
+                    : Arrays.stream(VIDEOS).flatMapToInt(Arrays::stream).distinct().toArray();
+            boolean own = kind == 0 || kind == VIDEOS.length;   // the owner's films are among the lofi videos
+            if (video != null) {
+                video.show(own, lists);
+                return;
+            }
             showPicture();
-            video = new LofiVideo(root.getContext(), lights::home, this::videoPlays, this::noVideo);
-            video.setScaleX(1 - VIDEO_MOVES);   // room to wander, so that nothing of it is cut off
-            video.setScaleY(1 - VIDEO_MOVES);
+            video = new LofiVideo(root.getContext(), window, lights::home, this::videoPlays, this::noVideo);
             root.addView(video, root.indexOfChild(picture) + 1);
-            video.start(sound != 0);
+            video.start(sound != 0, own, lists);
         }
 
         /** Also when another video follows. */
@@ -320,12 +345,17 @@ public class LofiDream extends DreamService {
             bar.animate().alpha(0f).setDuration(600L);
         }
 
+        private void everyLook() {
+            clock.postDelayed(look, STEADY_MS);
+            steady.look();
+        }
+
         private void everyMinute() {
             clock.postDelayed(minute, MINUTE_MS);
             // What stands in one place for hours can leave its shadow on the screen.
             float dp = CLOCK_MOVES_DP * root.getResources().getDisplayMetrics().density;
             clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
-            wander(video != null && !drawing ? video : picture, video != null && !drawing ? VIDEO_MOVES : PICTURE_MOVES);
+            if (drawing) wander();
             boolean all = SCENES[scene].equals(ALL);
             if (!all && !missing || ++minutes % SCENE_MINUTES != 0) return;
             if (all) {
@@ -336,9 +366,9 @@ public class LofiDream extends DreamService {
             }
         }
 
-        private void wander(View view, float room) {
-            view.animate().translationX(((float) Math.random() - 0.5f) * room * root.getWidth())
-                    .translationY(((float) Math.random() - 0.5f) * room * root.getHeight()).setDuration(2_000L);
+        private void wander() {
+            picture.animate().translationX(((float) Math.random() - 0.5f) * PICTURE_MOVES * root.getWidth())
+                    .translationY(((float) Math.random() - 0.5f) * PICTURE_MOVES * root.getHeight()).setDuration(2_000L);
         }
     }
 }

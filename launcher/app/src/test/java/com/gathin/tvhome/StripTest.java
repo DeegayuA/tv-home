@@ -125,8 +125,8 @@ public class StripTest {
         int[] red = {0xC00000, 0xC00000}, almost = {0xB80000, 0xC00800}, blue = {0x0000C0, 0x0000C0}, black = new int[2];
         assertEquals(200, Strip.fade(red, blue));
         assertEquals(200, Strip.fade(red, black));
-        assertTrue(Strip.fade(red, almost) > 1_000);
-        assertEquals(1_200, Strip.fade(black, black));
+        assertTrue(Strip.fade(red, almost) > 400);
+        assertEquals(500, Strip.fade(black, black));
     }
 
     @Test public void fullerAndPaler() {
@@ -152,5 +152,29 @@ public class StripTest {
         assertEquals(3 + Strip.AROUND, all.length);
         assertEquals(0xFF, all[0] >> 16);   // red, full
         for (int c : all) assertEquals(0, c >>> 24);
+    }
+
+    @Test public void theColoursOfTheLedsCanBeMatched() {
+        assertArrayEquals(new int[]{100, 90, 60}, Strip.even("100,90,60"));
+        assertArrayEquals(new int[]{100, 10, 60}, Strip.even("400,-3, 60"));
+        for (String broken : new String[]{null, "", "1,2", "a,b,c"}) assertArrayEquals(Strip.EVEN, Strip.even(broken));
+        int[] white = MatchActivity.around(0xFFFFFF);
+        try {
+            Strip.even = new int[]{100, 50, 20};
+            assertEquals(0xFF8033, Strip.leds(new float[]{7}, white, 100)[0]);
+        } finally {
+            Strip.even = Strip.EVEN;
+        }
+    }
+
+    @Test public void theLedsShowTheBarsOfTheScreen() {
+        int[] bars = MatchActivity.around(-1);
+        assertEquals(Strip.AROUND, bars.length);
+        assertEquals(0xFFFFFF, bars[0]);                                  // the first bar
+        assertEquals(0x0000FF, bars[Strip.WIDE - 1]);                     // the last one, at the top right
+        assertEquals(0x0000FF, bars[Strip.WIDE]);                         // and down the right side
+        assertEquals(0xFFFFFF, bars[Strip.WIDE + Strip.HIGH]);            // white at the bottom right
+        assertEquals(0x000000, bars[2 * Strip.WIDE + Strip.HIGH - 1]);    // black at the bottom left
+        assertEquals(0xFFFFFF, bars[Strip.AROUND - 1]);
     }
 }

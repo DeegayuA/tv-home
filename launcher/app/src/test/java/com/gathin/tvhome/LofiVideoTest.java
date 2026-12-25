@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.HashSet;
+
 public class LofiVideoTest {
     /** Two own clips (0 and 1) and three videos on YouTube (2, 3 and 4); these do not play. */
     private static boolean[] bad(int... which) {
@@ -18,6 +21,18 @@ public class LofiVideoTest {
         assertEquals(2, LofiVideo.after(4, 1, 2, bad()));
         assertEquals(4, LofiVideo.after(2, -1, 2, bad()));
         assertEquals("the only one that is left plays again", 3, LofiVideo.after(3, 1, 2, bad(2, 4)));
+    }
+
+    @Test public void whatWasNotSeenForLongestComesFirst() {
+        HashSet<String> first = new HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            String[] videos = {"a|A", "b|B", "c|C", "d|D"};
+            LofiVideo.unseenFirst(videos, Arrays.asList("gone", "c", "a"));
+            first.add(videos[0]);
+            assertEquals("c|C", videos[2]);
+            assertEquals("shown last", "a|A", videos[3]);
+        }
+        assertEquals("new ones in any order", new HashSet<>(Arrays.asList("b|B", "d|D")), first);
     }
 
     @Test public void whatDoesNotPlayIsLeftOut() {

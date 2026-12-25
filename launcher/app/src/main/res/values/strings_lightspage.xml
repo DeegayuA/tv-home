@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Lights" (LightsActivity): the page for the lights behind the TV. -->
 <resources>
+    <!-- At the end of the launcher settings. %1$s is a version, such as 1.0.4. -->
+    <string name="version_state">TV Home, version %1$s</string>
     <string name="lightspage_title">Lights</string>
     <string name="lightspage_searching">Looking for the lights…</string>
     <string name="lightspage_none">No lights found. Check that they have power and use the same Wi-Fi as the TV.</string>
@@ -78,8 +80,10 @@
     <string name="lightspage_youtube_about">Videos on YouTube</string>
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
+    <string name="lightspage_own">Your own films</string>
+    <string name="lightspage_own_about">Films from the TV’s memory or a USB stick, in the TV’s player or VLC</string>
     <string name="lightspage_films">Netflix and films</string>
-    <string name="lightspage_films_about">Also Prime Video, Apple TV, HBO Max and your own films. Off keeps the lights dark there.</string>
+    <string name="lightspage_films_about">Also Prime Video, Apple TV and HBO Max. Off keeps the lights dark there.</string>
     <string name="lightspage_dim">Brightness in films</string>
     <string name="lightspage_dim_about">No app can see the colours of these films, and weaker light disturbs less.</string>
     <string name="lightspage_dim_says">How bright the lights are in Netflix and films.</string>
@@ -94,6 +98,12 @@
     <!-- What the lights can do. -->
     <string name="lightspage_picture">Colours of the picture</string>
     <string name="lightspage_sound">Moves with the sound</string>
+    <string name="lightspage_beat">Picture and music</string>
+    <string name="lightspage_beat_says">The colours of the picture, and every beat of the music runs through them.</string>
+    <string name="lightspage_rest">More settings</string>
+    <string name="lightspage_rest_more">Show</string>
+    <string name="lightspage_rest_less">Hide</string>
+    <string name="lightspage_rest_says">Colours, smoothness, light range, patterns and more.</string>
     <string name="lightspage_calm">Calm colours</string>
     <string name="lightspage_white">Soft white</string>
     <!-- %1$d is the brightness, 1 to 100. -->

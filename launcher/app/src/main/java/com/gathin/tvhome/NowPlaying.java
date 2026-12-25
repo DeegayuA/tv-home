@@ -112,6 +112,7 @@ final class NowPlaying {
 
         private void describe(MediaMetadata about) {
             title = text(about, MediaMetadata.METADATA_KEY_TITLE);
+            if (title.isEmpty()) title = text(about, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
             artist = text(about, MediaMetadata.METADATA_KEY_ARTIST);
             durationMs = about == null ? 0 : about.getLong(MediaMetadata.METADATA_KEY_DURATION);
             art = small(about == null ? null : about.getDescription().getIconBitmap());

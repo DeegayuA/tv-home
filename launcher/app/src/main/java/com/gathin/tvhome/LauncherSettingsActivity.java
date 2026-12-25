@@ -59,6 +59,11 @@ public final class LauncherSettingsActivity extends Activity {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
             finish();
         });
+        try {
+            this.<TextView>findViewById(R.id.version).setText(getString(R.string.version_state,
+                    getPackageManager().getPackageInfo(getPackageName(), 0).versionName));
+        } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {   // it is this app
+        }
         findViewById(R.id.lightsChoice).setOnClickListener(v -> open(LightsActivity.intent(this, null)));
         findViewById(R.id.setUpChoice).setOnClickListener(v -> open(new Intent(this, SetUpActivity.class)));
         findViewById(R.id.forgetChoice).setOnClickListener(v -> {
@@ -130,6 +135,7 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        findViewById(R.id.saverStartChoice).setOnClickListener(v -> open(new Intent(this, SaverActivity.class)));
         findViewById(R.id.saverSceneChoice).setOnClickListener(v -> pickSaver(R.string.lofi_scene_state,
                 LofiDream.SCENE_KEY, LofiDream.SCENES, LofiDream.SCENE_NAMES));
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,

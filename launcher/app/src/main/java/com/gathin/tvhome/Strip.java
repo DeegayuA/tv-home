@@ -22,12 +22,14 @@ final class Strip {
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FADE_MS = 1_200L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+    private static final long FADE_MS = 500L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
-    /** The three parts of an LED are not equally strong: so white looks white on the wall. */
-    private static final float[] EVEN = {1f, 0.96f, 0.79f};
+    /** The three parts of an LED are not equally strong: so white looks white on the wall. In per
+     cent, as they are for most strips; MatchActivity changes them. */
+    static final int[] EVEN = {100, 96, 79};
+    static volatile int[] even = EVEN;
 
     /** What moves. The colour of an LED stays the one of the picture; only sparks are lighter. */
     enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
@@ -49,6 +51,8 @@ final class Strip {
     volatile List<Box> others = Collections.emptyList();
     /** The page Lights shows what "by turns" means: every movement for some seconds only. */
     volatile boolean quick;
+    /** The colours move with the sound of the TV (Beat) instead of by themselves. */
+    volatile boolean music;
     private Move move = Move.STILL;
     private int speed;
     private Thread sender;
@@ -91,6 +95,7 @@ final class Strip {
     private void send() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         Pace pace = new Pace();
+        Beat beat = null;
         try (DatagramSocket line = new DatagramSocket()) {
             InetAddress to = null;
             String known = null;
@@ -111,7 +116,14 @@ final class Strip {
                     moves = began - since < fade || move != Move.STILL;
                 }
                 if (!address.equals(known)) to = InetAddress.getByName(known = address);
-                leds = moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
+                if (music && beat == null) beat = new Beat();
+                if (!music && beat != null) {
+                    beat.close();
+                    beat = null;
+                }
+                boolean heard = beat != null && beat.hears();
+                moves |= heard;
+                leds = heard ? beat.show(leds, began) : moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
                 for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
                 for (Box box : others) {
                     int[] same = stretched(leds, box.count);
@@ -127,6 +139,8 @@ final class Strip {
             synchronized (this) {
                 sender = null;
             }
+        } finally {
+            if (beat != null) beat.close();
         }
     }
 
@@ -226,6 +240,19 @@ final class Strip {
         return out;
     }
 
+    /** From the settings, "red,green,blue" in per cent. Anything else: the usual ones. */
+    static int[] even(String saved) {
+        String[] parts = saved == null ? new String[0] : saved.split(",");
+        if (parts.length != 3) return EVEN;
+        int[] out = new int[3];
+        try {
+            for (int k = 0; k < 3; k++) out[k] = Math.max(10, Math.min(100, Integer.parseInt(parts[k].trim())));
+        } catch (NumberFormatException broken) {
+            return EVEN;
+        }
+        return out;
+    }
+
     /** Colours to try a setting on (as LightColors.edges): the rainbow around the TV, with dark and bright places. */
     static int[] rainbow() {
         int[] out = new int[3 + AROUND];
@@ -252,12 +279,12 @@ final class Strip {
     }
 
     /** White, as bright as the strongest part of this colour. */
-    private static int full(int c) {
+    static int full(int c) {
         int most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255));
         return most << 16 | most << 8 | most;
     }
 
-    private static int light(int c, double part) {
+    static int light(int c, double part) {
         int out = 0;
         for (int bits = 16; bits >= 0; bits -= 8) out = out << 8 | (int) Math.min(255, Math.round((c >> bits & 255) * part));
         return out;
@@ -327,7 +354,7 @@ final class Strip {
     /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
      *  of it are darker on the wall, and bright ones shine half as bright again. */
     static int[] leds(float[] places, int[] around, int percent, boolean strong) {
-        int[] out = new int[places.length];
+        int[] out = new int[places.length], even = Strip.even;
         for (int i = 0; i < out.length; i++) {
             float at = places[i] - 0.5f + around.length;   // the first colour is the middle of its piece of the edge
             int left = (int) at;
@@ -335,7 +362,7 @@ final class Strip {
             double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
             double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
             for (int k = 0; k < 3; k++) {
-                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * EVEN[k] * percent / 100 * more;
+                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
                 out[i] = out[i] << 8 | (int) Math.round(part * 255);
             }
         }

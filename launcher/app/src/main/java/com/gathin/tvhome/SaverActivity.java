@@ -30,7 +30,7 @@ public class SaverActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE);
-        show = new LofiDream.Show(getWindow().getDecorView(), this::finish);
+        show = new LofiDream.Show(getWindow(), this::finish);
     }
 
     @Override

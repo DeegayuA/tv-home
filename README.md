@@ -1,41 +1,69 @@
 # TV Home
 
-A calm, fast home screen for Android TV and Google TV, with lights behind the TV that follow the picture.
-Free and open source. No account, no advertisements, no tracking.
+**Your TV without the clutter, and with light behind it that follows the picture.**
 
-![A TV on a dark wall. The light around it has the colours of the picture.](docs/lights.svg)
+A calm, fast home screen for Android TV and Google TV. Free to use. No account, no advertisements, no tracking.
 
-**[Download the app](https://github.com/DeegayuA/tv-home/releases)** · [How to install it](INSTALL.md)
+[![Latest version](https://img.shields.io/github/v/release/DeegayuA/tv-home?include_prereleases&label=version)](https://github.com/DeegayuA/tv-home/releases)
+[![Build](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml/badge.svg)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
+[![Stars](https://img.shields.io/github/stars/DeegayuA/tv-home?style=flat)](https://github.com/DeegayuA/tv-home/stargazers)
 
-> This is a beta. It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been
-> used on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
-> [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
+![A TV on a wall shows a turning wheel of colours. The light on the wall around it has the same colours at every edge and turns with it.](docs/lights.webp)
+
+<sub>Filmed with a phone in front of a TCL C645 with 257 LEDs, while YouTube played. No box, no computer and no capture card: only the TV, this app and a WLED controller.</sub>
+
+**[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](INSTALL.md) · [Report a problem](https://github.com/DeegayuA/tv-home/issues) · [Help to build it](#help)
+
+If you like it, a star helps other people to find it.
+
+## Why
+
+Many TV home screens are slow, full of advertisements and hard to use. This one shows a few large tiles: normal TV, YouTube,
+Netflix, the console. Nobody has to learn anything to watch television, and there is more behind it for those who want it.
 
 ## What it does
 
-**A home screen that anybody can use**
+| | |
+| --- | --- |
+| **Simple home** | Large tiles with names. Move, add, hide and rename them on the TV, also the HDMI sockets. |
+| **Something to watch** | New episodes, trailers and videos above the tiles, with dates and age ratings. Chosen for your country and for what you watch. What it learns stays on the TV. |
+| **Light behind the TV** | Every LED of a [WLED](https://kno.wled.ge) strip takes the colour and brightness of the picture in front of it. Up to 60 updates a second, sent by the TV itself, so the colours glide and a cut is a cut. Black stays dark. |
+| **Screen saver** | Drawn scenes, your own videos, or 4K videos from YouTube: colourful ones for the lights, calm ones, ones on black for OLED screens, lofi, nature, cities at night, drives, ocean, space, fireplaces and cartoons. Another one each time, with the time, and with the lights. |
+| **Your own films** | Scan a code with the phone and upload a film. It can delete itself after you have watched it. |
+| **One remote** | Press Info twice: the lights go off or on, whatever is on the TV. |
 
-- Large tiles with names: normal TV, YouTube, Netflix, Prime Video, Apple TV and a console in the first row.
-- Above them, what is new: episodes, trailers and new videos, with their dates and age ratings. OK plays them.
-- All episodes of a series in one list.
-- Tiles for the HDMI sockets, which you can rename. Tiles can be moved, added and hidden on the TV.
-- It learns which programmes you like. What it learns stays on the TV.
+### How it looks
 
-**Lights behind the TV** (an LED strip with [WLED](https://kno.wled.ge))
+| | |
+| --- | --- |
+| ![Home screen with a row of large tiles](docs/home.webp) | ![Screen saver: rain on a window in front of the lights of a city](docs/screen-saver.webp) |
+| **Home.** Large tiles, nothing else in the way. | **Screen saver.** One of the drawn scenes. The lights follow it. |
+| ![Set up this TV: seven steps, four of them done](docs/set-up.webp) | ![My films: a tile to add films from a phone or a computer](docs/films.webp) |
+| **Set-up.** Every step says what it is for, and can be left out. | **My films.** Send them from a phone, without a cable. |
 
-- Every LED takes the colour and the brightness of the picture in front of it. Black stays dark.
-- Movements that run softly through these colours: waves, a running light, flowing colours, sparkles.
-- Up to 60 changes a second, and fewer by itself while a 4K film needs the TV.
-- A set-up on the TV: the number of LEDs, and which one sits at which corner.
-- Several controllers in the network: choose the one behind the TV, or let all of them show the same colours.
+### Suggestions for your country
+
+The TV tile shows new programmes from the channels of your country, and Netflix shows its ten most watched titles there. The
+time zone of the TV says which country that is. There are channels for 34 countries so far:
+
+Argentina, Australia, Bangladesh, Brazil, Canada, Colombia, Egypt, France, Germany, India, Indonesia, Ireland, Italy, Japan,
+Malaysia, Mexico, Nepal, Nigeria, Pakistan, the Philippines, Poland, Portugal, Saudi Arabia, South Africa, South Korea, Spain,
+Sri Lanka, Sweden, Thailand, Turkey, the United Arab Emirates, the United Kingdom, the United States and Vietnam.
+
+Everywhere else the tile shows new videos of the channels that you watch most. **Is your country missing, or a channel wrong?**
+It is one line in [`config.xml`](launcher/app/src/main/res/values/config.xml), and a good first contribution.
+
+### More about the lights
+
+- A set-up on the TV: it finds the controller, the number of LEDs, and which one sits at which corner.
+- Movements that run softly through the colours: waves, a running light, flowing colours, sparkles.
+- Several controllers: choose the one behind the TV, or let all of them show the same colours.
 - Every setting shows on the LEDs while you choose it. SDR and HDR by itself (on TVs from TCL), or by hand.
-- On TCL TVs the lights can be exactly as bright as the picture.
-- They go off with the TV.
+- On TCL TVs the lights can be exactly as bright as the picture. They go off with the TV.
 
-**A screen saver** with calm scenes or your own videos, with or without sound, and with the lights.
-
-**Your own films:** scan a code with the phone, upload a film, rename or delete it. It can delete a film by itself after
-you have watched it.
+> **This is a beta.** It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been used
+> on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
+> [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
 
 ## What the lights can follow
 
@@ -43,10 +71,11 @@ An app cannot see everything that a TV shows. This is what works:
 
 | On the TV | The lights show |
 | --- | --- |
-| Home screen, screen saver | the colours of the picture, for every LED |
+| Home screen, screen saver | the colours of the picture, for every LED. In a video of the screen saver five times a second |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
-| Songs on YouTube | the colours of the video, moved by the sound |
+| Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
+| Your own films, in the TV's player or VLC | the colours of every scene, read from the file |
 | Netflix, Prime Video and others | the colours of the home screen, moved by the sound |
 
 "Moved by the sound" needs a WLED controller with a microphone. For the real colours of a console you need extra hardware
@@ -68,9 +97,10 @@ stays on the TV.
 
 | Permission | Why |
 | --- | --- |
-| Accessibility service | It takes the Home button of the remote, and knows which app is open. It does not read the screen. |
+| Accessibility service | It takes the Home button of the remote, hears Info pressed twice, and knows which app is open. It does not read the screen. |
 | Notification access | Android tells the title that plays now only to apps with this access. The app does not read notifications. |
 | Files | For your own films in the TV's memory. |
+| Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
 
 The app talks to YouTube and Netflix for their public lists, and to the lights in your own network. When a YouTube video plays,
 it asks YouTube for the page of that video. There is no server of this project, and nothing is sent to its author.
@@ -84,7 +114,7 @@ Most things can be changed on the TV. The rest stands in
 | --- | --- |
 | `dock_apps` | the tiles and their order |
 | `launch_actions` | which HDMI socket a tile opens |
-| `shelf_feeds` | the YouTube channels above each tile. They are chosen for Sri Lanka: put in your own |
+| `shelf_feeds` | the YouTube channels above each tile, also for one country only (`tv@LK`) |
 | `hidden_apps` | apps that are not shown |
 | `app_keys` | what a held button does |
 
@@ -103,15 +133,22 @@ you build yourself does not go over the one from the releases.
 
 ## Help
 
-Reports from other TVs are the most useful thing right now: the model, what worked and what did not. Ideas and pull requests
-are welcome too. Please run the tests before you send one.
+You do not have to write code:
+
+- **Try it on your TV** and tell us the model, what worked and what did not. This helps most right now.
+- **Add your country** or correct its channels: one line in `config.xml`.
+- **Translate it.** The texts stand in `launcher/app/src/main/res/values/strings*.xml`.
+- **Write code.** Open an issue first when it is something large, and run the tests before you send a pull request.
 
 ## Thanks and licences
 
 TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
 project would not exist.
 
-- Code: [MIT](LICENSE)
+- Code: [GNU General Public License 3.0](LICENSE). It is free to use, to change and to pass on. Whoever passes on a changed version
+  has to publish its code under the same licence and keep the names of the authors.
+- The parts from CleanYourTV: [MIT](LICENSE-CLEANYOURTV.txt)
+- What you send in a pull request comes under the GPL 3.0 too, and stays yours
 - Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
 - Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
 - Photos: [credits](wallpapers/CREDITS.md)

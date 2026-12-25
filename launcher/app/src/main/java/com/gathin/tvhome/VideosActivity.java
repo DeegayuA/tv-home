@@ -440,8 +440,10 @@ public final class VideosActivity extends Activity {
 
     // ---- playing and deleting --------------------------------------------------------------------
 
+    /** TCL's player takes the address as it is written: with "%20" for a space it finds no file. */
     private Intent tvPlayer(Film film) {
-        return new Intent(Intent.ACTION_VIEW).setComponent(TV_PLAYER).setDataAndType(Uri.fromFile(film.file), "video/*");
+        return new Intent(Intent.ACTION_VIEW).setComponent(TV_PLAYER)
+                .setDataAndType(Uri.parse("file://" + film.file.getPath()), "video/*");
     }
 
     /** @param app a player, or null for any. */

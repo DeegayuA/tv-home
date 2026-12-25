@@ -101,7 +101,7 @@ public class LightColorsTest {
         String sound = Lights.message(true, 100, "sound", SUNSET), white = Lights.message(true, 25, "white", SUNSET);
         assertTrue(sound, sound.contains("\"bri\":255,\"col\":[\"FF5A00\",\"780833\",") && sound.contains("\"fx\":129,"));   // loud, quiet
         assertTrue(white, white.contains("\"bri\":63,") && white.matches(".*\\[\"(\\w{6})\",\"\\1\",\"\\1\"].*"));
-        assertEquals("{\"on\":false,\"nl\":{\"on\":false},\"tt\":30,\"bs\":0,\"udpn\":{\"nn\":true}}", Lights.message(true, 50, "off", SUNSET));
+        assertEquals("{\"on\":false,\"nl\":{\"on\":false},\"tt\":4,\"bs\":0,\"udpn\":{\"nn\":true}}", Lights.message(true, 50, "off", SUNSET));
     }
 
     @Test public void onlyWhenItIsDark() {
@@ -110,8 +110,10 @@ public class LightColorsTest {
     }
 
     @Test public void theLightsGoBackAsTheyWere() {
-        assertEquals("{\"tt\":30,\"on\":false,\"bri\":128,\"udpn\":{\"nn\":true,\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}",
+        assertEquals("{\"tt\":4,\"on\":false,\"bri\":128,\"udpn\":{\"nn\":true,\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}",
                 Lights.asBefore("{\"on\":false,\"bri\":128,\"udpn\":{\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}"));
+        assertEquals("dark, also when they shone before; a segment stays on",
+                "{\"tt\":4,\"on\":false,\"seg\":[{\"on\":true}]}", Lights.asBefore("{\"on\":true,\"seg\":[{\"on\":true}]}"));
     }
 
     @Test public void anAnswerEndsWhereItSaysAndNotWhenTheLineCloses() throws java.io.IOException {

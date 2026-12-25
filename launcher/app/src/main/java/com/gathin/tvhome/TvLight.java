@@ -27,6 +27,11 @@ final class TvLight {
 
     private static boolean failed, noRange;
     private static String range;
+    /** The TV is asked once a second at most: the lights want to know it with every change of the picture. */
+    private static final long FRESH_MS = 900L;
+    private static long nowAt = -FRESH_MS, hdrAt = -FRESH_MS;
+    private static int lastNow = -1;
+    private static boolean lastHdr;
 
     private TvLight() {
     }
@@ -34,10 +39,12 @@ final class TvLight {
     /** 0 to 100, or -1 when this TV does not say it. A short call to a service of the TV. */
     static synchronized int now() {
         if (failed) return -1;
+        if (SystemClock.elapsedRealtime() - nowAt < FRESH_MS) return lastNow;
         try {
             Class<?> type = Class.forName("com.tcl.tv.pq.TvBacklightManager");
             int now = (Integer) type.getMethod("getBacklight").invoke(type.getMethod("getInstance").invoke(null));
-            return now < 0 || now > 100 ? -1 : now;
+            nowAt = SystemClock.elapsedRealtime();
+            return lastNow = now < 0 || now > 100 ? -1 : now;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError otherTv) {
             Log.i("TvLight", "no brightness from this TV: " + otherTv);
             failed = true;
@@ -49,6 +56,7 @@ final class TvLight {
     @SuppressWarnings({"unchecked", "rawtypes"})
     static synchronized boolean hdr() {
         if (noRange) return false;
+        if (SystemClock.elapsedRealtime() - hdrAt < FRESH_MS) return lastHdr;
         try {
             String all = "com.tcl.tv.display.TvDisplayManager";
             Class<?> type = Class.forName(all);
@@ -59,7 +67,8 @@ final class TvLight {
             String name = now < 0 || now >= kinds.length ? "" : ((Enum<?>) kinds[now]).name();
             if (!name.equals(range)) Log.i("TvLight", "picture: " + now + " " + name);
             range = name;
-            return hdr(name);
+            hdrAt = SystemClock.elapsedRealtime();
+            return lastHdr = hdr(name);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError otherTv) {
             Log.i("TvLight", "this TV does not say whether a picture has HDR: " + otherTv);
             noRange = true;
@@ -112,6 +121,40 @@ final class TvLight {
         }, "tv light").start();
     }
 
+    /**
+     * For the screen saver: the TV has a brightness of its own for pictures with HDR, mostly the brightest there is, and
+     * a video that jumps to it at night is no calm picture. The TV is told the usual one again, and does not save it: a
+     * film with HDR keeps its own.
+     */
+    static final class Steady {
+        private int level = -1, last = -1, bright = -1;
+
+        /** Every few seconds, and first of all while the picture is a usual one. */
+        void look() {
+            boolean hdr = hdr();
+            int now = now(), wanted = step(hdr, now);
+            if (wanted < 0) return;
+            Log.i("TvLight", "HDR in the screen saver: " + now + ", back to " + wanted);
+            set(wanted, false);
+        }
+
+        /** The brightness to set, or -1. Only the TV's own jump is taken back, not what somebody chooses by hand. */
+        int step(boolean hdr, int now) {
+            if (now < 0) return -1;
+            if (!hdr) {
+                // The one from the last time: this one may already be that of a picture with HDR that just begins.
+                level = level < 0 || last < 0 ? level < 0 ? now : level : last;
+                last = now;
+                bright = -1;
+                return -1;
+            }
+            last = -1;
+            if (level < 0 || now == level) return -1;
+            if (bright < 0) bright = now;
+            return now == bright ? level : -1;
+        }
+    }
+
     // ---- plain functions (TvLightTest) ------------------------------------------------------------
 
     static boolean hdr(String kind) {
@@ -130,8 +173,8 @@ final class TvLight {
         return part == DAY ? Math.max(FIRST[part], before) : Math.min(FIRST[part], before);
     }
 
-    /** The lights' brightness when it follows the TV's: the same number, but never quite dark. */
+    /** The lights' brightness when it follows the TV's: the same number, but 5 % at least, as less has no colours left. */
     static int percent(int chosen, int tv) {
-        return tv < 0 ? chosen : Math.max(1, tv);
+        return tv < 0 ? chosen : Math.max(5, tv);
     }
 }

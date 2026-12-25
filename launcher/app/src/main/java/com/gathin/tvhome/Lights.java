@@ -1,7 +1,9 @@
 package com.gathin.tvhome;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.net.ConnectivityManager;
 import android.net.nsd.NsdManager;
@@ -70,10 +72,13 @@ final class Lights {
             {0xFF0000, 0x0000FF, 0x0000FF}, {0x30FF20, 0x00A080, 0xFFD000}, {0x9020FF, 0x0030A0, 0x00C0FF}};
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
+    /** How strong the red, green and blue of the LEDs are, see Strip.even. */
+    static final String EVEN_KEY = "lights_even";
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
-    /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". */
+    /** What the TV shows, and the key of the choice for it: "picture", "beat" (its colours, moved by the
+     *  music), "calm", "sound", "white" or "off". */
     static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
-            MUSIC = "lights_music", FILMS = "lights_films", SAVER = "lights_saver";
+            MUSIC = "lights_music", FILMS = "lights_films", OWN = "lights_own", SAVER = "lights_saver";
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
     static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
     /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
@@ -144,6 +149,7 @@ final class Lights {
         this.application = application;
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         // The app may have been restarted while they shone: their timer still needs renewing.
+        Strip.even = Strip.even(settings.getString(EVEN_KEY, null));
         places();
         strip.others = others();
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
@@ -183,6 +189,13 @@ final class Lights {
         else send(BACK);
     }
 
+    /** Info twice on the remote: whatever they do now, the other. true: they shine. */
+    boolean toggle() {
+        boolean on = !(on() && shines());   // switched on, but waiting for the evening: somebody wants light now
+        setOn(on);
+        return on;
+    }
+
     /** Until it is null again the lights show what a setting does, not what the TV shows. */
     void preview(String look, Strip.Move move) {
         preview = look;
@@ -210,6 +223,13 @@ final class Lights {
         if (on()) main.postDelayed(picture, PICTURE_MS);
     }
 
+    /** The video of the screen saver shows another picture: its colours follow at once, after the first ones of home(). */
+    void live(int[] colours) {
+        if (!source.equals(HOME)) return;
+        home = colours;
+        show(false);
+    }
+
     /** Our screen saver runs, or has ended: it tells its colours as Home does, but has a choice of its own. */
     void saver(boolean runs) {
         saver = runs;
@@ -230,12 +250,12 @@ final class Lights {
     void scene(int[] colours) {
         if (source.equals(HOME)) return;
         scene = colours;
-        if (choice(source).matches("picture|sound")) show(false);
+        if (choice(source).matches("picture|sound|beat")) show(false);
     }
 
     /** The colours of every scene are of use: else nobody has to look for them. */
     boolean wantsPictures(String source) {
-        return on() && shines() && source != null && choice(source).matches("picture|sound");
+        return on() && shines() && source != null && choice(source).matches("picture|sound|beat");
     }
 
     /** Nobody is in front of the TV: dark until home(null), app() or screen(true). */
@@ -443,6 +463,11 @@ final class Lights {
         }
     }
 
+    /** MatchActivity shows these colours around the TV (as Strip.leds takes them), not too dark to compare them. */
+    void match(int[] around) {
+        if (places != null) setUp(Strip.leds(places, around, Math.max(30, percent())));
+    }
+
     /** @param corners the LED at the top left, top right, bottom right and bottom left. */
     void place(int[] corners) {
         settings.edit().putString(CORNERS_KEY, corners[0] + "," + corners[1] + "," + corners[2] + "," + corners[3]).apply();
@@ -508,7 +533,10 @@ final class Lights {
         boolean trying = look.equals("picture") && preview != null;
         if (trying) colours = Strip.rainbow();
         String address = settings.getString(ADDRESS_KEY, null);
-        if (places != null && address != null && look.equals("picture")) {
+        boolean beat = look.equals("beat");
+        strip.music = beat;
+        if (places != null && address != null && (beat || look.equals("picture"))) {
+            look = "picture";
             strip.show(address, Strip.leds(places, Strip.vivid(Strip.around(colours), FULL[Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length)]), percent,
                     wide()), !trying, trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
@@ -516,6 +544,7 @@ final class Lights {
         } else {
             under = null;
             strip.stop();
+            if (beat) look = "sound";
         }
         int pattern = settings.getInt(source.equals(MUSIC) ? MUSIC_PATTERN_KEY : SOUND_PATTERN_KEY, 0);
         int turn = pattern > 0 && pattern <= SOUNDS.length ? pattern - 1 : (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % TURNS);
@@ -536,7 +565,15 @@ final class Lights {
 
     private String choice(String source) {
         if (source.equals(HOME) && saver) return settings.getString(SAVER, "picture");
-        return settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE) ? "picture" : "sound");
+        String look = settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE)
+                || source.equals(OWN) ? "picture"
+                : source.equals(MUSIC) ? "beat" : "sound");
+        return look.equals("beat") && !hears() ? "sound" : look;   // the controller has a microphone of its own
+    }
+
+    /** Somebody has allowed the app to hear the sound of the TV. */
+    boolean hears() {
+        return application.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
     private boolean shines() {
@@ -572,9 +609,10 @@ final class Lights {
     }
 
     /** New colours in the middle of a fade make the lights jump: waits for its end. Only "off" goes at once, as the Wi-Fi
-     *  may be gone soon after the screen, and what somebody tries on the page Lights. */
+     *  may be gone soon after the screen and who switches them off wants them dark, and what somebody tries on the page Lights. */
     private void faded() {
-        while (SystemClock.elapsedRealtime() < fadedAt && preview == null && !OFF.equals(wanted.get())) SystemClock.sleep(50L);
+        while (SystemClock.elapsedRealtime() < fadedAt && preview == null && !OFF.equals(wanted.get())
+                && !BACK.equals(wanted.get())) SystemClock.sleep(50L);
     }
 
     /** Starts the controller's timer again, which it only does after it was off for a moment. Never while the lights are
@@ -612,7 +650,7 @@ final class Lights {
             boolean off = message.equals(OFF);
             if (ask("/json/state", back ? asBefore(before) : switches && !off && !lit ? message.replace(fade(QUICK), OPEN) : message) == null) return false;
             if (back || switches) lit = !back && !off;
-            fadedAt = SystemClock.elapsedRealtime() + (back || off ? SLOW : QUICK) * 100L + 100L;
+            fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
             tellOthers(message, back);
         }
@@ -717,9 +755,9 @@ final class Lights {
     // ---- the controller's language (LightColorsTest) ----------------------------------------------
 
     /** Fades in tenths of a second: lights that go off, and another picture. */
-    private static final int SLOW = 30, QUICK = 15;
+    private static final int GONE = 4, QUICK = 15;
     private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
-    private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(SLOW) + "}";
+    private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(GONE) + "}";
     /** Dark lights open from the middle of the strip to its ends, in less than a second. */
     private static final String OPEN = fade(8).replace("\"bs\":0", "\"bs\":5");
     /** Effect "Running" with a gradient: a soft wave between the middle colour and the two others that takes 44
@@ -773,8 +811,9 @@ final class Lights {
         return r * top / most << 16 | g * top / most << 8 | b * top / most;
     }
 
-    /** The controller's own answer about its state, as a message that fades back to it. */
+    /** The controller's own answer about its state, as a message that fades back to it. But dark, also when it was on: who
+     *  switches the lights off does not want to see them shine as they did before this app. */
     static String asBefore(String state) {
-        return state.replaceFirst("\\{", "{\"tt\":" + SLOW + ",").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
+        return state.replaceFirst("^\\{\"on\":true", "{\"on\":false").replaceFirst("\\{", "{\"tt\":" + GONE + ",").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
     }
 }

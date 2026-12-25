@@ -177,7 +177,9 @@
                 android:layout_marginTop="12dp"
                 android:drawablePadding="8dp"
                 android:gravity="center_vertical"
-                android:singleLine="true"
+                android:maxWidth="440dp"
+                android:maxLines="2"
+                android:ellipsize="end"
                 android:textColor="#E6FFFFFF"
                 android:textSize="19sp"
                 android:fontFamily="@string/font_regular"
@@ -427,6 +429,13 @@
                     android:visibility="gone"
                     android:contentDescription="@string/lights_title"
                     android:drawableStart="@drawable/ic_lights"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
+                    android:id="@+id/btnSaver"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/saver_start"
+                    android:drawableStart="@drawable/ic_saver"
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView

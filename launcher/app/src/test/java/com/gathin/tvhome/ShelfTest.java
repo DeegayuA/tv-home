@@ -21,6 +21,19 @@ public class ShelfTest {
         return new Shelf.Item(id, date, "c", "t trailer");
     }
 
+    @Test public void everyCountryHasItsOwnChannels() {
+        Map<String, String> all = new LinkedHashMap<>();
+        all.put("tv@LK", "derana");
+        all.put("tv", "watched");
+        all.put("tv@IN", "zee");
+        all.put("ps5", "games");
+        assertEquals("derana", Shelf.here(all, "LK").get("tv"));
+        assertEquals("zee", Shelf.here(all, "IN").get("tv"));
+        assertEquals("watched", Shelf.here(all, "FJ").get("tv"));
+        assertEquals("games", Shelf.here(all, "IN").get("ps5"));
+        assertEquals(2, Shelf.here(all, "").size());
+    }
+
     @Test public void keepsTrailersAndEpisodesOnly() {
         List<Shelf.Item> got = Shelf.parse("<feed><title>Videos</title>"
                 + entry("_7NcHgMewJk", "3 Body Problem: Season 2 | Official Trailer | Netflix", "2026-12-23T15:00:00+00:00")

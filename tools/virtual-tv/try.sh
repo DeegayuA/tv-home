@@ -99,7 +99,7 @@ page() { # class, picture, seconds, the keys that open it from Home
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
 page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
 key BACK; expect "$app/.MainActivity" "Back leaves the films"
-settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER"   # the second line of the menu
+settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER"   # the second line of the menu
 page LauncherSettingsActivity 25-settings 1 $settings
 page LightsActivity 22-lights 4 $settings DPAD_DOWN DPAD_CENTER
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot 23-lights-below

@@ -52,6 +52,10 @@ import java.util.Set;
  *   settings put secure accessibility_enabled 1
  */
 public class HomeKeyService extends AccessibilityService {
+    /** Two presses of Info that are closer than this belong together. */
+    private static final long TWICE_MS = 600L;
+    private long infoAt = -TWICE_MS;
+
 
     /** restore_key_services was on when the config was read: this helper is noted for ServiceRepair. */
     private boolean repairRecord;
@@ -309,6 +313,7 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         if (watching != null && event.getAction() == KeyEvent.ACTION_DOWN) watching.key();
+        if (event.getKeyCode() == KeyEvent.KEYCODE_INFO) info(event);   // and the app in front gets it too
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
         if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() != KeyEvent.KEYCODE_POWER && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) {
@@ -370,6 +375,16 @@ public class HomeKeyService extends AccessibilityService {
         if (event.getKeyCode() != KeyEvent.KEYCODE_ALL_APPS) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) openHome();
         return true;
+    }
+
+    /** Info twice, quickly: the lights behind the TV go off or on, whatever is in front. */
+    private void info(KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return;
+        boolean twice = event.getEventTime() - infoAt < TWICE_MS;
+        infoAt = twice ? -TWICE_MS : event.getEventTime();
+        Lights lights = Lights.of(this);
+        if (!twice || !lights.known()) return;
+        Toast.makeText(this, lights.toggle() ? R.string.lights_on : R.string.lights_off, Toast.LENGTH_SHORT).show();
     }
 
     /** Unbound by Android: the user turned the helper off, so Home doesn't put it back (ServiceRepair). */

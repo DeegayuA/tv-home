@@ -3,4 +3,7 @@
 <resources>
     <!-- %1$s is the name of the lights, %2$d how many small lamps they have. -->
     <string name="lights_found">%1$s, %2$d lights</string>
+    <!-- After Info was pressed twice on the remote. -->
+    <string name="lights_on">Lights on</string>
+    <string name="lights_off">Lights off</string>
 </resources>

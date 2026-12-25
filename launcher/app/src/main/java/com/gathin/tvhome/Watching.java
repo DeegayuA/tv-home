@@ -50,6 +50,7 @@ final class Watching implements DisplayManager.DisplayListener {
     private final Lights lights;
     private final NowPlaying player;
     private final TubeColours pictures;
+    private final FilmColours films;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable watched = this::watched, idle = this::idle, look = this::look;
     private final BroadcastReceiver dreams = new BroadcastReceiver() {
@@ -71,6 +72,7 @@ final class Watching implements DisplayManager.DisplayListener {
         if (inputApp.isEmpty()) inputApp = tvApp;
         lights = Lights.of(ctx);
         pictures = new TubeColours(ctx, lights::scene, this::update);
+        films = new FilmColours(ctx, lights::scene, this::update);
         player = new NowPlaying(ctx, now -> {
             track = now;
             update();
@@ -105,6 +107,7 @@ final class Watching implements DisplayManager.DisplayListener {
         ctx.getSystemService(DisplayManager.class).unregisterDisplayListener(this);
         player.stop();
         pictures.stop();
+        films.close();
         main.removeCallbacksAndMessages(null);
     }
 
@@ -151,14 +154,16 @@ final class Watching implements DisplayManager.DisplayListener {
     private void update() {
         if (!awake) return;
         NowPlaying.Track shown = track != null && track.pkg.equals(front) && !dreaming ? track : null;
-        if (shown == null) pictures.stop();
+        films.play(shown == null || shown.pkg.equals(YOUTUBE) ? null : shown);
+        if (shown == null || films.found()) pictures.stop();
         else pictures.play(shown, false);   // first, as source() asks whether this one is a song
         String source = source();
-        if (shown != null) pictures.play(shown, lights.wantsPictures(source));
+        if (shown != null && !films.found()) pictures.play(shown, lights.wantsPictures(source));
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
             if (!Lights.HOME.equals(source)) lights.app(source);
             else if (!lights.resting()) lights.home(null);   // music behind Home goes on to the next song: no reason to wake
         }
+        films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before
         count(shown == null || !shown.pkg.equals(YOUTUBE) ? "" : shown.title, shown != null && shown.playing);
     }
 
@@ -171,8 +176,9 @@ final class Watching implements DisplayManager.DisplayListener {
     /** Which of the lights' settings belongs to what is in front; null leaves the lights as they are. */
     private String source() {
         boolean song = track != null && track.pkg.equals(front) && front.equals(YOUTUBE) && pictures.song();
-        return source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
+        String source = source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
                 ctx.getPackageManager().getLeanbackLaunchIntentForPackage(front) != null);
+        return films.found() && (source == null || source.equals(Lights.FILMS)) ? Lights.OWN : source;
     }
 
     /** A video that ran for some minutes: its series, its words and its channel go up in the suggestions. */
@@ -200,6 +206,7 @@ final class Watching implements DisplayManager.DisplayListener {
             look();
         } else {
             pictures.stop();
+            films.play(null);
             count("", false);
         }
     }

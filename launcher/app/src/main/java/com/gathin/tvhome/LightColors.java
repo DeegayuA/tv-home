@@ -10,7 +10,7 @@ import java.util.Arrays;
  * pale colour as white, so the colours come out fuller than they are in the picture.
  */
 final class LightColors {
-    private static final int WIDTH = 48, HEIGHT = 27;
+    private static final int WIDTH = 96, HEIGHT = 54;
     /** Hues are counted in groups of 15 degrees. */
     private static final int GROUPS = 24;
     /** The hue of a lamp, for pictures without any colour. */
@@ -75,7 +75,8 @@ final class LightColors {
         return out;
     }
 
-    /** The average of a piece of the picture, with a little more colour: a wall makes everything paler. */
+    /** The average light of a piece of the picture, with a little more colour: a wall makes everything paler. Light, not
+     *  the numbers of the pixels: a lamp in the dark is as bright on the wall as it is on the screen. */
     private static int average(int[] pixels, int width, float left, float top, float right, float bottom) {
         int height = pixels.length / width;
         int x0 = Math.min(width - 1, (int) left), x1 = Math.max(x0 + 1, Math.min(width, Math.round(right)));
@@ -83,12 +84,16 @@ final class LightColors {
         float[] sum = new float[3];
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                for (int k = 0; k < 3; k++) sum[k] += pixels[y * width + x] >> 16 - 8 * k & 255;
+                for (int k = 0; k < 3; k++) {
+                    int part = pixels[y * width + x] >> 16 - 8 * k & 255;
+                    sum[k] += part * part;   // near enough to the 2.2 of a screen, see Strip.leds
+                }
             }
         }
         int count = (x1 - x0) * (y1 - y0), out = 0;
-        float grey = (sum[0] + sum[1] + sum[2]) / 3 / count;
-        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.1f)));
+        for (int k = 0; k < 3; k++) sum[k] = (float) Math.sqrt(sum[k] / count);
+        float grey = (sum[0] + sum[1] + sum[2]) / 3;
+        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s - grey) * 1.1f)));
         return out;
     }
 

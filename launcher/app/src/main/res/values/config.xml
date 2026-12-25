@@ -619,15 +619,55 @@
     <string-array name="icon_tiles" translatable="false">
     </string-array>
     <!-- The pictures above the first row: "tile=list list", the newest trailers or episodes from these YouTube lists (Shelf).
-         A list is the channel id with UULF in front instead of UC: only the long videos, no Shorts. -->
+         A list is the channel id with UULF in front instead of UC: only the long videos, no Shorts. With + in front of it
+         all its new videos count, for channels that do not write "Episode 12" into their titles.
+         "tile@LK=" is for one country only (the TV's time zone says which), in place of the line without a country.
+         A country is missing? Please add its channels. -->
     <string-array name="shelf_feeds" translatable="false">
-        <!-- Swarnavahini, TV Derana, ITN, Hiru TV -->
-        <item>tv=UULFaIc6SgS90ud_RgMSC6hW_w UULFRDDfbYPHX_GUJ4lcQYTc8A UULFQTcNhAZidy1i9wwmdgf2Lw UULFOtYyt7W5PmPnwQjWWF_Z-Q</item>
+        <item>tv=watched</item>
+        <item>tv@LK=UULFaIc6SgS90ud_RgMSC6hW_w UULFRDDfbYPHX_GUJ4lcQYTc8A UULFQTcNhAZidy1i9wwmdgf2Lw UULFOtYyt7W5PmPnwQjWWF_Z-Q</item>   <!-- Swarnavahini, TV Derana, ITN, Hiru TV -->
+        <item>tv@IN=+UULF-LPIU24bQXVljUXivKEeRQ +UULFpEhnqL0y41EpW2TvWAHD7Q UULFppHT7SZKKvar4Oc9J4oljQ +UULF55IWqFLDH1Xp7iu1_xknRA +UULFBnxEdpoZwstJqC1yZpOjRA UULFp_r6Z-Oh0YTf-ym71z5Nqg</item>   <!-- Star Plus, Sony, Zee TV, Colors, Sun TV, Asianet -->
+        <item>tv@PK=UULFEeEQxm6qc_qaTE7qTV5aLQ UULF4JCksJF76g_MdzPVBJoC3Q</item>   <!-- Hum TV, ARY Digital -->
+        <item>tv@BD=+UULFsjSRfeVFmJcps2Bki1dRCw +UULF2PvBto6gvSLVub6CdwaivA +UULF-xwwLWkh1Ypt90iJ7BvBew</item>   <!-- NTV Natok, Rtv Drama, Deepto TV -->
+        <item>tv@NP=+UULF3yDoaqQzOd1bNP74ZrGPTA +UULFTGVQIvtPu5kqNI5ABmN8Fw</item>   <!-- Kantipur TV, Nepal Television -->
+        <item>tv@PH=UULFstEtN0pgOmCf02EdXsGChw UULFKL5hAuzgFQsyrsQKgU0Qng</item>   <!-- ABS-CBN, GMA -->
+        <item>tv@ID=+UULF24_Z2L-8Ki183AI9zJJzNQ +UULFIohHXwCEKxWCLvAguJ-GjA</item>   <!-- Trans7, Trans TV -->
+        <item>tv@MY=+UULFfztuMBrL9F-KqLZk_SY9TA</item>   <!-- Astro Gempak -->
+        <item>tv@TH=+UULF48h7Dst_hX82HxOf3xJw_w +UULFTP5z0kFg6-nPcZ79gTC67Q +UULF3ZkCd7XtUREnjjt3cyY_gg</item>   <!-- Channel 3, GMM25, Workpoint -->
+        <item>tv@VN=+UULF0Rd9opm-RIWEoMvhq6ottQ</item>   <!-- THVL -->
+        <item>tv@KR=+UULFhpjIaEgwtDZtmWEkzFulSA +UULFcOYEm78CpaZQvPE6LtoSeA</item>   <!-- KBS Drama, SBS -->
+        <item>tv@JP=+UULFip8ve30-AoX2y2OtAAmqFA +UULF7_mFzmj89tqAqgpl5695QQ +UULFrEU0b3lpZyrFh7VImwWkxA</item>   <!-- NHK, Fuji TV, TV Asahi -->
+        <item>tv@AE=+UULFPvObfhnwu_QNi6mc4z5UPQ</item>   <!-- MBC 1 -->
+        <item>tv@SA=+UULFPvObfhnwu_QNi6mc4z5UPQ</item>   <!-- MBC 1 -->
+        <item>tv@EG=+UULFEeFa7t5I0fqpcLGF-36TEw</item>   <!-- dmc -->
+        <item>tv@TR=+UULF9JMe_We017gYrRc7kZHgmg +UULFFoe1tg8MuHjRzmqXtV816A</item>   <!-- Show TV, Kanal D -->
+        <item>tv@GB=+UULFCj956IF62FbT7Gouszaj9w +UULFoEqHpK5VNVEBRvwL0EW8Gw +UULFiZ47iCEOmqsyZU_6XP9ekg +UULF1XSYJz0tzqNONTlIoRpqog</item>   <!-- BBC, ITV, Channel 4, Channel 5 -->
+        <item>tv@IE=+UULFGnlgHCdAsCNeAdNRTbS4hg</item>   <!-- RTÉ -->
+        <item>tv@US=+UULF_IpSl6O_-IRAA6fiNs05Gg +UULFlzCn8DxRSCuMFv_WfzkcrQ +UULFccjdJEay2hpb5scz61zY6Q +UULFDiPds0v60wueil5B8w3fPQ +UULFgyeJxD05YnoDquRMNBfBqw</item>   <!-- ABC, CBS, NBC, Fox, PBS -->
+        <item>tv@CA=+UULF5ujvySyX2svDmsle_--dpA</item>   <!-- CBC -->
+        <item>tv@AU=+UULF5iLnYoF4Ryb63YdGD9RfWQ +UULFSgeCjcPYYZXR62Cykv43sA</item>   <!-- ABC, 7NEWS Spotlight -->
+        <item>tv@ZA=+UULFHENUm6Z3ty8xPayJ5kNc5g +UULFCqfZszdC1v6qJlHod1MMKA</item>   <!-- SABC, e.tv -->
+        <item>tv@NG=+UULFEXGDNclvmg6RW0vipJYsTQ</item>   <!-- Channels Television -->
+        <item>tv@DE=+UULF_EnhS-vNDc6Eo9nyQHC2YQ +UULFqmQ1b96-PNH4coqgHTuTlA</item>   <!-- ZDF, ARD -->
+        <item>tv@FR=+UULFh4o9ioiqbUveUrCLP8Wv6A +UULF26vXhYofHiZDM2ar1zUuwQ</item>   <!-- France TV, TF1 -->
+        <item>tv@ES=+UULF84t25xqhPEPpGY7NBZJ_eA +UULFMSOVP8zZq8BGwAJ2sEtOHw</item>   <!-- Antena 3, Atresplayer -->
+        <item>tv@IT=+UULFKUzdt2sELyxd6mz-bAx3bA +UULFqLKODDhJLmOGlLSYqFaVRA</item>   <!-- Rai, Mediaset -->
+        <item>tv@PT=+UULFWPpeeDOykyH5ducPITCDPw +UULF5lg8zKcnJ1rnxR6lPgD1ug</item>   <!-- RTP, TVI -->
+        <item>tv@PL=+UULF0vOqF77gbkHvl_p2EHwicg +UULFkNOjcTcgLaNL0-XNoe4gtw</item>   <!-- TVP, Polsat -->
+        <item>tv@SE=+UULFG-Et3jfinzlQql4uEYjAVw</item>   <!-- SVT -->
+        <item>tv@BR=+UULFEPRQVF6hxGGM9gi1ELaWHg</item>   <!-- TV Globo -->
+        <item>tv@MX=+UULFZGYvP6WnVWGM5F0QEAyoyg</item>   <!-- Las Estrellas -->
+        <item>tv@AR=+UULF0DM_mHV2u6dj8ig51GkQwg +UULFHc3el42hXKKhjs_1vzWk9A</item>   <!-- El Trece, Telefe -->
+        <item>tv@CO=+UULFcpE1fmG2qBZatj28bak2ng +UULFSCAJJ1RJ4rfRTVW4gjYTpQ</item>   <!-- Caracol, RCN -->
         <!-- Rotten Tomatoes Trailers: new films in the cinema -->
         <item>com.google.android.youtube.tv=watched own UULFi8e0iOVk1fEOogdfu4YgfA</item>
         <item>com.netflix.ninja=top10 UULFWOA1ZGywLbqmigxE4Qlvuw</item>
-        <!-- Prime Video, Prime Video India -->
-        <item>com.amazon.amazonvideo.livingroom=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
+        <!-- Prime Video; in South Asia also Prime Video India -->
+        <item>com.amazon.amazonvideo.livingroom=own UULFQJWtTnAHhEG5w4uN0udnUQ</item>
+        <item>com.amazon.amazonvideo.livingroom@LK=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
+        <item>com.amazon.amazonvideo.livingroom@IN=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
+        <item>com.amazon.amazonvideo.livingroom@BD=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
+        <item>com.amazon.amazonvideo.livingroom@NP=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
         <item>com.apple.atve.androidtv.appletv=own UULF1Myj674wRVXB9I4c6Hm5zA</item>
         <!-- PlayStation -->
         <item>ps5=UULF-2Y8dQb0S6DtpxNgAKoJKA</item>
