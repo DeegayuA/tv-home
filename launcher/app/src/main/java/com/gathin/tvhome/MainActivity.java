@@ -308,6 +308,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private int greetingColor;
     /** The day the petal shower last played, so it greets the first Home of each day only. */
     private static LocalDate lastPetalShower;
+    /** The snow of Christmas while it falls, or null. */
+    private SnowfallView snow;
     /** boot_to_live_tv: open the Live TV app on the first Home of each boot. */
     private boolean bootToLiveTv;
     /** The input in the Live TV tile's launch_actions ("input:<id>"), opened at power-on instead of the Live TV app. */
@@ -1257,14 +1259,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sky.update();
         wallpaperPlayer.start();
         handler.postDelayed(minuteTick, MINUTE_MS);
+        boolean snows = festive ? Festival.CHRISTMAS.equals(festival.name) : season.equals("christmas");
+        if (snows && animations && !reducedMotion && snow == null) {   // behind the text and the tiles
+            snow = new SnowfallView(this, false);
+            root.addView(snow, root.indexOfChild(seasonArt) + 1, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            snow.snow(45, 9000);
+        }
         if (festive && lamp != null) {
             lamp.start();
             LocalDate today = LocalDate.now();
-            if (!reducedMotion && !today.equals(lastPetalShower)) {
+            if (!snows && !reducedMotion && !today.equals(lastPetalShower)) {
                 lastPetalShower = today;
                 handler.postDelayed(this::playPetalShower, 450);
             }
-        } else if (!season.isEmpty() && !reducedMotion && !LocalDate.now().equals(lastPetalShower)) {
+        } else if (!snows && !season.isEmpty() && !reducedMotion && !LocalDate.now().equals(lastPetalShower)) {
             lastPetalShower = LocalDate.now();
             handler.postDelayed(this::playPetalShower, 450);
         }
@@ -1433,6 +1442,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         endEditing();
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
+        if (snow != null) root.removeView(snow);   // an app gets all of the TV's power
+        snow = null;
         stopAmbientAnimation();
         hero.animate().cancel();
         if (heroShown) {   // cut off on the way to the next title, it would stay invisible or keep the old one
@@ -3692,12 +3703,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         boolean paper = !festive && season.matches("new-year|independence");
-        if (festival.isWinter() || paper || !festive && season.equals("christmas")) {
-            boolean newYear = festival.isNewYear() || paper;
-            SnowfallView snow = new SnowfallView(this, newYear);
-            root.addView(snow, new FrameLayout.LayoutParams(
+        if (festival.isNewYear() || paper) {
+            SnowfallView confetti = new SnowfallView(this, true);
+            root.addView(confetti, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            snow.play(newYear ? 80 : 70, newYear ? 2600 : 4200, () -> root.removeView(snow));
+            confetti.play(80, 2600, () -> root.removeView(confetti));
             return;
         }
         PetalShowerView shower = new PetalShowerView(this);

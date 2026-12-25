@@ -9,11 +9,11 @@ import android.view.View;
 import java.util.Random;
 
 /**
- * A transparent full-screen overlay for the winter skins' first Home of the day: a one-off snowfall for
- * Christmas (soft flakes drifting down at a steady pace, the bigger ones drawn as six-armed crystals) or a burst
- * of confetti for New Year (small gold, silver and coloured strips that fall faster, spin and flip). Pieces fade
- * in at the top and out over the last part of their fall; everything finishes within the given duration, then
- * the callback runs on the main thread. The view takes no focus, clicks or accessibility, and allocates nothing
+ * A transparent full-screen overlay for the winter skins: snow for Christmas that falls until the view is removed
+ * (soft flakes drifting down at a steady pace, the bigger ones drawn as six-armed crystals), or a burst of confetti
+ * for the first Home of a New Year's day (small gold, silver and coloured strips that fall faster, spin and flip).
+ * Pieces fade in at the top and out over the last part of their fall. Confetti finishes within the given duration,
+ * then the callback runs on the main thread. The view takes no focus, clicks or accessibility, and allocates nothing
  * per frame.
  */
 public final class SnowfallView extends View {
@@ -33,7 +33,7 @@ public final class SnowfallView extends View {
             rot0 = new float[0], spin = new float[0];
     private int[] color = new int[0];
 
-    private boolean playing;
+    private boolean playing, endless;
     private long start, duration;
     private Runnable onDone;
     private final Runnable finish = this::finish;
@@ -82,6 +82,17 @@ public final class SnowfallView extends View {
         postInvalidateOnAnimation();
     }
 
+    /** Snow until the view is removed; every flake takes about {@code fallMs} from the top to the bottom. */
+    void snow(int pieces, long fallMs) {
+        play(pieces, fallMs, null);
+        removeCallbacks(finish);
+        endless = true;
+        for (int i = 0; i < count; i++) {
+            delay[i] = rnd.nextFloat();   // spread over a whole fall, so that it never comes in waves
+            life[i] = 0.8f + rnd.nextFloat() * 0.6f;
+        }
+    }
+
     private void finish() {
         if (!playing) return;
         playing = false;
@@ -109,13 +120,16 @@ public final class SnowfallView extends View {
         float w = getWidth(), h = getHeight();
         for (int i = 0; i < count; i++) {
             float p = (elapsed - delay[i]) / life[i];
-            if (p <= 0f || p >= 1f) continue;
+            if (p <= 0f || p >= 1f && !endless) continue;
+            int round = (int) p;
+            p -= round;
             float r = size[i] * density;
             // snow falls at a steady pace; confetti gathers speed
             float fall = confetti ? (p + p * p) * 0.5f : p;
             float y = -r * 2f + (h * drop[i] + r * 2f) * fall;
             double sway = TAU * swayFreq[i] * secs + swayPhase[i];
-            float x = xFrac[i] * w + swayAmp[i] * density * (float) Math.sin(sway);
+            float x = (xFrac[i] + round * 0.618f) % 1f * w +   // somewhere else each time
+                     swayAmp[i] * density * (float) Math.sin(sway);
             int a = p < 0.08f ? (int) (255 * p / 0.08f) : p > 0.75f ? (int) (255 * (1f - (p - 0.75f) / 0.25f)) : 255;
             float angle = rot0[i] + spin[i] * secs;
             if (confetti) {
