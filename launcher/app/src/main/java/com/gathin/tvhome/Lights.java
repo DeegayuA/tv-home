@@ -186,6 +186,13 @@ final class Lights {
         else send(BACK);
     }
 
+    /** Info twice on the remote: whatever they do now, the other. true: they shine. */
+    boolean toggle() {
+        boolean on = !(on() && shines());   // switched on, but waiting for the evening: somebody wants light now
+        setOn(on);
+        return on;
+    }
+
     /** Until it is null again the lights show what a setting does, not what the TV shows. */
     void preview(String look, Strip.Move move) {
         preview = look;

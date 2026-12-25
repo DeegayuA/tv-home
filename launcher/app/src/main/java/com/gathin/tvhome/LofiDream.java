@@ -169,6 +169,8 @@ public class LofiDream extends DreamService {
                 case KeyEvent.KEYCODE_VOLUME_UP:
                 case KeyEvent.KEYCODE_VOLUME_DOWN:
                     return false;
+                case KeyEvent.KEYCODE_INFO:   // twice: the lights, see HomeKeyService
+                    return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     if (press && running) {

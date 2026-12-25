@@ -64,6 +64,8 @@ final class Shelf {
     static final String WATCHED = "watched", OWN = "own", TOP_TEN = "top10";
     /** A channel's list without its short clips is called like the channel, with this in place of "UC". */
     private static final String CHANNEL_LIST = "UULF";
+    /** In front of a channel's list: also videos that are neither a trailer nor an episode. */
+    private static final String ALL = "+";
     /** The channels that are watched most, the newest videos of each, and how many days a video counts as new. */
     private static final int CHANNELS = 6, PER_CHANNEL = 3, NEW_DAYS = 21;
     /** A list younger than this is not asked for again; one that failed is tried again after RETRY_MS. */
@@ -179,7 +181,7 @@ final class Shelf {
         this.changed = changed;
         dir = new File(ctx.getFilesDir(), "shelf");
         dir.mkdirs();
-        Config.packageMap(Arrays.asList(ctx.getResources().getStringArray(R.array.shelf_feeds)))
+        here(Config.packageMap(Arrays.asList(ctx.getResources().getStringArray(R.array.shelf_feeds))), country())
                 .forEach((tile, lists) -> feeds.put(tile, Arrays.asList(lists.split("\\s+"))));
         for (String app : dock) if (app.contains(".")) feeds.putIfAbsent(app, Collections.singletonList(OWN));
         network.execute(this::show);   // not here: Home's first frame would wait for it
@@ -301,8 +303,8 @@ final class Shelf {
                 List<Item> items = read(tile, feed);
                 items.removeIf(item -> !picture(item).exists());
                 found.put(feed, items);
-                if (feed.startsWith(CHANNEL_LIST)) {
-                    for (Item item : items) from.put(item.id, "UC" + feed.substring(CHANNEL_LIST.length()));
+                if (feed.contains(CHANNEL_LIST)) {
+                    for (Item item : items) from.put(item.id, "UC" + feed.substring(feed.indexOf(CHANNEL_LIST) + CHANNEL_LIST.length()));
                 } else {
                     chosen.addAll(items);
                 }
@@ -418,7 +420,7 @@ final class Shelf {
      *  "2 hours ago" of then is more exact than "1 day ago" of now. */
     private static List<Item> channel(List<Item> known, String feed) throws IOException {
         List<Item> all = new ArrayList<>(known);
-        all.addAll(ask(feed, false));
+        all.addAll(feed.startsWith(ALL) ? ask(feed.substring(ALL.length()), true) : ask(feed, false));
         return newest(all);
     }
 
@@ -436,10 +438,26 @@ final class Shelf {
         return newest(out);
     }
 
+    /** "LK". The time zone knows the country. The language does not: many TVs run in American English. */
+    private static String country() {
+        String zone = android.icu.util.TimeZone.getRegion(java.util.TimeZone.getDefault().getID());
+        return zone.length() == 2 ? zone : Locale.getDefault().getCountry();   // "001": the TV has only a time, no place
+    }
+
+    /** The lists of every tile in this country: "tv@LK" stands in place of "tv" there, and nowhere else. */
+    static Map<String, String> here(Map<String, String> all, String country) {
+        Map<String, String> out = new HashMap<>();
+        all.forEach((tile, lists) -> {
+            int at = tile.indexOf('@');
+            if (at < 0) out.putIfAbsent(tile, lists);
+            else if (tile.substring(at + 1).equals(country)) out.put(tile.substring(0, at), lists);
+        });
+        return out;
+    }
+
     /** The most watched films and series in the country the TV stands in, one of each in turn. */
     private List<Item> topTen() throws IOException {
-        // The time zone knows the country. The language does not: many TVs here run in American English.
-        Locale country = new Locale("", android.icu.util.TimeZone.getRegion(java.util.TimeZone.getDefault().getID()));
+        Locale country = new Locale("", country());
         String page = TopTen.PAGE + "/" + TopTen.place(country.getDisplayCountry(Locale.ENGLISH));
         List<Item> films = topTen(page, country), series = topTen(page + "/tv", country), out = new ArrayList<>();
         for (int i = 0; i < Math.max(films.size(), series.size()); i++) {
