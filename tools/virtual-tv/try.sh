@@ -8,7 +8,7 @@ out=$PWD/shots; mkdir -p "$out"
 bad=0
 fail() { echo "::error::$1"; bad=1; }
 tv() { timeout 60 adb shell "$@" </dev/null | tr -d '\r'; }   # never waits for ever, neither for an answer nor for a text
-shot() { adb exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
+shot() { timeout 60 adb exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
 key() { for k in "$@"; do tv input keyevent "$k"; sleep 0.7; done; }
 front() { tv dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
 expect() { # package, what it proves: waits up to six seconds
@@ -16,20 +16,18 @@ expect() { # package, what it proves: waits up to six seconds
   for _ in $(seq 1 30); do front | grep -q "$1" && { echo "ok: $2 ($(($(date +%s%3N) - t)) ms)"; return; }; sleep 0.2; done
   fail "$2, but in front is: $(front)"
 }
-# A press on the real button: "input keyevent" goes past the helper that takes the Home button, the kernel does not.
-home_button() {
-  for v in 1 0; do tv "sendevent $pad 1 $home $v; sendevent $pad 0 0 0"; done
+# A press on the real button, sent as the virtual TV's own hardware (172 = Home): "input keyevent" goes past the helper
+# that takes the Home button.
+button() { # number, seconds it is held
+  for v in 1 0; do answer=$(timeout 20 adb emu event send "1:$1:$v" 0:0:0 </dev/null); sleep "$2"; done
+  case "$answer" in *OK*) ;; *) echo "::warning::the button was not accepted: $answer";; esac
 }
-# The keyboard that has a Home button, and the number of that button: the layout file says which number means Home, the
-# kernel says which keyboard has it.
-find_home() {
-  tv dumpsys input | awk '$1=="Path:"{p=$2} $1=="KeyLayoutFile:" && $2 ~ /^\//{print p, $2}' | sort -u | while read -r d file; do
-    for n in $(tv cat "$file" | awk '$1=="key" && $3=="HOME"{print $2}'); do
-      tv getevent -p "$d" | grep -qiE "(^| )$(printf %04x "$n")( |$)" && echo "$d $n"
-    done
-  done
+home_button() { button 172 0.1; }
+
+go_home() {   # for the next picture; whether the button works is tested on its own
+  home_button; for _ in $(seq 1 25); do front | grep -q "$app" && { sleep 1; return; }; sleep 0.2; done
+  tv am start -n $app/.MainActivity > /dev/null; sleep 2
 }
-go_home() { home_button; for _ in $(seq 1 25); do front | grep -q "$app" && break; sleep 0.2; done; sleep 1; }
 
 # Stand-ins for the apps of the first row: they have the real package names and only show an empty screen.
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
@@ -59,7 +57,6 @@ stand_in com.netflix.ninja Netflix netflix
 stand_in com.amazon.amazonvideo.livingroom "Prime Video" prime
 stand_in com.apple.atve.androidtv.appletv "Apple TV" apple
 
-adb root > /dev/null; sleep 3; adb wait-for-device   # only to look into the app's folder
 adb install -r app-release.apk || fail "the app cannot be installed"
 adb logcat -c
 # As on the real TV: Google's home stays switched on, and the helper brings this home up instead of it.
@@ -67,16 +64,14 @@ echo '{"stock_home_redirect": "com.google.android.tvlauncher"}' | timeout 60 adb
 echo "its settings: $(tv content read --uri content://$app.theme/config.json)"
 tv settings put secure enabled_accessibility_services $app/.HomeKeyService
 tv settings put secure accessibility_enabled 1
-find_home > home.txt; echo "keyboards with a Home button:"; cat home.txt
-read -r pad home < home.txt || { tv dumpsys input | grep -E 'Path:|KeyLayoutFile:'; fail "no keyboard with a Home button"; }
 for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done
 tv dumpsys accessibility | grep -E 'Bound services|Crashed services'
 tv am start -W -n $app/.MainActivity | grep -E 'TotalTime|Status'
-sleep 4; shot 01-first-start
-for _ in $(seq 1 20); do   # the lists load by themselves, at most 100 seconds
-  n=$(tv ls /data/data/$app/files/shelf 2>/dev/null | grep -c tsv); [ "$n" -ge 10 ] && break; sleep 5
+sleep 4; shot 01-first-start; SECONDS=4
+for _ in $(seq 1 20); do   # the lists load by themselves, at most 100 seconds; with a picture the screen is a larger file
+  shot 02-tv > /dev/null; [ "$(wc -c < "$out/02-tv.png")" -gt 600000 ] && break; sleep 5
 done
-sleep 12; shot 02-tv
+echo "pictures after $SECONDS s"; sleep 2; shot 02-tv
 expect "$app" "Home is in front"
 key DPAD_UP; sleep 2; shot 03-button
 key DPAD_RIGHT; sleep 2; shot 04-next-episode
@@ -99,6 +94,8 @@ for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$
 key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
 key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
+button 103 1.5; shot 15b-up-held   # a held Up stops at "Watch on YouTube"
+go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
