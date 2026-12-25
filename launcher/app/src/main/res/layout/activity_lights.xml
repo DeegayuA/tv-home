@@ -97,16 +97,16 @@
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:layout_marginEnd="56dp"
-        android:clipToPadding="false"
         android:fadingEdgeLength="48dp"
         android:overScrollMode="never"
-        android:paddingVertical="40dp"
         android:requiresFadingEdge="vertical"
         android:scrollbars="none">
 
+    <!-- The space above and below belongs here: in the ScrollView its soft edge would run through the rows. -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:paddingVertical="40dp">
 
         <!-- Glides to the selected row, and the arrows with it. -->
         <FrameLayout

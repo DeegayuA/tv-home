@@ -608,9 +608,10 @@ final class Lights {
     }
 
     /** New colours in the middle of a fade make the lights jump: waits for its end. Only "off" goes at once, as the Wi-Fi
-     *  may be gone soon after the screen, and what somebody tries on the page Lights. */
+     *  may be gone soon after the screen and who switches them off wants them dark, and what somebody tries on the page Lights. */
     private void faded() {
-        while (SystemClock.elapsedRealtime() < fadedAt && preview == null && !OFF.equals(wanted.get())) SystemClock.sleep(50L);
+        while (SystemClock.elapsedRealtime() < fadedAt && preview == null && !OFF.equals(wanted.get())
+                && !BACK.equals(wanted.get())) SystemClock.sleep(50L);
     }
 
     /** Starts the controller's timer again, which it only does after it was off for a moment. Never while the lights are
@@ -648,7 +649,7 @@ final class Lights {
             boolean off = message.equals(OFF);
             if (ask("/json/state", back ? asBefore(before) : switches && !off && !lit ? message.replace(fade(QUICK), OPEN) : message) == null) return false;
             if (back || switches) lit = !back && !off;
-            fadedAt = SystemClock.elapsedRealtime() + (back || off ? SLOW : QUICK) * 100L + 100L;
+            fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
             tellOthers(message, back);
         }
@@ -753,9 +754,9 @@ final class Lights {
     // ---- the controller's language (LightColorsTest) ----------------------------------------------
 
     /** Fades in tenths of a second: lights that go off, and another picture. */
-    private static final int SLOW = 30, QUICK = 15;
+    private static final int GONE = 4, QUICK = 15;
     private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
-    private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(SLOW) + "}";
+    private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(GONE) + "}";
     /** Dark lights open from the middle of the strip to its ends, in less than a second. */
     private static final String OPEN = fade(8).replace("\"bs\":0", "\"bs\":5");
     /** Effect "Running" with a gradient: a soft wave between the middle colour and the two others that takes 44
@@ -809,8 +810,9 @@ final class Lights {
         return r * top / most << 16 | g * top / most << 8 | b * top / most;
     }
 
-    /** The controller's own answer about its state, as a message that fades back to it. */
+    /** The controller's own answer about its state, as a message that fades back to it. But dark, also when it was on: who
+     *  switches the lights off does not want to see them shine as they did before this app. */
     static String asBefore(String state) {
-        return state.replaceFirst("\\{", "{\"tt\":" + SLOW + ",").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
+        return state.replaceFirst("^\\{\"on\":true", "{\"on\":false").replaceFirst("\\{", "{\"tt\":" + GONE + ",").replace("\"udpn\":{", "\"udpn\":{\"nn\":true,");
     }
 }
