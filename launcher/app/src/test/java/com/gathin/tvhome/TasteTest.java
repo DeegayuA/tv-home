@@ -10,7 +10,9 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.time.LocalDateTime;
+
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class TasteTest {
@@ -30,7 +32,7 @@ public class TasteTest {
 
     @Test public void knowsNothingAndKeepsTheOrder() throws Exception {
         List<Shelf.Item> newestFirst = Arrays.asList(b, c, a1);
-        assertEquals(newestFirst, taste().order(newestFirst, EVENING));
+        assertEquals(newestFirst, taste().order(newestFirst, Collections.emptySet(), EVENING));
         assertFalse(taste().liked(a1, EVENING));
     }
 
@@ -38,7 +40,9 @@ public class TasteTest {
         taste().learn(a1, EVENING, true);
         Taste later = taste();   // read back from the file, as after a restart
         LocalDateTime tomorrow = EVENING.plusDays(1);
-        assertEquals(Arrays.asList(a2, c, b, a1), later.order(Arrays.asList(a1, b, c, a2), tomorrow));
+        assertEquals(Arrays.asList(a2, c, b, a1), later.order(Arrays.asList(a1, b, c, a2), Collections.emptySet(), tomorrow));
+        assertEquals("a list made for this TV gives way only to what is really liked", Arrays.asList(a2, b, c, a1),
+                later.order(Arrays.asList(a1, b, c, a2), Collections.singleton(b), tomorrow));
         assertTrue(later.liked(a2, tomorrow));
         assertFalse("the same channel alone is not enough", later.liked(c, tomorrow));
         assertFalse("watched already", later.liked(a1, tomorrow));
@@ -79,6 +83,6 @@ public class TasteTest {
         taste.watched("UCone", EVENING.plusDays(200));
         assertEquals("habits change", "UCone", taste.channels(3, EVENING.plusDays(200)).get(0));
         taste.learn(new Shelf.Item("", "", "One", "A video without an id"), EVENING, true);
-        assertFalse(taste.order(Arrays.asList(a1, b), EVENING).isEmpty());
+        assertFalse(taste.order(Arrays.asList(a1, b), Collections.emptySet(), EVENING).isEmpty());
     }
 }

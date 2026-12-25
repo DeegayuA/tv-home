@@ -296,15 +296,18 @@ final class Shelf {
         Set<Item> known = new HashSet<>();
         feeds.forEach((tile, lists) -> {
             Map<String, List<Item>> found = new LinkedHashMap<>();
+            Set<Item> chosen = new HashSet<>();
             for (String feed : lists) {
                 List<Item> items = read(tile, feed);
                 items.removeIf(item -> !picture(item).exists());
                 found.put(feed, items);
                 if (feed.startsWith(CHANNEL_LIST)) {
                     for (Item item : items) from.put(item.id, "UC" + feed.substring(CHANNEL_LIST.length()));
+                } else {
+                    chosen.addAll(items);
                 }
             }
-            List<Item> row = taste.order(row(found), now);
+            List<Item> row = taste.order(row(found), chosen, now);
             if (row.size() > MAX) row = new ArrayList<>(row.subList(0, MAX));
             for (Item item : row) if (taste.liked(item, now)) known.add(item);
             loaded.put(tile, row);
@@ -379,11 +382,11 @@ final class Shelf {
                 for (Item i : items) used.add(i.id + ".jpg");
                 if (network.isShutdown()) return;   // Home was closed; a new one may be loading the same lists
             }
+            if (news) show();   // not at the end: on a slow line that takes minutes
         }
         if (!news) return;
         File[] files = dir.listFiles();
         if (files != null) for (File f : files) if (f.getName().endsWith(".jpg") && !used.contains(f.getName())) f.delete();
-        show();
     }
 
     /** YouTube suggests its Shorts among the films, and does not mark them. */

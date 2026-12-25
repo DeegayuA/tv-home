@@ -32,6 +32,7 @@ final class Taste {
     private static final double PASSED = 0.15;
     /** From here on a video is called "For you": one evening with a series is enough for its next episode. */
     static final double LIKED = 0.5;
+    private static final double AHEAD = 0.25;
     private static final int MOST = 2000;
     private static final String CHANNEL = "channel ";
     private static final Pattern NO_LETTERS = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
@@ -130,10 +131,15 @@ final class Taste {
         }
     }
 
-    /** Liked ones first, opened ones last; where nothing is known the order stays as it is (newest first). */
-    synchronized List<Shelf.Item> order(List<Shelf.Item> items, LocalDateTime now) {
+    /**
+     * Liked ones first, opened ones last; where nothing is known the order stays as it is (newest first).
+     *
+     * @param chosen from the lists that are made for this TV or its country: another video must be liked clearly
+     *               better to stand before one of these
+     */
+    synchronized List<Shelf.Item> order(List<Shelf.Item> items, Set<Shelf.Item> chosen, LocalDateTime now) {
         Map<Shelf.Item, Double> rank = new HashMap<>();
-        for (Shelf.Item i : items) rank.put(i, seen.contains(i.id) ? -1 : like(i, now));
+        for (Shelf.Item i : items) rank.put(i, seen.contains(i.id) ? -1 : like(i, now) + (chosen.contains(i) ? AHEAD : 0));
         List<Shelf.Item> out = new ArrayList<>(items);
         out.sort((a, b) -> Double.compare(rank.get(b), rank.get(a)));
         return out;
