@@ -66,6 +66,15 @@ final class LightColors {
             top = Math.min(top, i / width);
             bottom = Math.max(bottom, i / width + 1);
         }
+        boolean wide = right - left >= width * 3 / 4, high = bottom - top >= height * 3 / 4;
+        if (!wide) {   // between bars a film is as wide as the screen: this is something bright in the dark, and it keeps its place
+            top = 0;
+            bottom = height;
+        }
+        if (!high) {
+            left = 0;
+            right = width;
+        }
         left = Math.min(left, width - right);   // bars are as wide on both sides: else one side of the scene is dark
         right = width - left;
         top = Math.min(top, height - bottom);

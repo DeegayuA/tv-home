@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -84,6 +85,23 @@ public class LightColorsTest {
         assertEquals(0x4080C0, LightColors.edges(pixels, 48, true)[5]);   // as it is, not fuller
         assertEquals(0, LightColors.edges(pixels, 48, false)[5]);         // the edge of the screen is black
         assertEquals(0x4080C0, LightColors.edges(pixels, 48, false)[Strip.WIDE + Strip.HIGH / 2]);
+    }
+
+    @Test public void aBrightThingInTheDarkIsNoFilmWithBars() {   // its light must be where it is, and not in the corner
+        for (int x = 0; x <= 42; x++) {
+            for (int y : new int[]{0, 6, 12, 21}) {
+                int[] pixels = new int[48 * 27];
+                Arrays.fill(pixels, BLACK);
+                for (int i = 0; i < 36; i++) pixels[(y + i / 6) * 48 + x + i % 6] = WHITE;
+                assertArrayEquals(x + ", " + y, LightColors.edges(pixels, 48, false), LightColors.edges(pixels, 48, true));
+            }
+        }
+    }
+
+    @Test public void anOldFilmHasBarsAtItsSides() {
+        int[] pixels = new int[48 * 27];
+        for (int i = 0; i < pixels.length; i++) pixels[i] = i % 48 >= 6 && i % 48 < 42 ? 0xFF4080C0 : BLACK;
+        assertEquals(0x4080C0, LightColors.edges(pixels, 48, true)[Strip.WIDE + Strip.HIGH / 2]);
     }
 
     @Test public void aTinyPictureIsNoProblem() {
