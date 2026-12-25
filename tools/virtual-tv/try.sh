@@ -90,8 +90,8 @@ for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$
 key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
 key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
-button up 1500; shot 15b-up-held   # a held Up stops at "Watch on YouTube"
-go_home; key DPAD_UP DPAD_RIGHT; shot 17-all-episodes-button; key DPAD_CENTER; sleep 6; shot 18-episodes
+button up 1500; shot 15b-up-held   # a held Up stops at the title
+go_home; key DPAD_UP DPAD_DOWN; shot 17-all-episodes-button; key DPAD_CENTER; sleep 6; shot 18-episodes
 key DPAD_DOWN DPAD_DOWN; sleep 1; shot 19-episodes-below; key BACK; sleep 1; expect "$app" "Back leaves the list of episodes"
 # The other pages of this app. Only a virtual TV lets a test open them directly.
 timeout 30 adb root > /dev/null; timeout 30 adb wait-for-device; sleep 2

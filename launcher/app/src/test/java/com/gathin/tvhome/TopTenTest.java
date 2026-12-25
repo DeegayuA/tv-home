@@ -19,7 +19,7 @@ public class TopTenTest {
                 + ",\"weeklyHoursViewed\":" + hours + ",\"videoId\":" + id + "},\"artwork\":{\"logoArt\":{\"url\":\"https://a.example/logo.png\"},"
                 + "\"storyArt\":{\"urlsSized({\\\\\"sizes\\\\\":{\\\\\"width\\\\\":1200}})\":[{\"url\":\"https://a.example/" + id + ".jpg?r=1\"}]}},"
                 + "\"top10Video\":{\"__typename\":\"Top10PulseVideo\",\"title\":\"" + title + "\",\"shortSynopsis\":\"About \\\\u0027" + id + "\\\\u0027.\","
-                + "\"parentShow\":" + (show == 0 ? "null" : "{\"__typename\":\"Show\",\"title\":\"" + showName + "\"}") + "}"
+                + (show == 0 ? "" : "\"maturityRating\":\"16+\",") + "\"parentShow\":" + (show == 0 ? "null" : "{\"__typename\":\"Show\",\"title\":\"" + showName + "\"}") + "}"
                 + (show == 0 ? "" : ",\"parent\":{\"__typename\":\"Show\",\"unifiedEntityId\":\"Video:" + show + "\",\"videoId\":" + show + "}") + "},";
     }
 
@@ -39,7 +39,7 @@ public class TopTenTest {
         assertTrue(got.get(0).link.endsWith("/title/11"));
         assertEquals("a season is opened as its series", "nf20", got.get(1).id);
         assertEquals("Blue Hill", got.get(1).name);
-        assertEquals("No. 2 of the series", got.get(1).note);
+        assertEquals("with the age it is for", "16+  \u00B7  No. 2 of the series", got.get(1).note);
         assertFalse(TopTen.isWorld(page));
         assertTrue("only the list of the world counts hours", TopTen.isWorld(page(entry("ENGLISH_MOVIES", 1, "41800000", 12, "A", 0, ""))));
     }

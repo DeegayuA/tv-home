@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -57,6 +58,8 @@ import java.util.regex.Pattern;
 final class Shelf {
     /** Videos on one tile, and videos remembered per channel: enough for every teledrama of one evening. */
     static final int MAX = 18;
+    /** Of an app's own suggestions. */
+    private static final int OWN_MOST = 14;
     /** Lists that are no YouTube channel. */
     static final String WATCHED = "watched", OWN = "own", TOP_TEN = "top10";
     /** A channel's list without its short clips is called like the channel, with this in place of "UC". */
@@ -75,6 +78,8 @@ final class Shelf {
     private static final String QUESTION = "{\"context\":{\"client\":{\"clientName\":\"MWEB\","
             + "\"clientVersion\":\"2.20261201.00.00\",\"hl\":\"en\"}},\"browseId\":\"VL%s\"}";
     private static final String LIST = "https://www.youtube.com/feeds/videos.xml?playlist_id=";
+    /** Which of YouTube's suggestions are Shorts. Only for the background thread. */
+    private final Map<String, Boolean> shorts = new HashMap<>();
     private static final String PICTURE = "https://i.ytimg.com/vi/";
     private static final Pattern ID = Pattern.compile("[\\w-]{11}");
     /** What a title must say for its video to be shown. */
@@ -341,14 +346,19 @@ final class Shelf {
         boolean news = false;
         Set<String> used = new HashSet<>();
         Map<String, List<Item>> own = OwnLists.read(ctx);
+        long installed = 0;   // a new version may read more out of a list
+        try {
+            installed = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException ourselves) {
+        }
         for (Map.Entry<String, List<String>> tile : feeds.entrySet()) {
             for (String feed : tile.getValue()) {
                 File file = list(tile.getKey(), feed);
                 List<Item> items = read(tile.getKey(), feed);
                 long age = System.currentTimeMillis() - file.lastModified();
-                if (feed.equals(OWN) || age < 0 || age > FRESH_MS) {
+                if (feed.equals(OWN) || age < 0 || age > FRESH_MS || file.lastModified() < installed) {
                     try {
-                        List<Item> fresh = feed.equals(OWN) ? own.getOrDefault(tile.getKey(), Collections.emptyList())
+                        List<Item> fresh = feed.equals(OWN) ? withoutShorts(own.getOrDefault(tile.getKey(), Collections.emptyList()))
                                 : feed.equals(TOP_TEN) ? topTen() : feed.equals(WATCHED) ? watched() : channel(items, feed);
                         StringBuilder lines = new StringBuilder();
                         for (Item i : fresh) {
@@ -374,6 +384,31 @@ final class Shelf {
         File[] files = dir.listFiles();
         if (files != null) for (File f : files) if (f.getName().endsWith(".jpg") && !used.contains(f.getName())) f.delete();
         show();
+    }
+
+    /** YouTube suggests its Shorts among the films, and does not mark them. */
+    private List<Item> withoutShorts(List<Item> suggested) throws IOException {
+        List<Item> out = new ArrayList<>();
+        for (Item i : suggested) {
+            if (out.size() == OWN_MOST) break;
+            if (i.link.isEmpty() && !shorts.containsKey(i.id)) shorts.put(i.id, isShort(i.id));
+            if (!i.link.isEmpty() || !shorts.get(i.id)) out.add(i);
+        }
+        return out;
+    }
+
+    /** The address of a Short leads to a page; for every other video YouTube points to its usual page instead. */
+    private static boolean isShort(String id) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/shorts/" + id).openConnection();
+        c.setRequestMethod("HEAD");
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(8_000);
+        c.setReadTimeout(10_000);
+        try {
+            return c.getResponseCode() == HttpURLConnection.HTTP_OK;
+        } finally {
+            c.disconnect();
+        }
     }
 
     /** A channel's list is short and trailers drop out of it fast, so the remembered ones stay in. They stand first:

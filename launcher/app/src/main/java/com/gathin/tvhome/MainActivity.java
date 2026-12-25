@@ -181,7 +181,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The trailers and episodes behind the first row (Shelf), and the button that plays the one showing. */
     private Shelf shelf;
     /** Plays the video whose picture is up, and opens the page with all episodes of its series. */
-    private TextView heroWatch, heroEpisodes;
+    private View heroWatch;
+    private TextView heroEpisodes;
     /** The tile the pictures belong to, its videos (empty when it has none) and which of them is showing. */
     private String shelfTile;
     private List<Shelf.Item> shelfItems = Collections.emptyList();
@@ -2200,11 +2201,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Shelf.Item item = shelfItems.isEmpty() ? null : shelfItems.get(shelfIndex);
         boolean episode = item != null && Shelf.isEpisode(item) && shelf.channelId(item) != null;   // no channel, no list
         if (!episode && heroEpisodes.isFocused()) heroWatch.requestFocus();
-        heroEpisodes.setVisibility(episode ? View.VISIBLE : View.GONE);
-        heroWatch.setVisibility(item != null ? View.VISIBLE : View.INVISIBLE);
+        heroEpisodes.setVisibility(episode ? View.VISIBLE : View.INVISIBLE);
+        heroWatch.setFocusable(item != null);
         heroName.setText(item != null ? item.name : label);
         if (item != null) {
-            heroWatch.setText(getString(R.string.watch_on, item.link.isEmpty() ? "YouTube" : label));
+            heroWatch.setContentDescription(item.name + ". " + getString(R.string.watch_on, item.link.isEmpty() ? "YouTube" : label));
             heroMeta.setText(shelf.isLiked(item) ? getString(R.string.shelf_for_you, note(item)) : note(item));
             heroMeta.setVisibility(View.VISIBLE);
         } else {
@@ -2232,31 +2233,29 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             Shelf.Item item = shelfItems.get(shelfIndex);
             open(EpisodesActivity.intent(this, item, shelf.channelId(item)));
         });
-        heroWatch.setOnFocusChangeListener((v, focused) -> scheduleShelf());
+        heroWatch.setOnFocusChangeListener((v, focused) -> {
+            heroMeta.setCompoundDrawablesRelativeWithIntrinsicBounds(focused ? R.drawable.ic_play : 0, 0, 0, 0);
+            scheduleShelf();
+        });
         heroEpisodes.setOnFocusChangeListener((v, focused) -> scheduleShelf());
-        // Right goes from button to button and then on to the next video, as in the first row of an Apple TV.
+        // Left and right turn to the other videos, as in the first row of an Apple TV.
         View.OnKeyListener keys = (v, code, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (v == heroEpisodes) heroWatch.requestFocus();
-                    else if (event.getRepeatCount() == 0) stepShelf(-1);
+                    if (event.getRepeatCount() == 0) stepShelf(-1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     if (event.getRepeatCount() > 0) return true;
-                    if (v == heroWatch && heroEpisodes.getVisibility() == View.VISIBLE) {
-                        heroEpisodes.requestFocus();
-                        return true;
-                    }
-                    heroWatch.requestFocus();
                     if (shelfItems.size() > 1) shelf.learn(shelfItems.get(shelfIndex), false);
                     stepShelf(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    if (event.getRepeatCount() == 0) firstTopButton().requestFocus();   // a held Up stops here
+                    if (event.getRepeatCount() == 0) (v == heroEpisodes ? heroWatch : firstTopButton()).requestFocus();   // a held Up stops here
                     return true;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    focusTile(lastFocused);
+                    if (v == heroWatch && heroEpisodes.getVisibility() == View.VISIBLE) heroEpisodes.requestFocus();
+                    else focusTile(lastFocused);
                     return true;
                 default:
                     return false;
@@ -2582,7 +2581,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(shelfLoad);
         handler.removeCallbacks(shelfNext);
         fadeHeroArt(0f);
-        heroWatch.setVisibility(View.INVISIBLE);
+        heroWatch.setFocusable(false);
+        heroEpisodes.setVisibility(View.INVISIBLE);
         heroShown = false;
         if (!ambientGlow) return;
         if (!animations || reducedMotion) {
@@ -2858,10 +2858,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            // The first row: up to the button that plays the video, or to the top bar when the tile has none.
+            // The first row: up to the title of the video, which OK plays, or to the top bar when the tile has none.
             if (position < COLUMNS) {
                 if (editing) return true;   // only the tiles are changed
-                if (heroWatch.getVisibility() != View.VISIBLE || !heroWatch.requestFocus()) return false;
+                if (!heroWatch.isFocusable() || !heroWatch.requestFocus()) return false;
                 grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
                 return true;
             }

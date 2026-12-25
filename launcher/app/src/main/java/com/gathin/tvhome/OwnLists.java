@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  */
 final class OwnLists {
     static final String PERMISSION = "android.permission.READ_TV_LISTINGS";
-    /** Per app: its first list or two. */
-    private static final int MOST = 14;
+    /** Read per app: its first lists. Shelf leaves out YouTube's Shorts and keeps the first ones. */
+    private static final int MOST = 40;
     private static final Pattern VIDEO = Pattern.compile("^https?://i\\d?\\.ytimg\\.com/vi(?:_webp)?/([\\w-]{11})/.*");
     private static final String[] COLUMNS = {TvContract.PreviewPrograms.COLUMN_PACKAGE_NAME, TvContract.PreviewPrograms.COLUMN_TITLE,
             TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION, TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI,

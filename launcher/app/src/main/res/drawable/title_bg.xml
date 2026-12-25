@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the title of the video that is up, only while it is selected: OK plays the video then. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:enterFadeDuration="140" android:exitFadeDuration="140">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="#33FFFFFF" />
+            <stroke android:width="2dp" android:color="#E6FFFFFF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

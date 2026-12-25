@@ -25,6 +25,7 @@ final class TopTen {
             SHOW_ID = Pattern.compile("\"__typename\":\"Show\",[^{}]*?\"videoId\":(\\d+)"),
             TITLE = Pattern.compile("\"top10Video\":\\{\"__typename\":\"\\w+\",\"title\":" + Shelf.STRING),
             SHOW = Pattern.compile("\"parentShow\":\\{\"__typename\":\"\\w+\",\"title\":" + Shelf.STRING),
+            AGE = Pattern.compile("\"maturityRating\":" + Shelf.STRING),
             ABOUT = Pattern.compile("\"shortSynopsis\":" + Shelf.STRING),
             PICTURE = Pattern.compile("\"storyArt\":.{0,900}?\"url\":\"(https://[^\"\\\\]+)\"");
 
@@ -57,8 +58,9 @@ final class TopTen {
             if (title.isEmpty()) title = first(TITLE, e);
             if (id.isEmpty() || title.isEmpty() || rank.isEmpty() || picture.isEmpty()) continue;
             boolean isFilm = FILM.matcher(e).find();
+            String age = Shelf.plain(first(AGE, e));   // "16+": from what age, as Netflix says it for this country
             out.add(new Shelf.Item("nf" + id, "", isFilm ? "Netflix films" : "Netflix series", Shelf.plain(title), TITLE_PAGE + id, picture,
-                    String.format(Locale.ROOT, isFilm ? film : series, Integer.parseInt(rank)), Shelf.plain(first(ABOUT, e))));
+                    (age.isEmpty() ? "" : age + "  \u00B7  ") + String.format(Locale.ROOT, isFilm ? film : series, Integer.parseInt(rank)), Shelf.plain(first(ABOUT, e))));
         }
         if (out.isEmpty()) throw new IOException("No titles in Netflix's list");
         return new ArrayList<>(out);

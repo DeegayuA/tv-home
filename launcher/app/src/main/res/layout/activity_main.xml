@@ -139,67 +139,69 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|left"
-        android:layout_marginStart="68dp"
+        android:layout_marginStart="52dp"
         android:orientation="vertical"
         android:alpha="0">
 
-        <TextView
-            android:id="@+id/heroName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFFFF"
-            android:textSize="48sp"
-            android:fontFamily="@string/font_regular"
-            android:letterSpacing="-0.02"
-            android:includeFontPadding="false"
-            android:maxWidth="400dp"
-            android:maxLines="2"
-            android:ellipsize="end" />
-
-        <!-- What the video is and whose it is, and one dot per video. -->
-        <TextView
-            android:id="@+id/heroMeta"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_marginTop="12dp"
-            android:singleLine="true"
-            android:textColor="#E6FFFFFF"
-            android:textSize="19sp"
-            android:fontFamily="@string/font_regular"
-            android:visibility="gone" />
-
+        <!-- One press up from the first row selects it, and OK plays the trailer or the episode whose picture is up. -->
         <LinearLayout
-            android:id="@+id/heroDots"
-            android:layout_width="wrap_content"
-            android:layout_height="6dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal"
-            android:visibility="gone" />
-
-        <!-- Plays the trailer or the episode whose picture is up: one press up from the first row. Beside it, for an
-             episode, the page with all the others. -->
-        <LinearLayout
+            android:id="@+id/heroWatch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="12dp"
+            android:background="@drawable/title_bg">
 
             <TextView
-                android:id="@+id/heroWatch"
-                style="@style/TopButton"
-                android:layout_marginStart="2dp"
-                android:drawableStart="@drawable/ic_play"
-                android:visibility="invisible" />
+                android:id="@+id/heroName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF"
+                android:textSize="48sp"
+                android:fontFamily="@string/font_regular"
+                android:letterSpacing="-0.02"
+                android:includeFontPadding="false"
+                android:maxWidth="400dp"
+                android:maxLines="2"
+                android:ellipsize="end" />
 
+            <!-- What the video is and whose it is, and one dot per video. -->
             <TextView
-                android:id="@+id/heroEpisodes"
-                style="@style/TopButton"
-                android:drawableStart="@drawable/ic_episodes"
-                android:text="@string/all_episodes"
+                android:id="@+id/heroMeta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="12dp"
+                android:drawablePadding="8dp"
+                android:gravity="center_vertical"
+                android:singleLine="true"
+                android:textColor="#E6FFFFFF"
+                android:textSize="19sp"
+                android:fontFamily="@string/font_regular"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/heroDots"
+                android:layout_width="wrap_content"
+                android:layout_height="6dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal"
                 android:visibility="gone" />
         </LinearLayout>
+
+        <!-- For an episode: the page with all the others. Its place stays empty for other videos. -->
+        <TextView
+            android:id="@+id/heroEpisodes"
+            style="@style/TopButton"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="6dp"
+            android:drawableStart="@drawable/ic_episodes"
+            android:text="@string/all_episodes"
+            android:visibility="invisible" />
     </LinearLayout>
 
     <LinearLayout
