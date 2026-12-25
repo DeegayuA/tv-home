@@ -85,7 +85,7 @@ public class LofiDream extends DreamService {
     static final class Show {
         /** Which sound comes back when it is switched on again. */
         private static final String LAST_SOUND_KEY = "saver_sound_last";
-        private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L;
+        private static final long BAR_MS = 5_000L, MINUTE_MS = 60_000L, STEADY_MS = 2_000L;
         /** The sound of a video has ended by then. AmbientSound would take it for another app's, and stay silent. */
         private static final long QUIET_MS = 1_500L;
         /** With "all": how long each scene stays. Also how often a video that did not play is tried again. */
@@ -105,7 +105,8 @@ public class LofiDream extends DreamService {
         private final ClockRefresh refresh;
         private final View clock, bar;
         private final TextView name;
-        private final Runnable minute = this::everyMinute, hear = this::hear, hide = this::hideBar;
+        private final Runnable minute = this::everyMinute, hear = this::hear, hide = this::hideBar, look = this::everyLook;
+        private TvLight.Steady steady;
         /** null: a drawn scene is all there is, because it was chosen or because no video plays. */
         private LofiVideo video;
         /** The chosen scene (or "all") and sound, and the drawn scene that is shown last, by number. */
@@ -143,6 +144,8 @@ public class LofiDream extends DreamService {
             lights.saver(true);
             refresh.start();
             clock.postDelayed(minute, MINUTE_MS);
+            steady = new TvLight.Steady();
+            everyLook();
             play();
             showBar();
         }
@@ -153,6 +156,7 @@ public class LofiDream extends DreamService {
             running = false;
             lights.saver(false);
             clock.removeCallbacks(minute);
+            clock.removeCallbacks(look);
             clock.removeCallbacks(hear);
             bar.removeCallbacks(hide);
             refresh.stop();
@@ -339,6 +343,11 @@ public class LofiDream extends DreamService {
 
         private void hideBar() {
             bar.animate().alpha(0f).setDuration(600L);
+        }
+
+        private void everyLook() {
+            clock.postDelayed(look, STEADY_MS);
+            steady.look();
         }
 
         private void everyMinute() {

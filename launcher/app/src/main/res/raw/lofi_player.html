@@ -27,13 +27,22 @@
       else if (value === shown) player.playVideo();
       else player.loadVideoById(shown = value);
     };
+    /* No subtitles: YouTube switches them on by itself for a video without sound. */
+    const plain = () => {
+      player.setOption?.('captions', 'track', {});
+      player.unloadModule?.('captions');
+    };
     window.onYouTubeIframeAPIReady = () => {
       player = new YT.Player('player', {
         width: '100%', height: '100%', videoId: shown,
         playerVars: {controls: 0, iv_load_policy: 3, rel: 0, origin: location.origin},
         events: {
           onReady: () => line.postMessage('ready'),
-          onStateChange: ({data}) => line.postMessage('state ' + data),
+          onStateChange: ({data}) => {
+            if (data === YT.PlayerState.PLAYING) plain();
+            line.postMessage('state ' + data);
+          },
+          onApiChange: plain,   // the subtitles were loaded
           onPlaybackQualityChange: ({data}) => line.postMessage('quality ' + data),
           onError: ({data}) => line.postMessage('error ' + data)
         }

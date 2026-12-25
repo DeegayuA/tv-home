@@ -121,6 +121,40 @@ final class TvLight {
         }, "tv light").start();
     }
 
+    /**
+     * For the screen saver: the TV has a brightness of its own for pictures with HDR, mostly the brightest there is, and
+     * a video that jumps to it at night is no calm picture. The TV is told the usual one again, and does not save it: a
+     * film with HDR keeps its own.
+     */
+    static final class Steady {
+        private int level = -1, last = -1, bright = -1;
+
+        /** Every few seconds, and first of all while the picture is a usual one. */
+        void look() {
+            boolean hdr = hdr();
+            int now = now(), wanted = step(hdr, now);
+            if (wanted < 0) return;
+            Log.i("TvLight", "HDR in the screen saver: " + now + ", back to " + wanted);
+            set(wanted, false);
+        }
+
+        /** The brightness to set, or -1. Only the TV's own jump is taken back, not what somebody chooses by hand. */
+        int step(boolean hdr, int now) {
+            if (now < 0) return -1;
+            if (!hdr) {
+                // The one from the last time: this one may already be that of a picture with HDR that just begins.
+                level = level < 0 || last < 0 ? level < 0 ? now : level : last;
+                last = now;
+                bright = -1;
+                return -1;
+            }
+            last = -1;
+            if (level < 0 || now == level) return -1;
+            if (bright < 0) bright = now;
+            return now == bright ? level : -1;
+        }
+    }
+
     // ---- plain functions (TvLightTest) ------------------------------------------------------------
 
     static boolean hdr(String kind) {
