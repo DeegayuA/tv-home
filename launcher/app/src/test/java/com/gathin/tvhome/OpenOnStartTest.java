@@ -30,11 +30,13 @@ public class OpenOnStartTest {
         assertFalse(OpenOnStart.due(12, 11, SELF, SELF));
     }
 
-    @Test public void televisionOnlyFromAHomeScreen() {
-        String stock = "com.google.android.apps.tv.launcherx";
-        for (String home : new String[]{"", SELF, stock}) assertTrue(OpenOnStart.toTelevision(home, SELF, stock));
-        assertFalse(OpenOnStart.toTelevision("com.tcl.tv", SELF, stock));   // the PS5 woke the TV
-        assertFalse(OpenOnStart.toTelevision("com.netflix.ninja", SELF, stock));
+    @Test public void televisionUnlessSomebodyChoseSomething() {
+        String stock = "com.google.android.apps.tv.launcherx", tv = "com.tcl.tv", netflix = "com.netflix.ninja";
+        for (String home : new String[]{"", SELF, stock}) assertTrue(OpenOnStart.toTelevision(home, YOUTUBE, tv, SELF, stock));
+        assertTrue(OpenOnStart.toTelevision(YOUTUBE, YOUTUBE, tv, SELF, stock));   // the app of last time is back
+        assertFalse(OpenOnStart.toTelevision(netflix, YOUTUBE, tv, SELF, stock));   // the remote's button
+        assertFalse(OpenOnStart.toTelevision(netflix, null, tv, SELF, stock));
+        assertFalse(OpenOnStart.toTelevision(tv, tv, tv, SELF, stock));   // on already, or the PS5 woke the TV
     }
 
     @Test public void onlineTheAppOpensAtOnce() {

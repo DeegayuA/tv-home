@@ -276,7 +276,7 @@ public class HomeKeyService extends AccessibilityService {
         }
         // home_key_service.xml subscribes to no events: ask for window changes, for Watching and the redirects.
         AccessibilityServiceInfo info = getServiceInfo();
-        if (watching == null) watching = new Watching(this, config.liveTvPackage, () -> televisionIn(TV_AFTER_WAKE_MS));
+        if (watching == null) watching = new Watching(this, config.liveTvPackage, stockHomePackage, () -> televisionIn(TV_AFTER_WAKE_MS));
         SharedPreferences boots = getSharedPreferences("boot", MODE_PRIVATE);
         int boot = OpenOnStart.boot(this);
         if (firstBindAfterBoot(boot, boots.getInt("tv_boot", -1), SystemClock.elapsedRealtime())) {
@@ -536,7 +536,7 @@ public class HomeKeyService extends AccessibilityService {
     /** Long enough for what woke the TV, such as a console, to come to the front. */
     private static final long TV_AFTER_WAKE_MS = 1500, TV_AFTER_BOOT_MS = 5000;
     private final Runnable television = () -> {
-        if (watching == null || !OpenOnStart.toTelevision(watching.front(), getPackageName(), stockHomePackage)) return;
+        if (watching == null || !watching.toTelevision()) return;
         startActivity(new Intent(this, MainActivity.class).addCategory(Intent.CATEGORY_HOME)
                 .putExtra(OpenOnStart.EXTRA_TV, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     };

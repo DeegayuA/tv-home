@@ -63,14 +63,20 @@ final class Watching implements DisplayManager.DisplayListener {
     };
     private final Played played = new Played();
     private final Runnable switchedOn;
+    private final String tvApp, stockHome;
+    /** The app in front while the screen was on, and what that was when it went off. The TV's own home screen does not
+     *  count: this one comes up behind the dark screen. */
+    private String shown = "", before;
     private String front = "";
     private NowPlaying.Track track;
     private boolean dreaming, awake = true, listening;
 
     /** @param tvApp config.xml live_tv_package: the app that shows HDMI when somebody uses the TV's own Source button
      *  @param switchedOn runs when the screen comes on again */
-    Watching(AccessibilityService ctx, String tvApp, Runnable switchedOn) {
+    Watching(AccessibilityService ctx, String tvApp, String stockHome, Runnable switchedOn) {
         this.ctx = ctx;
+        this.tvApp = tvApp;
+        this.stockHome = stockHome;
         this.switchedOn = switchedOn;
         if (inputApp.isEmpty()) inputApp = tvApp;
         lights = Lights.of(ctx);
@@ -120,8 +126,9 @@ final class Watching implements DisplayManager.DisplayListener {
         inputAt = SystemClock.elapsedRealtime();
     }
 
-    String front() {
-        return front;
+    /** The TV was just switched on: whether nobody asked for what it shows. */
+    boolean toTelevision() {
+        return OpenOnStart.toTelevision(front, before, tvApp, ctx.getPackageName(), stockHome);
     }
 
     /** Another app's screen came to the front. */
@@ -131,6 +138,7 @@ final class Watching implements DisplayManager.DisplayListener {
             inputAt = -INPUT_MS;
         }
         front = pkg;
+        if (awake && !pkg.equals(stockHome)) shown = pkg;
         listen();
         key();
         if (awake) FilmRules.front(ctx, pkg);
@@ -209,6 +217,7 @@ final class Watching implements DisplayManager.DisplayListener {
         lights.screen(on);
         FilmRules.front(ctx, on ? front : "");
         if (on) {
+            before = shown;
             switchedOn.run();
             key();
             update();

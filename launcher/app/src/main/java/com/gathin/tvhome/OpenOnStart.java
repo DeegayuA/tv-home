@@ -41,10 +41,14 @@ final class OpenOnStart {
         return "tv".equals(ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(POWER_KEY, ""));
     }
 
-    /** Only from a home screen. A console that woke the TV, or the remote's Netflix button, has put its own picture up.
-     *  @param front the app in front, "" when none came up yet */
-    static boolean toTelevision(String front, String self, String stockHome) {
-        return front.isEmpty() || front.equals(self) || front.equals(stockHome);
+    /** From a home screen, or when the app of last time is just back. A console that woke the TV, or the remote's
+     *  Netflix button, has put its own picture up, and that one stays.
+     *  @param front the app in front, "" when none came up yet
+     *  @param before the one when the TV was switched off, or null after a restart
+     *  @param tvApp the one that shows the HDMI sockets: normal television already, or the console */
+    static boolean toTelevision(String front, String before, String tvApp, String self, String stockHome) {
+        if (front.isEmpty() || front.equals(self) || front.equals(stockHome)) return true;
+        return !front.equals(tvApp) && front.equals(before);
     }
 
     static int boot(Context ctx) {
