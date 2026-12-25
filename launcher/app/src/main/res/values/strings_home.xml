@@ -12,6 +12,7 @@
     <!-- The tile with the owner's own films. -->
     <string name="films_tile">My films</string>
     <string name="saver_start">Screen saver</string>
+    <string name="saver_start_now">Start the screen saver</string>
     <!-- Home screen settings. -->
     <string name="forget_taste">Forget what was watched (suggestions begin again)</string>
     <string name="forget_taste_done">Forgotten</string>

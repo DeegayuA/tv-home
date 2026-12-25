@@ -130,6 +130,7 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        findViewById(R.id.saverStartChoice).setOnClickListener(v -> open(new Intent(this, SaverActivity.class)));
         findViewById(R.id.saverSceneChoice).setOnClickListener(v -> pickSaver(R.string.lofi_scene_state,
                 LofiDream.SCENE_KEY, LofiDream.SCENES, LofiDream.SCENE_NAMES));
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
