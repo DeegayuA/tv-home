@@ -8,7 +8,9 @@ A calm, fast home screen for Android TV and Google TV. Free to use. No account, 
 [![Build](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml/badge.svg)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
 [![Stars](https://img.shields.io/github/stars/DeegayuA/tv-home?style=flat)](https://github.com/DeegayuA/tv-home/stargazers)
 
-![A TV on a dark wall. The light around it has the colours of the picture.](docs/lights.svg)
+![A TV on a wall shows a turning wheel of colours. The light on the wall around it has the same colours at every edge and turns with it.](docs/lights.webp)
+
+<sub>Filmed with a phone in front of a TCL C645 with 257 LEDs, while YouTube played. No box, no computer and no capture card: only the TV, this app and a WLED controller.</sub>
 
 **[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](INSTALL.md) · [Report a problem](https://github.com/DeegayuA/tv-home/issues) · [Help to build it](#help)
 
@@ -25,10 +27,19 @@ Netflix, the console. Nobody has to learn anything to watch television, and ther
 | --- | --- |
 | **Simple home** | Large tiles with names. Move, add, hide and rename them on the TV, also the HDMI sockets. |
 | **Something to watch** | New episodes, trailers and videos above the tiles, with dates and age ratings. Chosen for your country and for what you watch. What it learns stays on the TV. |
-| **Light behind the TV** | Every LED of a [WLED](https://kno.wled.ge) strip takes the colour and brightness of the picture in front of it. Up to 60 changes a second. Black stays dark. |
+| **Light behind the TV** | Every LED of a [WLED](https://kno.wled.ge) strip takes the colour and brightness of the picture in front of it. Up to 60 updates a second, sent by the TV itself, so the colours glide and a cut is a cut. Black stays dark. |
 | **Screen saver** | Drawn scenes, your own videos, or 4K videos from YouTube: colourful ones for the lights, calm ones, ones on black for OLED screens, lofi, nature, cities at night, drives, ocean, space, fireplaces and cartoons. Another one each time, with the time, and with the lights. |
 | **Your own films** | Scan a code with the phone and upload a film. It can delete itself after you have watched it. |
 | **One remote** | Press Info twice: the lights go off or on, whatever is on the TV. |
+
+### How it looks
+
+| | |
+| --- | --- |
+| ![Home screen with a row of large tiles](docs/home.webp) | ![Screen saver: rain on a window in front of the lights of a city](docs/screen-saver.webp) |
+| **Home.** Large tiles, nothing else in the way. | **Screen saver.** One of the drawn scenes. The lights follow it. |
+| ![Set up this TV: seven steps, four of them done](docs/set-up.webp) | ![My films: a tile to add films from a phone or a computer](docs/films.webp) |
+| **Set-up.** Every step says what it is for, and can be left out. | **My films.** Send them from a phone, without a cable. |
 
 ### Suggestions for your country
 

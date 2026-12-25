@@ -13,10 +13,11 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        // Every build on GitHub is one more: 1.0.1 was number 78. A build at home, or in a copy with fewer runs, is 1.0.0.
-        def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
-        versionCode Math.max(18, build)
-        versionName "1.0.${Math.max(0, build - 77)}"
+        // Every commit is one more (1.0.4 was number 59), and after 1.0.100 comes 1.1.0. A build at home is 1.0.0. The
+        // code counts the builds on GitHub, as it may never go down: Android would refuse the update.
+        def number = Math.max(0, (System.getenv('COMMITS') ?: '0').toInteger() - 55)
+        versionCode Math.max(18, (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
+        versionName "1.${number.intdiv(101)}.${number % 101}"
         // BOOT_LISTING=1 (build-and-install): builds BootListing enabled, for Hisense's Launch Management (#3304).
         manifestPlaceholders = [
             bootListing: providers.gradleProperty('bootListing').getOrElse('false'),
