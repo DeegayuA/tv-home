@@ -65,7 +65,7 @@ public class StripTest {
                 changes |= !Arrays.equals(now, leds);
                 for (int c : now) {
                     int r = c >> 16, g = c >> 8 & 255, b = c & 255;
-                    assertTrue(move + " " + Integer.toHexString(c), r >= 0x33 && r <= 0x81 && g < r && b < g);
+                    assertTrue(move + " " + Integer.toHexString(c), r >= 0x56 && r <= 0x81 && g < r && b < g);
                 }
             }
             assertEquals(move.name(), move != Strip.Move.STILL, changes);

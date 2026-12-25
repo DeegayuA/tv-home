@@ -36,11 +36,11 @@ final class LightColors {
     /** The three colours, and after them the ones along the edges for a strip whose place is known (Strip). */
     static int[] all(int[] pixels, int width) {
         int[] three = rich(pixels, width), around = edges(pixels, width), out = Arrays.copyOf(three, 3 + around.length);
-        for (int i = 0; i < around.length; i++) {   // a dark edge still glows a little: a wall is never a black hole
+        for (int i = 0; i < around.length; i++) {   // a black edge still has a trace of light
             int near = three[i < Strip.WIDE ? i * 3 / Strip.WIDE : i < Strip.WIDE + Strip.HIGH ? 2
                     : i < 2 * Strip.WIDE + Strip.HIGH ? 2 - (i - Strip.WIDE - Strip.HIGH) * 3 / Strip.WIDE : 0];
             for (int bits = 16; bits >= 0; bits -= 8) {
-                out[3 + i] = out[3 + i] << 8 | Math.max(around[i] >> bits & 255, (near >> bits & 255) / 4);
+                out[3 + i] = out[3 + i] << 8 | Math.max(around[i] >> bits & 255, (near >> bits & 255) / 12);
             }
         }
         return out;
@@ -89,7 +89,7 @@ final class LightColors {
         }
         int count = (x1 - x0) * (y1 - y0), out = 0;
         float grey = (sum[0] + sum[1] + sum[2]) / 3 / count;
-        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.2f)));
+        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.1f)));
         return out;
     }
 

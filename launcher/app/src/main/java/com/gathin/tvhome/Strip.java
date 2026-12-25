@@ -167,22 +167,22 @@ final class Strip {
             double at = (double) i / n;
             switch (move) {
                 case WAVES:   // three wide waves one way, two the other
-                    out[i] = light(leds[i], 0.7 + 0.18 * Math.sin(round * (3 * at - time / 5)) + 0.12 * Math.sin(round * (2 * at + time / 8)));
+                    out[i] = light(leds[i], 0.85 + 0.09 * Math.sin(round * (3 * at - time / 5)) + 0.06 * Math.sin(round * (2 * at + time / 8)));
                     break;
                 case RUN:   // two lights with soft tails, opposite each other
                     double behind = ((time / 7 - at) % 0.5 + 0.5) % 0.5 * 2;
-                    out[i] = light(leds[i], 0.45 + 0.55 * Math.max(Math.pow(1 - behind, 3), Math.pow(Math.max(0, behind * 12 - 11), 2)));
+                    out[i] = light(leds[i], 0.68 + 0.32 * Math.max(Math.pow(1 - behind, 3), Math.pow(Math.max(0, behind * 12 - 11), 2)));
                     break;
                 case FLOW:   // the colours swing a little along the strip
                     double from = i + n * 0.035 * Math.sin(round * (time / 6 + at)) + n;
                     int left = (int) from;
-                    out[i] = light(mix(leds[left % n], leds[(left + 1) % n], (float) (from - left)), 0.85 + 0.15 * Math.sin(round * (time / 4 + 4 * at)));
+                    out[i] = light(mix(leds[left % n], leds[(left + 1) % n], (float) (from - left)), 0.92 + 0.08 * Math.sin(round * (time / 4 + 4 * at)));
                     break;
                 default:   // SPARKLE: now and then an LED flares up and fades
                     double life = time / 1.6 + (i * 7919 % 101) / 101.0;
                     boolean spark = Math.floorMod((i * 31 + (long) life) * 2654435761L >> 7, 14L) == 0;
                     double glow = spark ? Math.pow(Math.sin(Math.PI * (life - Math.floor(life))), 2) : 0;
-                    int c = light(leds[i], 0.7);
+                    int c = light(leds[i], 0.85);
                     out[i] = mix(c, light(mix(leds[i], full(leds[i]), 0.35f), 1), (float) glow);
             }
         }
