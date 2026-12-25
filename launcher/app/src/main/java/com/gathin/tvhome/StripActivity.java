@@ -26,17 +26,20 @@ public final class StripActivity extends Activity {
     }
 
     private static final long SEARCH_AGAIN_MS = 5_000L;
-    private static final int SEARCH = -1, CHECK = 4;
+    /** So many LEDs a controller can have. */
+    private static final int MOST = 1_000;
+    private static final long REST_MS = 700L;
+    private static final int SEARCH = -2, COUNT = -1, CHECK = 4;
     private static final int[] SAYS = {R.string.strip_top_left, R.string.strip_top_right, R.string.strip_bottom_right,
             R.string.strip_bottom_left, R.string.strip_check};
     /** Top, right, bottom, left. */
     private static final int[] SIDES = {0xFF2020, 0x20FF20, 0x2040FF, 0xFFC000};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable search = this::search;
+    private final Runnable search = this::search, resize = this::resize;
     private final int[] corners = new int[4];
     private Lights lights;
-    private int step = SEARCH, count, at;
+    private int step = SEARCH, count, wanted, at;
     private boolean visible;
     private TextView found, says, about;
     private Tv tv;
@@ -63,7 +66,7 @@ public final class StripActivity extends Activity {
     @Override
     protected void onStop() {
         visible = false;
-        handler.removeCallbacks(search);
+        handler.removeCallbacksAndMessages(null);
         if (step != SEARCH) lights.setUp(null);
         super.onStop();
     }
@@ -81,19 +84,28 @@ public final class StripActivity extends Activity {
                 return;
             }
             found.setText(text);
-            count = lights.count();
+            count = wanted = lights.count();
             if (!lights.on()) lights.setOn(true);
-            at = 0;
-            go(0);
+            go(COUNT);
         });
     }
 
     private void go(int next) {
         step = next;
-        says.setText(SAYS[step]);
-        about.setText(step == CHECK ? R.string.strip_check_about : R.string.strip_about);
+        if (step == COUNT) at = 0;
+        says.setText(step == COUNT ? getString(R.string.strip_count, wanted) : getString(SAYS[step]));
+        about.setText(step == COUNT ? R.string.strip_count_about : step == CHECK ? R.string.strip_check_about : R.string.strip_about);
         tv.show(step);
         light();
+    }
+
+    /** The controller learns the new number when the remote rests: it keeps it in its memory. */
+    private void resize() {
+        lights.count(wanted, now -> {
+            if (!visible) return;
+            count = wanted = now;
+            go(COUNT);
+        });
     }
 
     private void light() {
@@ -106,6 +118,12 @@ public final class StripActivity extends Activity {
             return;
         }
         int[] leds = new int[count];
+        if (step == COUNT) {
+            Arrays.fill(leds, 0x000018);
+            leds[count - 1] = 0xFF0000;
+            lights.setUp(leds);
+            return;
+        }
         leds[(at + 1) % count] = leds[(at + count - 1) % count] = 0x000030;
         leds[at] = 0xC0C0C0;
         lights.setUp(leds);
@@ -118,7 +136,16 @@ public final class StripActivity extends Activity {
         int by = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
         if (step == SEARCH || by == 0 && !ok) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (by != 0 && step < CHECK) {
+        if (step == COUNT) {
+            if (by != 0) {
+                wanted = Math.max(4, Math.min(MOST, wanted + by));
+                says.setText(getString(R.string.strip_count, wanted));
+                handler.removeCallbacks(resize);
+                handler.postDelayed(resize, REST_MS);
+            } else if (event.getRepeatCount() == 0 && wanted == count) {
+                go(0);
+            }
+        } else if (by != 0 && step < CHECK) {
             at = Math.floorMod(at + by * (event.getRepeatCount() > 8 ? 4 : 1), count);
             light();
         } else if (ok && event.getRepeatCount() == 0) {
@@ -140,7 +167,7 @@ public final class StripActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (step <= 0) super.onBackPressed();
+        if (step < 0) super.onBackPressed();
         else go(step == CHECK ? 0 : step - 1);
     }
 

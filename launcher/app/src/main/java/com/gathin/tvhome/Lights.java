@@ -13,6 +13,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.view.Display;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -222,7 +223,8 @@ final class Lights {
 
     private void places() {
         int[] corners = Strip.corners(settings.getString(CORNERS_KEY, null));
-        places = Strip.places(count(), corners == null ? Strip.usual(count()) : corners);
+        places = corners == null ? null : Strip.places(count(), corners);
+        if (places == null) places = Strip.places(count(), Strip.usual(count()));
     }
 
     boolean placed() {
@@ -231,6 +233,41 @@ final class Lights {
 
     int count() {
         return settings.getInt(COUNT_KEY, 0);
+    }
+
+    /** Tells the controller how many LEDs the strip has, for good. done: with the number it has now. */
+    void count(int leds, Consumer<Integer> done) {
+        network.execute(() -> {
+            String config = ask("/json/cfg", null), changed = config == null ? null : resized(config, leds);
+            if (changed != null && ask("/json/cfg", changed) != null) {
+                SystemClock.sleep(TIMER_MS);   // it sets up its pins again
+                ask("/json/state", "{\"seg\":{\"id\":0,\"start\":0,\"stop\":" + leds + "}}");
+                String before = settings.getString(BEFORE_KEY, null);
+                SharedPreferences.Editor edit = settings.edit().putInt(COUNT_KEY, leds);
+                if (before != null) edit.putString(BEFORE_KEY, before.replace("\"stop\":" + count() + ",", "\"stop\":" + leds + ","));
+                edit.apply();
+            }
+            main.post(() -> {
+                places();
+                done.accept(count());
+            });
+        });
+    }
+
+    /** The part about the LEDs in the controller's settings, with another length for the last strip; or null. */
+    static String resized(String config, int leds) {
+        try {
+            JSONObject led = new JSONObject(config).getJSONObject("hw").getJSONObject("led");
+            JSONArray strips = led.getJSONArray("ins");
+            JSONObject last = strips.getJSONObject(strips.length() - 1);
+            int length = leds - last.getInt("start");
+            if (length < 1) return null;
+            last.put("len", length);
+            led.put("total", leds);
+            return new JSONObject().put("hw", new JSONObject().put("led", led)).toString();
+        } catch (JSONException unknown) {
+            return null;
+        }
     }
 
     /** The set-up lights single LEDs (0xRRGGBB, one for each). null: it is over. */
