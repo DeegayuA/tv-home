@@ -25,7 +25,8 @@ public class StripTest {
     @Test public void aSideWithoutLeds() {   // from the bottom left up, over the top and down
         float[] at = Strip.places(100, new int[]{25, 75, 99, 0});
         assertEquals(Strip.WIDE / 2f, at[50], 0.5);
-        assertEquals(Strip.AROUND, at[0], 1);
+        assertEquals(2 * Strip.WIDE + Strip.HIGH, at[0], 0.01);
+        assertEquals(Strip.WIDE + Strip.HIGH, at[99], 0.01);
     }
 
     @Test public void cornersInAnImpossibleOrder() {

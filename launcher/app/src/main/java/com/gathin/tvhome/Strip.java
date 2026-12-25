@@ -117,7 +117,7 @@ final class Strip {
         for (int i = 0; i < 4; i++) {
             int length = Math.floorMod(step * (corners[(i + 1) % 4] - corners[i]), count);
             for (int k = 0; k < length; k++) {
-                out[Math.floorMod(corners[i] + step * k, count)] = marks[i] + (marks[i + 1] - marks[i]) * (k + 0.5f) / length;
+                out[Math.floorMod(corners[i] + step * k, count)] = marks[i] + (marks[i + 1] - marks[i]) * (float) k / length;
             }
         }
         return out;
