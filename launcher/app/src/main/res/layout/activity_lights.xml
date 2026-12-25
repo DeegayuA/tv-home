@@ -178,6 +178,16 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsSpeed" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_speed" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsStrong" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_strong" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsHome" style="@style/LightsRow" android:layout_marginTop="14dp">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_home" />
                 <TextView style="@style/LightsValue" />

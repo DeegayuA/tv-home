@@ -23,6 +23,17 @@
     <string name="lightspage_move_flow">Flowing colours</string>
     <string name="lightspage_move_sparkle">Sparkles</string>
     <string name="lightspage_move_still">Still</string>
+    <string name="lightspage_speed">Smoothness</string>
+    <string name="lightspage_speed_about">By itself: up to 60 a second, and less while a 4K film needs the TV.</string>
+    <string name="lightspage_speed_says">How often the LEDs change.</string>
+    <string name="lightspage_speed_auto">By itself</string>
+    <!-- %1$d is 60, 30, 20, 15 or 10. -->
+    <string name="lightspage_speed_times">%1$d times a second</string>
+    <string name="lightspage_strong">Light range</string>
+    <string name="lightspage_strong_about">Every LED is as bright as the picture in front of it.</string>
+    <string name="lightspage_strong_says">HDR: dark places get darker, bright places brighter.</string>
+    <string name="lightspage_strong_sdr">Normal (SDR)</string>
+    <string name="lightspage_strong_hdr">Strong (HDR)</string>
     <string name="lightspage_leds">LEDs</string>
     <string name="lightspage_leds_about">Then every LED gets the colour of the picture in front of it.</string>
     <string name="lightspage_leds_open">Set up</string>

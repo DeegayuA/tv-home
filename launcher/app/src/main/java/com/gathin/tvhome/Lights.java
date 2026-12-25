@@ -51,6 +51,8 @@ final class Lights {
     static final String FOLLOW_KEY = "lights_follow_tv";
     /** How the lights move (Strip.Move, in small letters). */
     static final String MOVE_KEY = "lights_move";
+    /** So many changes of the LEDs a second; 0: as the TV can. And the range of their light, as HDR has it. */
+    static final String SPEED_KEY = "lights_speed", STRONG_KEY = "lights_strong";
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
@@ -275,7 +277,7 @@ final class Lights {
         String address = settings.getString(ADDRESS_KEY, null);
         setUp = leds != null;
         if (setUp && address != null) {
-            strip.show(address, leds, false, Strip.Move.STILL);
+            strip.show(address, leds, false, Strip.Move.STILL, 0);
         } else {
             strip.stop();
             show(true);
@@ -343,7 +345,8 @@ final class Lights {
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         String address = settings.getString(ADDRESS_KEY, null);
         if (places != null && address != null && look.equals("picture")) {
-            strip.show(address, Strip.leds(places, Strip.around(colours), percent), true, move());
+            strip.show(address, Strip.leds(places, Strip.around(colours), percent,
+                    settings.getBoolean(STRONG_KEY, false)), true, move(), settings.getInt(SPEED_KEY, 0));
         } else {
             strip.stop();
         }

@@ -116,7 +116,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, darkOnly, leds, app, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, darkOnly, leds, app, selected;
     /** The row whose look the drawn TV and the strip show. */
     private String shown = Lights.HOME;
     private Intent wled;
@@ -161,6 +161,8 @@ public final class LightsActivity extends Activity {
             byTime.view.setVisibility(View.GONE);
         }
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
+        speed = new Row(R.id.lightsSpeed, R.drawable.lights_video, R.string.lightspage_speed_about, null);
+        strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null);
         new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
         new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
@@ -295,6 +297,10 @@ public final class LightsActivity extends Activity {
             SharedPreferences.Editor edit = settings.edit();
             if (row == brightness) {   // from what it is now, and from then on by hand
                 edit.putInt(Lights.BRIGHTNESS_KEY, percent(lights.percent(), by, ok)).putBoolean(Lights.FOLLOW_KEY, false);
+            } else if (row == speed) {
+                edit.putInt(Lights.SPEED_KEY, speed(settings.getInt(Lights.SPEED_KEY, 0), by));
+            } else if (row == strong) {
+                edit.putBoolean(Lights.STRONG_KEY, !settings.getBoolean(Lights.STRONG_KEY, false));
             } else if (row == move) {
                 Strip.Move[] all = Strip.Move.values();
                 edit.putString(Lights.MOVE_KEY, all[Math.floorMod(lights.move().ordinal() + by, all.length)].name().toLowerCase(Locale.ROOT));
@@ -332,6 +338,9 @@ public final class LightsActivity extends Activity {
         text(follow.value, getString(settings.getBoolean(Lights.FOLLOW_KEY, true) ? R.string.on : R.string.off), by);
         text(byTime.value, getString(settings.getBoolean(TvLight.BY_TIME_KEY, false) ? R.string.on : R.string.off), by);
         text(move.value, getString(MOVES[lights.move().ordinal()]), by);
+        int times = settings.getInt(Lights.SPEED_KEY, 0);
+        text(speed.value, times == 0 ? getString(R.string.lightspage_speed_auto) : getString(R.string.lightspage_speed_times, times), by);
+        text(strong.value, getString(settings.getBoolean(Lights.STRONG_KEY, false) ? R.string.lightspage_strong_hdr : R.string.lightspage_strong_sdr), by);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
@@ -357,6 +366,8 @@ public final class LightsActivity extends Activity {
         if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
         if (selected == app) return R.string.lightspage_app_says;
         if (selected == leds) return R.string.lightspage_leds_says;
+        if (selected == speed) return R.string.lightspage_speed_says;
+        if (selected == strong) return R.string.lightspage_strong_says;
         if (selected == move) return R.string.lightspage_move_says;
         if (selected == follow) return R.string.lightspage_follow_says;
         if (selected == byTime) return R.string.lightspage_by_time_says;
@@ -482,6 +493,14 @@ public final class LightsActivity extends Activity {
         int at = 0;
         for (int i = 0; i < looks.length; i++) if (looks[i].key.equals(now)) at = i;
         return looks[(at + by + looks.length) % looks.length];
+    }
+
+    /** The next choice, or the one before: by itself (0), 60, 30, 20, 15, 10. */
+    static int speed(int now, int by) {
+        int at = 0, n = Strip.SPEEDS.length + 1;
+        for (int i = 1; i < n; i++) if (Strip.SPEEDS[i - 1] == now) at = i;
+        at = Math.floorMod(at + by, n);
+        return at == 0 ? 0 : Strip.SPEEDS[at - 1];
     }
 
     /** The next of 1, 5, 10, 15 ... 100, or the one before. round: after 100 comes 1. */

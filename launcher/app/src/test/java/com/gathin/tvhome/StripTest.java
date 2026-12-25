@@ -85,6 +85,29 @@ public class StripTest {
         assertEquals(0xFF0000, around[Strip.AROUND - 1]);
     }
 
+    @Test public void slowerWhileTheTvIsBusy() {
+        Strip.Pace pace = new Strip.Pace();
+        long now = 0;
+        for (int i = 0; i < 300; i++) assertEquals(60, pace.speed(now += 17, true));
+        int speed = 60;
+        for (int i = 0; i < 400; i++) speed = pace.speed(now += 95, true);
+        assertEquals(10, speed);
+        for (int i = 0; i < 20_000; i++) speed = pace.speed(now += 1000 / speed + 1, true);
+        assertEquals(60, speed);
+        assertEquals(60, pace.speed(now += 60_000, false));   // still for a while: that is no delay
+        assertEquals(60, pace.speed(now + 17, true));
+    }
+
+    @Test public void theStrongRange() {
+        int[] dark = new int[Strip.AROUND], bright = new int[Strip.AROUND];
+        Arrays.fill(dark, 0x400000);
+        Arrays.fill(bright, 0xFF0000);
+        float[] places = Strip.places(100, Strip.usual(100));
+        assertTrue(Strip.leds(places, dark, 60, true)[0] < Strip.leds(places, dark, 60, false)[0]);
+        assertTrue(Strip.leds(places, bright, 60, true)[0] > Strip.leds(places, bright, 60, false)[0]);
+        assertEquals(0xFF0000, Strip.leds(places, bright, 100, true)[0]);
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

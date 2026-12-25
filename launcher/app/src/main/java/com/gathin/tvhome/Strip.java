@@ -13,14 +13,17 @@ import java.util.Arrays;
  * that the set-up (StripActivity) asks which LED sits at which corner of the TV.
  *
  * A soft movement runs through the colours (Move). They go to the controller as small packets (WLED's "realtime" over
- * UDP), 20 a second while anything moves and one a second while it does not. When none comes for a moment, the controller goes back to its own effect by itself.
+ * UDP), up to 60 a second while anything moves and one a second while it does not. When none comes for a moment, the controller goes back to its own effect by itself.
  */
 final class Strip {
     /** The colours around a picture (LightColors.edges), clockwise from its top left corner: so many along the top and
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FRAME_MS = 50L, FADE_MS = 1_500L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L;
+    private static final long FADE_MS = 1_500L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+            BETTER_MS = 60_000L;
+    /** So many times a second. By itself it begins with the first. */
+    static final int[] SPEEDS = {60, 30, 20, 15, 10};
     /** The three parts of an LED are not equally strong: so white looks white on the wall. */
     private static final float[] EVEN = {1f, 0.96f, 0.79f};
 
@@ -28,6 +31,7 @@ final class Strip {
     enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
 
     private Move move = Move.STILL;
+    private int speed;
     private Thread sender;
     private String address;
     private int[] from, to;
@@ -35,8 +39,9 @@ final class Strip {
     private long fade;
 
     /** The LEDs turn into these colours (0xRRGGBB, one each). fade: within a second, else at once. */
-    synchronized void show(String address, int[] leds, boolean fade, Move move) {
+    synchronized void show(String address, int[] leds, boolean fade, Move move, int speed) {
         this.move = move;
+        this.speed = speed;
         long now = System.nanoTime() / 1_000_000L;
         from = fade && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
@@ -65,26 +70,31 @@ final class Strip {
 
     private void send() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+        Pace pace = new Pace();
         try (DatagramSocket line = new DatagramSocket()) {
+            InetAddress to = null;
+            String known = null;
             while (true) {
                 int[] leds;
                 String address;
                 boolean moves;
+                long began = System.nanoTime() / 1_000_000L;
                 synchronized (this) {
                     address = this.address;
-                    if (to == null) {
+                    if (this.to == null) {
                         sender = null;
-                        packet(line, address, new byte[]{4, 0});   // no longer waits for the next one
+                        packet(line, InetAddress.getByName(address), new byte[]{4, 0});   // no longer waits for the next one
                         return;
                     }
-                    long now = System.nanoTime() / 1_000_000L;
-                    leds = at(now);
-                    moves = now - since < fade || move != Move.STILL;
-                    leds = moved(leds, move, now);
+                    leds = at(began);
+                    moves = began - since < fade || move != Move.STILL;
                 }
-                for (int first = 0; first < leds.length; first += MOST) packet(line, address, bytes(leds, first));
+                if (!address.equals(known)) to = InetAddress.getByName(known = address);
+                leds = moved(leds, move, began);
+                for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
+                long frame = 1000L / (speed > 0 ? speed : pace.speed(began, moves));
                 synchronized (this) {
-                    if (to != null) wait(moves ? FRAME_MS : STILL_MS);
+                    if (this.to != null) wait(moves ? Math.max(1, began + frame - System.nanoTime() / 1_000_000L) : STILL_MS);
                 }
             }
         } catch (IOException | InterruptedException | RuntimeException ended) {
@@ -94,10 +104,42 @@ final class Strip {
         }
     }
 
-    private static void packet(DatagramSocket line, String address, byte[] bytes) {
+    private static void packet(DatagramSocket line, InetAddress to, byte[] bytes) {
         try {
-            line.send(new DatagramPacket(bytes, bytes.length, InetAddress.getByName(address), PORT));
+            line.send(new DatagramPacket(bytes, bytes.length, to, PORT));
         } catch (IOException noWifi) {   // the next one may arrive
+        }
+    }
+
+    /** The lights have the lowest rank on the TV. When they come late, it is busy, as with a film in 4K: then they go
+     *  slower, and after a minute without a delay faster again. */
+    static final class Pace {
+        private int step, frames;
+        private long since = -1, late;
+
+        /** @param now when this frame began, in ms, @param moves false: the next one comes much later */
+        int speed(long now, boolean moves) {
+            if (since < 0) since = late = now;
+            if (!moves) {
+                since = -1;
+                frames = 0;
+                return SPEEDS[step];
+            }
+            if (frames++ > 0 && now - since >= WATCH_MS) {
+                double real = (now - since) / (double) (frames - 1), wanted = 1000.0 / SPEEDS[step];
+                if (real > wanted * 1.35 && step < SPEEDS.length - 1) {
+                    step++;
+                    late = now;
+                } else if (real > wanted * 1.35) {
+                    late = now;
+                } else if (step > 0 && now - late > BETTER_MS) {
+                    step--;
+                    late = now;
+                }
+                since = now;
+                frames = 1;
+            }
+            return SPEEDS[step];
         }
     }
 
@@ -205,15 +247,22 @@ final class Strip {
         return out;
     }
 
-    /** The colour of every LED, ready for the strip. percent: how bright. */
     static int[] leds(float[] places, int[] around, int percent) {
+        return leds(places, around, percent, false);
+    }
+
+    /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
+     *  of it are darker on the wall, and bright ones shine half as bright again. */
+    static int[] leds(float[] places, int[] around, int percent, boolean strong) {
         int[] out = new int[places.length];
         for (int i = 0; i < out.length; i++) {
             float at = places[i] - 0.5f + around.length;   // the first colour is the middle of its piece of the edge
             int left = (int) at;
             int c = mix(around[left % around.length], around[(left + 1) % around.length], at - left);
+            double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
+            double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
             for (int k = 0; k < 3; k++) {
-                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * EVEN[k] * percent / 100;
+                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * EVEN[k] * percent / 100 * more;
                 out[i] = out[i] << 8 | (int) Math.round(part * 255);
             }
         }
