@@ -140,10 +140,18 @@ final class LofiVideo extends FrameLayout {
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);   // the buttons belong to the screen saver, not to a page
     }
 
-    void start(boolean sound) {
+    /** @param lists videos on YouTube (string arrays), @param own also the owner's films, and those first */
+    void start(boolean sound, boolean own, int... lists) {
         stop();
         this.sound = sound;
-        later(this::clips, this::begin);
+        show(own, lists);
+    }
+
+    /** Videos of another kind: the player stays, and so does the video in it until the first of them comes. */
+    void show(boolean own, int... lists) {
+        forget();
+        names = new String[0];
+        later(() -> own ? clips() : null, clips -> begin(clips, lists));
     }
 
     void sound(boolean on) {
@@ -183,8 +191,10 @@ final class LofiVideo extends FrameLayout {
     // ---- the list ---------------------------------------------------------------------------------
 
     /** @param own the names of the files, or null when they could not be read. */
-    private void begin(String[] own) {
-        String[] tube = getResources().getStringArray(R.array.lofi_videos);
+    private void begin(String[] own, int... lists) {
+        List<String> all = new ArrayList<>();
+        for (int list : lists) Collections.addAll(all, getResources().getStringArray(list));
+        String[] tube = all.toArray(new String[0]);
         List<String> seen = seen();
         if (own != null) unseenFirst(own, seen);
         unseenFirst(tube, seen);

@@ -2,13 +2,22 @@
 <!-- Lofi videos in the screen saver (LofiVideo). -->
 <resources>
     <string name="lofivideo_name">Lofi videos</string>
+    <!-- The other kinds of videos, each a scene of its own. -->
+    <string name="lofivideo_nature">Nature videos</string>
+    <string name="lofivideo_city">City at night, videos</string>
+    <string name="lofivideo_drive">Calm drives, videos</string>
+    <string name="lofivideo_ocean">Ocean videos</string>
+    <string name="lofivideo_space">Space and sky, videos</string>
+    <string name="lofivideo_fireplace">Real fireplace, videos</string>
+    <string name="lofivideo_cartoon">Short cartoons</string>
+    <string name="lofivideo_all">All videos, mixed</string>
     <!-- Below the choices in the launcher settings, while the videos are chosen. -->
-    <string name="lofivideo_hint">Calm music videos from YouTube. Each time another one, in the best quality that your internet and your TV can play: in 4K they can use 10 GB of data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
+    <string name="lofivideo_hint">Calm videos from YouTube. Each time another one, in the best quality that your internet and your TV can play: in 4K they can use 10 GB of data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
     <!-- In the bar of the screen saver: which button of the remote does what. -->
     <string name="lofivideo_help">Up or down: other video</string>
 
     <!-- "id|name" of each video on YouTube, in any order: the screen saver mixes them (LofiVideo). The id stands at the
-         end of the video's address (youtube.com/watch?v=id). All are there in 4K, fill the screen without black bars,
+         end of the video's address (youtube.com/watch?v=id). Nearly all are there in 4K, all fill the screen without black bars,
          and may be shown outside YouTube. One that is gone is left out by itself. -->
     <string-array name="lofi_videos" translatable="false">
         <item>SuzmYTFGBuQ|Kyoto sake bar in the rain · Lofi Zen</item>
@@ -31,9 +40,65 @@
         <item>NRqZ5g1qEDQ|Tokyo at night · Tokyo Vibes</item>
         <item>dcE1DDRiZCA|Seoul by the Han River · Seoul Drive</item>
         <item>JX5RdomN_2Q|First snow in Seoul · Seoul Drive</item>
-        <item>BTMjD7_evjE|The Alps · Scenic Relaxation</item>
-        <item>vtxVK3sbZ0o|New Zealand · Scenic Relaxation</item>
         <item>Ctf-EIBR2YU|Balcony in Paris · Retro-Rhythm</item>
         <item>1fueZCTYkpA|Morning coffee · Lofi Girl</item>
+    </string-array>
+    <!-- Names of places need no translation; the cartoons are the free films of Blender. -->
+    <string-array name="nature_videos" translatable="false">
+        <item>KLuTLF3x9sA|Norway · Relaxation Film</item>
+        <item>RzVvThhjAKw|Forest · Relaxation Film</item>
+        <item>BTMjD7_evjE|The Alps · Scenic Relaxation</item>
+        <item>vtxVK3sbZ0o|New Zealand · Scenic Relaxation</item>
+        <item>Pbzn79TSRO0|Iceland · Scenic Relaxation</item>
+        <item>D48T0wNm96w|Japan · Scenic Relaxation</item>
+        <item>zofBinqC2F4|River · TheSilentWatcher</item>
+        <item>NNS5Piu-EII|Tropical animals · Balu</item>
+    </string-array>
+    <string-array name="city_videos" translatable="false">
+        <item>0nTO4zSEpOs|Walk in Shibuya · Virtual Japan</item>
+        <item>9CJLtzzUphU|Snowy night in Tokyo · Virtual Japan</item>
+        <item>SiryvrStb8E|Rainy night in Shinjuku · Virtual Japan</item>
+        <item>2y2Z06hVmWE|Rainy night in Shibuya · Abao Vision</item>
+        <item>xbMsCny8R5c|Midnight rain in Tokyo · Abao Vision</item>
+        <item>s8ctjBfWHBk|New York from above · the Dronalist</item>
+    </string-array>
+    <string-array name="drive_videos" translatable="false">
+        <item>ovD7QlzCCoU|Osaka at night · Abao Vision</item>
+        <item>OcdPEewc0Nk|Yokohama at night · Abao Vision</item>
+        <item>IZRFF4Ha4uk|Tokyo at night · Abao Vision</item>
+        <item>L7crKdQiHow|Coast at sunset, Japan · Abao Vision</item>
+        <item>dfuFFE-RBOg|Coast at sunrise, Japan · Abao Vision</item>
+        <item>8zcPIr0mDzU|Valleys of Kyoto · Abao Vision</item>
+        <item>TnG89ChN9LQ|Mount Fuji at dusk · Abao Vision</item>
+        <item>0t7xEfh9-QA|Pacific coast, California · driveNchill</item>
+        <item>sUcWuiUpvF4|Coast of California · Relaxing Scenes Driving</item>
+        <item>qFwmkfQv7jw|Yosemite at sunset · Relaxing Scenes Driving</item>
+        <item>dcE1DDRiZCA|Seoul by the Han River · Seoul Drive</item>
+        <item>JX5RdomN_2Q|First snow in Seoul · Seoul Drive</item>
+    </string-array>
+    <string-array name="ocean_videos" translatable="false">
+        <item>G52dUQLxPzg|Under water · Nature Relaxation Films</item>
+        <item>843Rpqza_6o|Coral reefs · Nature Relaxation Films</item>
+        <item>UyZfCrrdbm8|Tropical beach · TheSilentWatcher</item>
+    </string-array>
+    <string-array name="space_videos" translatable="false">
+        <item>5_Blq9W9cT8|Floating in space · Visualdon</item>
+        <item>B5unCXpegAw|Starry skies · Nature Relaxation Films</item>
+        <item>T75IKSXVXlc|Northern lights · Nature Relaxation Films</item>
+        <item>Y_plhk1FUQA|Deep space · Nature Relaxation Films</item>
+        <item>lM02vNMRRB0|Earth from above · Nature Relaxation Films</item>
+    </string-array>
+    <string-array name="fireplace_videos" translatable="false">
+        <item>gB3XH5t9QCA|Fireplace · TheSilentWatcher</item>
+        <item>1ieNfIk3Ruo|Long fireplace · TheSilentWatcher</item>
+        <item>g6Ye4xwXyAw|Cosy fireplace · Fobos Planet</item>
+        <item>mSX3OyW9Rao|Fireplace evening · Fireplace 4K</item>
+    </string-array>
+    <string-array name="cartoon_videos" translatable="false">
+        <item>aqz-KE-bpKQ|Big Buck Bunny · Blender</item>
+        <item>lqiN98z6Dak|Glass Half · Blender</item>
+        <item>Z4C82eyhwgU|Caminandes: Gran Dillama · Blender</item>
+        <item>SkVqJ1SGeL0|Caminandes: Llamigos · Blender</item>
+        <item>u9lj-c29dxI|Wing It! · Blender Studio</item>
     </string-array>
 </resources>
