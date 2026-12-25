@@ -14,6 +14,15 @@
     <string name="lightspage_follow_about">Another brightness chosen above switches this off.</string>
     <string name="lightspage_by_time">TV by time of day</string>
     <string name="lightspage_by_time_about">Set the TV brighter or darker, and it remembers that for this time of the day.</string>
+    <string name="lightspage_move">Movement</string>
+    <string name="lightspage_move_about">On the home screen, the screen saver and YouTube. By turns: other sound patterns too.</string>
+    <string name="lightspage_move_says">The colours stay those of the picture, and this moves through them.</string>
+    <string name="lightspage_move_auto">By turns</string>
+    <string name="lightspage_move_waves">Soft waves</string>
+    <string name="lightspage_move_run">Running light</string>
+    <string name="lightspage_move_flow">Flowing colours</string>
+    <string name="lightspage_move_sparkle">Sparkles</string>
+    <string name="lightspage_move_still">Still</string>
     <string name="lightspage_leds">LEDs</string>
     <string name="lightspage_leds_about">Then every LED gets the colour of the picture in front of it.</string>
     <string name="lightspage_leds_open">Set up</string>

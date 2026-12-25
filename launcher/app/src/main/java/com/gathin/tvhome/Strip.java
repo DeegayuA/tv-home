@@ -12,18 +12,22 @@ import java.util.Arrays;
  * Every LED of the strip behind the TV in its own colour: the one at the edge of the picture right in front of it. For
  * that the set-up (StripActivity) asks which LED sits at which corner of the TV.
  *
- * The colours go to the controller as small packets (WLED's "realtime" over UDP), 25 a second while they change and one
- * a second while they do not. When none comes for a moment, the controller goes back to its own effect by itself.
+ * A soft movement runs through the colours (Move). They go to the controller as small packets (WLED's "realtime" over
+ * UDP), 20 a second while anything moves and one a second while it does not. When none comes for a moment, the controller goes back to its own effect by itself.
  */
 final class Strip {
     /** The colours around a picture (LightColors.edges), clockwise from its top left corner: so many along the top and
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FRAME_MS = 40L, FADE_MS = 1_000L, STILL_MS = 1_000L;
+    private static final long FRAME_MS = 50L, FADE_MS = 1_500L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L;
     /** The three parts of an LED are not equally strong: so white looks white on the wall. */
     private static final float[] EVEN = {1f, 0.96f, 0.79f};
 
+    /** What moves. The colour of an LED stays the one of the picture; only sparks are lighter. */
+    enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
+
+    private Move move = Move.STILL;
     private Thread sender;
     private String address;
     private int[] from, to;
@@ -31,7 +35,8 @@ final class Strip {
     private long fade;
 
     /** The LEDs turn into these colours (0xRRGGBB, one each). fade: within a second, else at once. */
-    synchronized void show(String address, int[] leds, boolean fade) {
+    synchronized void show(String address, int[] leds, boolean fade, Move move) {
+        this.move = move;
         long now = System.nanoTime() / 1_000_000L;
         from = fade && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
@@ -74,7 +79,8 @@ final class Strip {
                     }
                     long now = System.nanoTime() / 1_000_000L;
                     leds = at(now);
-                    moves = now - since < fade;
+                    moves = now - since < fade || move != Move.STILL;
+                    leds = moved(leds, move, now);
                 }
                 for (int first = 0; first < leds.length; first += MOST) packet(line, address, bytes(leds, first));
                 synchronized (this) {
@@ -96,6 +102,67 @@ final class Strip {
     }
 
     // ---- plain functions (StripTest) --------------------------------------------------------------
+
+    /** These colours with the movement of this moment. AUTO: one after the other, and they melt into each other. */
+    static int[] moved(int[] leds, Move move, long ms) {
+        if (move == Move.STILL) return leds;
+        if (move != Move.AUTO) return one(leds, move, ms);
+        Move[] turns = {Move.WAVES, Move.FLOW, Move.RUN, Move.SPARKLE};
+        int turn = (int) (ms / TURN_MS % turns.length);
+        long left = TURN_MS - ms % TURN_MS;
+        int[] out = one(leds, turns[turn], ms);
+        if (left >= BETWEEN_MS) return out;
+        int[] next = one(leds, turns[(turn + 1) % turns.length], ms);
+        for (int i = 0; i < out.length; i++) out[i] = mix(out[i], next[i], 1 - left / (float) BETWEEN_MS);
+        return out;
+    }
+
+    private static int[] one(int[] leds, Move move, long ms) {
+        int n = leds.length;
+        int[] out = new int[n];
+        double time = ms % 3_600_000L / 1000.0, round = 2 * Math.PI;
+        for (int i = 0; i < n; i++) {
+            double at = (double) i / n;
+            switch (move) {
+                case WAVES:   // three wide waves one way, two the other
+                    out[i] = light(leds[i], 0.7 + 0.18 * Math.sin(round * (3 * at - time / 5)) + 0.12 * Math.sin(round * (2 * at + time / 8)));
+                    break;
+                case RUN:   // two lights with soft tails, opposite each other
+                    double behind = ((time / 7 - at) % 0.5 + 0.5) % 0.5 * 2;
+                    out[i] = light(leds[i], 0.45 + 0.55 * Math.max(Math.pow(1 - behind, 3), Math.pow(Math.max(0, behind * 12 - 11), 2)));
+                    break;
+                case FLOW:   // the colours swing a little along the strip
+                    double from = i + n * 0.035 * Math.sin(round * (time / 6 + at)) + n;
+                    int left = (int) from;
+                    out[i] = light(mix(leds[left % n], leds[(left + 1) % n], (float) (from - left)), 0.85 + 0.15 * Math.sin(round * (time / 4 + 4 * at)));
+                    break;
+                default:   // SPARKLE: now and then an LED flares up and fades
+                    double life = time / 1.6 + (i * 7919 % 101) / 101.0;
+                    boolean spark = Math.floorMod((i * 31 + (long) life) * 2654435761L >> 7, 14L) == 0;
+                    double glow = spark ? Math.pow(Math.sin(Math.PI * (life - Math.floor(life))), 2) : 0;
+                    int c = light(leds[i], 0.7);
+                    out[i] = mix(c, light(mix(leds[i], full(leds[i]), 0.35f), 1), (float) glow);
+            }
+        }
+        return out;
+    }
+
+    /** White, as bright as the strongest part of this colour. */
+    private static int full(int c) {
+        int most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255));
+        return most << 16 | most << 8 | most;
+    }
+
+    private static int light(int c, double part) {
+        int out = 0;
+        for (int bits = 16; bits >= 0; bits -= 8) out = out << 8 | (int) Math.min(255, Math.round((c >> bits & 255) * part));
+        return out;
+    }
+
+    /** Until somebody has set it up: once around the TV, clockwise from the bottom left corner. */
+    static int[] usual(int count) {
+        return new int[]{count * 18 / 100, count / 2, count * 68 / 100, 0};
+    }
 
     /**
      * Where every LED sits around the picture, 0 to AROUND clockwise from the top left corner; or null when nobody can

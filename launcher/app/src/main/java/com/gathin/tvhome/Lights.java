@@ -48,6 +48,9 @@ final class Lights {
     static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
     /** The brightness goes up and down with the TV's (TvLight). */
     static final String FOLLOW_KEY = "lights_follow_tv";
+    /** How the lights move (Strip.Move, in small letters). */
+    static final String MOVE_KEY = "lights_move";
+    private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
     /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". Home's is for
@@ -90,10 +93,12 @@ final class Lights {
     private boolean always;
     private boolean resting;
     private final Strip strip = new Strip();
-    /** Where every LED sits. null: nobody has set it up, so the controller spreads three colours over the strip. */
+    /** Where every LED sits. null: nobody knows yet how many there are. */
     private float[] places;
     /** The set-up shows single LEDs. */
     private boolean setUp;
+    /** The number of LEDs has been asked for. */
+    private boolean asked;
     private volatile boolean asleep;
     /** The newest message that is not delivered yet; an older one is forgotten. */
     private final AtomicReference<String> wanted = new AtomicReference<>();
@@ -207,13 +212,21 @@ final class Lights {
         return settings.getBoolean(FOLLOW_KEY, true) ? TvLight.percent(chosen, TvLight.now()) : chosen;
     }
 
+    Strip.Move move() {
+        try {
+            return Strip.Move.valueOf(settings.getString(MOVE_KEY, "auto").toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException unknown) {
+            return Strip.Move.AUTO;
+        }
+    }
+
     private void places() {
         int[] corners = Strip.corners(settings.getString(CORNERS_KEY, null));
-        places = corners == null ? null : Strip.places(settings.getInt(COUNT_KEY, 0), corners);
+        places = Strip.places(count(), corners == null ? Strip.usual(count()) : corners);
     }
 
     boolean placed() {
-        return places != null;
+        return settings.contains(CORNERS_KEY);
     }
 
     int count() {
@@ -225,7 +238,7 @@ final class Lights {
         String address = settings.getString(ADDRESS_KEY, null);
         setUp = leds != null;
         if (setUp && address != null) {
-            strip.show(address, leds, false);
+            strip.show(address, leds, false, Strip.Move.STILL);
         } else {
             strip.stop();
             show(true);
@@ -265,6 +278,7 @@ final class Lights {
                 try {
                     JSONObject answer = new JSONObject(info);
                     settings.edit().putInt(COUNT_KEY, answer.getJSONObject("leds").getInt("count")).apply();
+                    main.post(this::places);
                     text = LauncherLocale.wrap(application).getString(R.string.lights_found,
                             answer.getString("name"), answer.getJSONObject("leds").getInt("count"));
                 } catch (JSONException ignored) {   // another device has this address now
@@ -282,17 +296,22 @@ final class Lights {
                 .getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_ON;
         if (!on() || asleep || resting || setUp) return;
         if (!waiting) waiting = main.postDelayed(here, HERE_MS);
+        if (places == null && known() && !asked) {
+            asked = true;
+            status(text -> show(false));
+        }
         String look = shines() ? choice(source) : "off";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         String address = settings.getString(ADDRESS_KEY, null);
         if (places != null && address != null && look.equals("picture") && colours.length == 3 + Strip.AROUND) {
-            strip.show(address, Strip.leds(places, Arrays.copyOfRange(colours, 3, colours.length), percent), true);
+            strip.show(address, Strip.leds(places, Arrays.copyOfRange(colours, 3, colours.length), percent), true, move());
         } else {
             strip.stop();
         }
-        send(message(settings.getBoolean(DARK_KEY, false), percent, look, colours));
+        int turn = move() == Strip.Move.AUTO ? (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % SOUNDS.length) : 0;
+        send(message(settings.getBoolean(DARK_KEY, false), percent, look, colours, SOUNDS[turn]));
     }
 
     /** The TV is still on. Also the moment to see whether the evening has begun, or is over. */
@@ -482,6 +501,10 @@ final class Lights {
     /** Effect "Pixelwave": the controller hears the TV, and the loudness runs along the strip as soft waves. The strip
      *  as a whole hardly changes, so nothing flashes. Above ix 64 loud sounds overflow and flicker. */
     private static final String SOUND = "\"fx\":129,\"sx\":160,\"ix\":64,\"pal\":2";
+    /** And others that take turns with it: "Gravcenter" grows from the middle with the loudness, "Midnoise" too but
+     *  uneven like a flame, "Juggles" is a few balls that go faster. */
+    private static final String[] SOUNDS = {SOUND, "\"fx\":156,\"sx\":128,\"ix\":128,\"pal\":4",
+            "\"fx\":135,\"sx\":128,\"ix\":128,\"pal\":4", "\"fx\":130,\"sx\":128,\"ix\":160,\"pal\":4"};
     /** Neutral on the wall: such LEDs are bluish with all three parts alike. Not full, as white needs the most power.
      *  Every strip differs a little: this is the place to correct it. */
     private static final int WHITE = 0xB2AB8C;
@@ -491,6 +514,10 @@ final class Lights {
      * is mirrored, so its two ends always meet in the same colour, wherever its first LED is.
      */
     static String message(boolean on, int percent, String look, int[] colours) {
+        return message(on, percent, look, colours, SOUND);
+    }
+
+    static String message(boolean on, int percent, String look, int[] colours, String effect) {
         if (look.equals("off")) return OFF;
         boolean sound = look.equals("sound");
         int[] c = look.equals("white") ? new int[]{WHITE, WHITE, WHITE}
@@ -500,7 +527,7 @@ final class Lights {
                 + ",\"seg\":{\"id\":0,\"mi\":true,\"bri\":" + percent * 255 / 100
                 + String.format(Locale.ROOT, ",\"col\":[\"%06X\",\"%06X\",\"%06X\"],",
                         c[0] & 0xFFFFFF, c[1] & 0xFFFFFF, c[2] & 0xFFFFFF)
-                + (sound ? SOUND : FLOW) + "}}";
+                + (sound ? effect : FLOW) + "}}";
     }
 
     /** nn: do not tell other WLED lamps in the house. */

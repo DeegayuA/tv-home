@@ -52,6 +52,9 @@ public final class LightsActivity extends Activity {
 
     private static final String COLOURS = "com.gathin.tvhome.extra.COLOURS";
     private static final String[] WLED_APPS = {"com.ymp.wled.tv", "ca.cgagnier.wlednativeandroid"};
+    /** In the order of Strip.Move. */
+    private static final int[] MOVES = {R.string.lightspage_move_auto, R.string.lightspage_move_waves, R.string.lightspage_move_run,
+            R.string.lightspage_move_flow, R.string.lightspage_move_sparkle, R.string.lightspage_move_still};
     /** Holding a button is one message to the strip, not ten. */
     private static final long REST_MS = 250L;
     /** Lights that were not found: somebody may be plugging them in right now. */
@@ -113,7 +116,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, darkOnly, leds, app, selected;
+    private Row on, brightness, follow, byTime, move, darkOnly, leds, app, selected;
     /** The row whose look the drawn TV and the strip show. */
     private String shown = Lights.HOME;
     private Intent wled;
@@ -157,6 +160,7 @@ public final class LightsActivity extends Activity {
             follow.view.setVisibility(View.GONE);
             byTime.view.setVisibility(View.GONE);
         }
+        move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
         new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
         new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
@@ -291,6 +295,9 @@ public final class LightsActivity extends Activity {
             SharedPreferences.Editor edit = settings.edit();
             if (row == brightness) {   // from what it is now, and from then on by hand
                 edit.putInt(Lights.BRIGHTNESS_KEY, percent(lights.percent(), by, ok)).putBoolean(Lights.FOLLOW_KEY, false);
+            } else if (row == move) {
+                Strip.Move[] all = Strip.Move.values();
+                edit.putString(Lights.MOVE_KEY, all[Math.floorMod(lights.move().ordinal() + by, all.length)].name().toLowerCase(Locale.ROOT));
             } else if (row == follow) edit.putBoolean(Lights.FOLLOW_KEY, !settings.getBoolean(Lights.FOLLOW_KEY, true));
             else if (row == byTime) TvLight.byTime(settings, !settings.getBoolean(TvLight.BY_TIME_KEY, false));
             else if (row == darkOnly) edit.putBoolean(Lights.DARK_ONLY_KEY, !settings.getBoolean(Lights.DARK_ONLY_KEY, true));
@@ -324,6 +331,7 @@ public final class LightsActivity extends Activity {
         text(darkOnly.value, getString(dark ? R.string.on : R.string.off), by);
         text(follow.value, getString(settings.getBoolean(Lights.FOLLOW_KEY, true) ? R.string.on : R.string.off), by);
         text(byTime.value, getString(settings.getBoolean(TvLight.BY_TIME_KEY, false) ? R.string.on : R.string.off), by);
+        text(move.value, getString(MOVES[lights.move().ordinal()]), by);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
@@ -349,6 +357,7 @@ public final class LightsActivity extends Activity {
         if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
         if (selected == app) return R.string.lightspage_app_says;
         if (selected == leds) return R.string.lightspage_leds_says;
+        if (selected == move) return R.string.lightspage_move_says;
         if (selected == follow) return R.string.lightspage_follow_says;
         if (selected == byTime) return R.string.lightspage_by_time_says;
         // Where the picture is not among the choices, the page says why.

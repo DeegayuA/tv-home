@@ -55,6 +55,28 @@ public class StripTest {
         assertEquals(0x00FF00, LightColors.edges(pixels, 48)[5]);
     }
 
+    @Test public void everyMovementKeepsTheColours() {
+        int[] leds = new int[300];
+        Arrays.fill(leds, 0x804000);
+        for (Strip.Move move : Strip.Move.values()) {
+            boolean changes = false;
+            for (long ms = 0; ms < 170_000; ms += 1_330) {
+                int[] now = Strip.moved(leds, move, ms);
+                changes |= !Arrays.equals(now, leds);
+                for (int c : now) {
+                    int r = c >> 16, g = c >> 8 & 255, b = c & 255;
+                    assertTrue(move + " " + Integer.toHexString(c), r >= 0x38 && r <= 0x81 && g < r && b < g);
+                }
+            }
+            assertEquals(move.name(), move != Strip.Move.STILL, changes);
+        }
+    }
+
+    @Test public void theUsualPlaceFitsAnyStrip() {
+        for (int count : new int[]{30, 60, 144, 300, 700}) assertEquals(count, Strip.places(count, Strip.usual(count)).length);
+        assertNull(Strip.places(0, Strip.usual(0)));
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

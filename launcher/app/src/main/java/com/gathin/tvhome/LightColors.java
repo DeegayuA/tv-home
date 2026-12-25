@@ -76,7 +76,7 @@ final class LightColors {
         return out;
     }
 
-    /** The average of a piece of the picture, with half as much colour again: a wall makes everything paler. */
+    /** The average of a piece of the picture, with a little more colour: a wall makes everything paler. */
     private static int average(int[] pixels, int width, float left, float top, float right, float bottom) {
         int height = pixels.length / width;
         int x0 = Math.min(width - 1, (int) left), x1 = Math.max(x0 + 1, Math.min(width, Math.round(right)));
@@ -89,7 +89,7 @@ final class LightColors {
         }
         int count = (x1 - x0) * (y1 - y0), out = 0;
         float grey = (sum[0] + sum[1] + sum[2]) / 3 / count;
-        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.5f)));
+        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.2f)));
         return out;
     }
 
