@@ -13,10 +13,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -41,14 +44,18 @@ import java.util.regex.Pattern;
  */
 final class Shelf {
     /** Videos on one tile, and videos remembered per channel: enough for every teledrama of one evening. */
-    static final int MAX = 12;
+    static final int MAX = 18;
     /** A list younger than this is not asked for again; one that failed is tried again after RETRY_MS. */
     private static final long FRESH_MS = 3 * 3600_000L, RETRY_MS = 5 * 60_000L;
-    /** YouTube answers "try later" to about every second question. */
-    private static final int TRIES = 6;
+    private static final int TRIES = 3;
     private static final long PAUSE_MS = 2_000L;
     private static final int MAX_BYTES = 3 * 1024 * 1024;
 
+    /** The question of YouTube's own mobile page: small and quick. The public feed (LIST) says "try later" to most
+     *  questions since December 2026, so it is only asked when the page's answer cannot be read. */
+    private static final String PAGE = "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false";
+    private static final String QUESTION = "{\"context\":{\"client\":{\"clientName\":\"MWEB\","
+            + "\"clientVersion\":\"2.20261201.00.00\",\"hl\":\"en\"}},\"browseId\":\"VL%s\"}";
     private static final String LIST = "https://www.youtube.com/feeds/videos.xml?playlist_id=";
     private static final String PICTURE = "https://i.ytimg.com/vi/";
     private static final Pattern ID = Pattern.compile("[\\w-]{11}");
@@ -56,6 +63,13 @@ final class Shelf {
     private static final Pattern KIND = Pattern.compile("\\b(trailer|teaser|episode \\d+)\\b", Pattern.CASE_INSENSITIVE);
     /** "Name | Official Trailer | Netflix" and "Name - Launch Trailer | PS5 Games" (the last dash). */
     private static final Pattern BAR = Pattern.compile("\\s*\\|\\s*"), DASH = Pattern.compile("(.+)\\s[-\u2013\u2014]\\s(.+)");
+    /** The parts of one video in the page's answer. */
+    private static final String STRING = "\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"";
+    private static final Pattern PAGE_ID = Pattern.compile("/vi/([\\w-]{11})/"),
+            PAGE_TITLE = Pattern.compile("\"lockupMetadataViewModel\":\\{\"title\":\\{\"content\":" + STRING),
+            PAGE_CHANNEL = Pattern.compile("\"text\":\\{\"content\":" + STRING),
+            PAGE_AGE = Pattern.compile("\"(\\d+) (second|minute|hour|day|week|month|year)s? ago\""),
+            ESCAPE = Pattern.compile("\\\\(?:u([0-9a-fA-F]{4})|(.))");
 
     /** One video. */
     static final class Item {
@@ -193,10 +207,10 @@ final class Shelf {
                 long age = System.currentTimeMillis() - list(feed).lastModified();
                 if (age < 0 || age > FRESH_MS) {
                     try {
-                        String xml = new String(get(LIST + feed, TRIES), StandardCharsets.UTF_8);
                         // A channel's list is short and trailers drop out of it fast, so the remembered ones stay in.
-                        List<Item> all = parse(xml);
-                        all.addAll(items);
+                        // They stand first: "2 hours ago" of then is more exact than "1 day ago" of now.
+                        List<Item> all = new ArrayList<>(items);
+                        all.addAll(ask(feed));
                         items = newest(all);
                         StringBuilder lines = new StringBuilder();
                         for (Item i : items) {
@@ -224,25 +238,45 @@ final class Shelf {
         });
     }
 
+    private static List<Item> ask(String feed) throws IOException {
+        try {
+            return parsePage(text(get(PAGE, String.format(QUESTION, feed), TRIES)), Instant.now().getEpochSecond());
+        } catch (IOException noAnswer) {
+            return parse(text(get(LIST + feed, null, TRIES)));
+        }
+    }
+
+    private static String text(byte[] data) {
+        return new String(data, StandardCharsets.UTF_8);
+    }
+
     /** The large picture; a video without one (rare) is simply not shown (load). */
     private void fetchPicture(Item item) throws IOException {
         File file = picture(item);
         if (file.exists()) return;
         for (String size : new String[]{"maxresdefault", "hq720"}) {
             try {
-                write(file, get(PICTURE + item.id + "/" + size + ".jpg", 1));
+                write(file, get(PICTURE + item.id + "/" + size + ".jpg", null, 1));
                 return;
             } catch (java.io.FileNotFoundException noSuchSize) {   // 404
             }
         }
     }
 
-    private static byte[] get(String url, int tries) throws IOException {
+    /** @param question sent along (JSON), or null for a plain address. */
+    private static byte[] get(String url, String question, int tries) throws IOException {
         for (int attempt = 1; ; attempt++) {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(8_000);
                 c.setReadTimeout(10_000);
+                if (question != null) {
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    try (OutputStream out = c.getOutputStream()) {
+                        out.write(question.getBytes(StandardCharsets.UTF_8));
+                    }
+                }
                 try (InputStream in = c.getInputStream()) {
                     ByteArrayOutputStream out = new ByteArrayOutputStream(64 * 1024);
                     byte[] buffer = new byte[16 * 1024];
@@ -261,15 +295,58 @@ final class Shelf {
 
     // ---- plain functions (ShelfTest) --------------------------------------------------------------
 
-    /** The videos of one list that are trailers or episodes. */
+    /** A trailer or an episode, and not the violent cut: this is a family TV. */
+    private static boolean fits(String id, String title) {
+        return ID.matcher(id).matches() && KIND.matcher(title).find()   // the id becomes a file name
+                && !title.toLowerCase(Locale.ROOT).contains("red band");
+    }
+
+    /**
+     * The trailers and episodes in the page's answer. It names no time but an age ("13 hours ago"), so the time is
+     * reckoned from now (seconds since 1970), and the list's own order, newest first, is kept. A video without an age
+     * is a premiere that nobody can watch yet.
+     */
+    static List<Item> parsePage(String json, long now) throws IOException {
+        List<Item> out = new ArrayList<>();
+        String[] entries = json.split("\"lockupViewModel\":");
+        boolean read = false;
+        long last = now;
+        for (int i = 1; i < entries.length; i++) {
+            Matcher id = PAGE_ID.matcher(entries[i]), title = PAGE_TITLE.matcher(entries[i]);
+            Matcher channel = PAGE_CHANNEL.matcher(entries[i]), age = PAGE_AGE.matcher(entries[i]);
+            if (!id.find() || !title.find() || !channel.find()) continue;
+            read = true;
+            if (!age.find()) continue;
+            long unit = ChronoUnit.valueOf(age.group(2).toUpperCase(Locale.ROOT) + "S").getDuration().getSeconds();
+            last = Math.min(last - 1, now - Long.parseLong(age.group(1)) * unit);
+            String name = plain(title.group(1));
+            if (fits(id.group(1), name)) {
+                out.add(new Item(id.group(1), Instant.ofEpochSecond(last).toString(),
+                        plain(channel.group(1)).replaceFirst("^(.+) and \\1 .*", "$1"), name));   // "TV Derana and TV Derana LIVE"
+            }
+        }
+        if (!read) throw new IOException("No videos in the answer");
+        return out;
+    }
+
+    /** The text of a JSON string. */
+    private static String plain(String json) {
+        Matcher m = ESCAPE.matcher(json);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String c = m.group(1) == null ? m.group(2) : String.valueOf((char) Integer.parseInt(m.group(1), 16));
+            m.appendReplacement(out, Matcher.quoteReplacement(c));
+        }
+        return m.appendTail(out).toString().replaceAll("\\s+", " ").trim();
+    }
+
+    /** The trailers and episodes of the public feed. */
     static List<Item> parse(String xml) {
         List<Item> out = new ArrayList<>();
         String[] entries = xml.split("<entry>");
         for (int i = 1; i < entries.length; i++) {
             String id = tag(entries[i], "yt:videoId"), title = tag(entries[i], "title");
-            // The id becomes a file name, so nothing but an id gets through.
-            if (!ID.matcher(id).matches() || !KIND.matcher(title).find()) continue;
-            if (title.toLowerCase(Locale.ROOT).contains("red band")) continue;   // the violent cut; this is a family TV
+            if (!fits(id, title)) continue;
             Item item = new Item(id, tag(entries[i], "published"), tag(entries[i], "name"), title);
             if (!out.contains(item)) out.add(item);
         }

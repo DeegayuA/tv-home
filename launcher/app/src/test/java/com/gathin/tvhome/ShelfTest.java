@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -56,16 +57,53 @@ public class ShelfTest {
         assertTrue(Shelf.parse("<entry><yt:videoId>").isEmpty());
     }
 
+    /** One video as YouTube's mobile page describes it (shortened). */
+    private static String video(String id, String title, String... texts) {
+        StringBuilder out = new StringBuilder("{\"lockupViewModel\":{\"contentImage\":{\"url\":\"https://i.ytimg.com/vi/" + id
+                + "/default.jpg\"},\"metadata\":{\"lockupMetadataViewModel\":{\"title\":{\"content\":\"" + title + "\"},\"rows\":[");
+        for (String text : texts) out.append("{\"text\":{\"content\":\"").append(text).append("\"}},");
+        return out.append("]}}}},").toString();
+    }
+
+    @Test public void readsTheListOfTheMobilePage() throws IOException {
+        long now = 1_798_182_000L;   // 2026-12-25T07:00:00Z
+        List<Shelf.Item> got = Shelf.parsePage("{\"contents\":["
+                + video("aaaaaaaaaaa", "Soon | Official Trailer", "Netflix", "12 waiting", "Premieres 12/26/26, 5:00 AM")
+                + video("SA3MBfLDwaw", "The \\\"Big\\\" One \\u0026 Co | Official Trailer | Netflix", "Netflix \\u0026 Co", "71 views", "58 minutes ago")
+                + video("bbbbbbbbbbb", "Behind the scenes", "Netflix", "5K views", "1 hour ago")
+                + video("5D3dPrhEoxs", "Jahuta | Episode 255 | Swarnavahini TV", "TV Derana and TV Derana LIVE", "9K views", "1 day ago")
+                + video("ccccccccccc", "Haadu | Episode 29", "ITN", "9K views", "1 day ago")
+                + video("../../x.jpg", "Bad | Episode 1", "ITN", "1 view", "2 days ago") + "]}", now);
+        assertEquals(3, got.size());
+        assertEquals("The \"Big\" One & Co", got.get(0).name);
+        assertEquals("Official Trailer  \u00B7  Netflix & Co", got.get(0).note);
+        assertEquals("2026-12-25T06:02:00Z", got.get(0).date);
+        assertEquals("2026-12-24T07:00:00Z", got.get(1).date);
+        assertEquals("TV Derana", got.get(1).channel);
+        assertEquals("2026-12-24T06:59:59Z", got.get(2).date);   // same age, but further down in the list
+        assertEquals(got, Shelf.newest(got));
+    }
+
+    @Test public void anAnswerWithoutVideosIsAnError() {
+        for (String answer : new String[]{"", "{}", "<html>503</html>", "{\"lockupViewModel\":{\"new\":1}}"}) {
+            try {
+                Shelf.parsePage(answer, 0);
+                fail(answer);
+            } catch (IOException expected) {
+            }
+        }
+    }
+
     @Test public void theNewestVideosEachOnce() {
         List<Shelf.Item> got = Shelf.newest(Arrays.asList(item("b", "2026-12-02"), item("c", "2026-12-03"), item("b", "2026-12-02"), item("a", "2026-12-01")));
         assertEquals(3, got.size());
         assertEquals("c", got.get(0).id);
         assertEquals("a", got.get(2).id);
         List<Shelf.Item> many = new ArrayList<>();
-        for (int i = 10; i < 30; i++) many.add(item("v" + i, "2026-11-" + i));
+        for (int i = 10; i < 31; i++) many.add(item("v" + i, "2026-10-" + i));
         got = Shelf.newest(many);
         assertEquals(Shelf.MAX, got.size());
-        assertEquals("v29", got.get(0).id);
+        assertEquals("v30", got.get(0).id);
         assertTrue(Shelf.newest(Collections.emptyList()).isEmpty());
     }
 }
