@@ -73,7 +73,8 @@ key DPAD_RIGHT; sleep 2; shot 04-next-episode
 key DPAD_CENTER; sleep 2; expect com.google.android.youtube.tv "OK on the button opens YouTube"
 tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
 button home; expect "$app" "the Home button brings the home screen back"; sleep 2; shot 05-after-home
-key DPAD_RIGHT DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile opens YouTube"
+# No HDMI here, so no tiles for the TV and the PS5: YouTube is the first one.
+key DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile opens YouTube"
 tv input keyevent HOME; expect "$app" "when Google's home comes up, this home takes its place"
 # Standby and back, then the screensaver: Home has to end it, although Android never sees the press.
 key SLEEP; sleep 3; key WAKEUP; expect "$app" "this home is there after standby"
@@ -86,25 +87,27 @@ shot 05b-screensaver; button home; sleep 2
 expect "$app" "and this home is there"
 key DPAD_DOWN DPAD_DOWN; shot 06-all-apps; key BACK; sleep 1; shot 07-after-back
 go_home; i=8
-for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$(printf %02d $i)-$tile"; i=$((i+1)); done
-key DPAD_CENTER; sleep 2; shot 13-ps5-without-input; go_home
-key DPAD_CENTER; sleep 2; shot 14-tv-without-input; go_home
+for tile in netflix prime apple films store; do key DPAD_RIGHT; sleep 3; shot "$(printf %02d $i)-$tile"; i=$((i+1)); done
+go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
 button up 1500; shot 15b-up-held   # a held Up stops at the title
-go_home; key DPAD_UP DPAD_DOWN; shot 17-all-episodes-button; key DPAD_CENTER; sleep 6; shot 18-episodes
-key DPAD_DOWN DPAD_DOWN; sleep 1; shot 19-episodes-below; key BACK; sleep 1; expect "$app" "Back leaves the list of episodes"
-# The other pages of this app. Only a virtual TV lets a test open them directly.
-timeout 30 adb root > /dev/null; timeout 30 adb wait-for-device; sleep 2
-page() { # class, picture, seconds, further keys
-  tv am start -n "$app/.$1" > /dev/null; sleep "$3"; front | grep -q "$app/.$1" || fail "$1 does not open, in front is: $(front)"
-  shot "$2"; shift 3; [ $# -eq 0 ] || { key "$@"; sleep 1; }
+# The other pages of this app, opened with the remote: they are not open to other programs, so not to this test either.
+page() { # class, picture, seconds, the keys that open it from Home
+  go_home; name=$1; picture=$2; wait=$3; shift 3
+  key "$@"; expect "$app/.$name" "the remote opens $name"; sleep "$wait"; shot "$picture"
 }
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
-page VideosActivity 20-films 3 DPAD_CENTER; sleep 2; shot 21-films-add; key BACK BACK
-page LightsActivity 22-lights 5 DPAD_DOWN DPAD_DOWN; shot 23-lights-below; key BACK
-page SetUpActivity 24-set-up 3; key BACK
-page LauncherSettingsActivity 25-settings 2; key BACK
-page SaverActivity 26-lofi 5; key DPAD_RIGHT; sleep 3; shot 27-lofi-next; key DPAD_RIGHT; sleep 3; shot 28-lofi-third; key DPAD_CENTER; sleep 1; shot 29-lofi-sound; key BACK
+page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
+key BACK; expect "$app/.MainActivity" "Back leaves the films"
+page LauncherSettingsActivity 25-settings 1 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER
+page LightsActivity 22-lights 4 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot 23-lights-below
+page SetUpActivity 24-set-up 2 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_DOWN DPAD_CENTER
+go_home
+tv settings put secure screensaver_components $app/.LofiDream
+tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 6
+[ "$(awake)" = mWakefulness=Dreaming ] || fail "the calm scenes do not start: $(awake)"
+shot 26-lofi; button home; sleep 2; expect "$app" "Home comes back from the calm scenes"
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
