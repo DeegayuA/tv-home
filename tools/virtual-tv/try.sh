@@ -11,9 +11,10 @@ tv() { timeout 60 adb shell "$@" </dev/null | tr -d '\r'; }   # never waits for 
 shot() { timeout 60 adb exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
 key() { for k in "$@"; do tv input keyevent "$k"; sleep 0.7; done; }
 front() { tv dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
+ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }   # the clock of GitHub's computers jumps, this one does not
 expect() { # package, what it proves: waits up to six seconds
-  t=$(date +%s%3N)
-  for _ in $(seq 1 30); do front | grep -q "$1" && { echo "ok: $2 ($(($(date +%s%3N) - t)) ms)"; return; }; sleep 0.2; done
+  t=$(ms)
+  for _ in $(seq 1 30); do front | grep -q "$1" && { echo "ok: $2 ($(($(ms) - t)) ms)"; return; }; sleep 0.2; done
   fail "$2, but in front is: $(front)"
 }
 button() { timeout 60 bash "$here/../press.sh" "$@"; }   # a real remote, as far as Android can tell
@@ -82,6 +83,7 @@ awake() { tv dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; }
 [ "$(awake)" = mWakefulness=Dreaming ] || fail "the screensaver does not start: $(awake)"
 shot 05b-screensaver; button home; sleep 2
 [ "$(awake)" = mWakefulness=Awake ] && echo "ok: the Home button ends the screensaver" || fail "the screensaver stays: $(awake)"
+expect "$app" "and this home is there"
 key DPAD_DOWN DPAD_DOWN; shot 06-all-apps; key BACK; sleep 1; shot 07-after-back
 go_home; i=8
 for tile in youtube netflix prime apple ps5; do key DPAD_RIGHT; sleep 3; shot "$(printf %02d $i)-$tile"; i=$((i+1)); done

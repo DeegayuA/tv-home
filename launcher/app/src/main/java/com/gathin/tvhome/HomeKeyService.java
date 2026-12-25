@@ -98,12 +98,28 @@ public class HomeKeyService extends AccessibilityService {
     private GamepadPassthrough gamepads;
     /** Screen-off receiver while guard_off_in_standby is set; null otherwise. */
     private BroadcastReceiver standbyExit;
+    /** A screensaver is running. */
+    private boolean dreaming;
+    private final BroadcastReceiver dreams = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
+        }
+    };
     /** disableSelf is how this service leaves for standby, not the user turning it off. */
     private boolean steppingOut;
     /** The bound helper, so the opt-in broadcast can arm it without waiting for a new connection. */
     static HomeKeyService running;
     /** true: Restart row opens com.android.tv.settings About page instead of GLOBAL_ACTION_POWER_DIALOG (#4932). */
     static boolean powerMenuViaSettings;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        IntentFilter filter = new IntentFilter(Intent.ACTION_DREAMING_STARTED);
+        filter.addAction(Intent.ACTION_DREAMING_STOPPED);
+        registerReceiver(dreams, filter);
+    }
 
     @Override
     protected void onServiceConnected() {
@@ -150,6 +166,7 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (running == this) running = null;
+        unregisterReceiver(dreams);
         handler.removeCallbacks(recheckRedirect);
         handler.removeCallbacks(stockHomeBack);
         RemoteKeys.frontPackage = "";
@@ -337,7 +354,8 @@ public class HomeKeyService extends AccessibilityService {
             }
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
                 openHome();
-                endScreensaver();
+                // On a Home press Android ends a running screensaver and does nothing else, but it never saw this one.
+                if (dreaming) performGlobalAction(GLOBAL_ACTION_HOME);
             }
             return true;
         }
@@ -625,15 +643,6 @@ public class HomeKeyService extends AccessibilityService {
      */
     static boolean holdOnlyHome(boolean homeLongPressHome, int keyCode, String tap, String hold) {
         return homeLongPressHome && keyCode == KeyEvent.KEYCODE_HOME && tap == null && hold != null;
-    }
-
-    /** Android ends the screensaver on a Home press, but with home_long_press_home it never sees the press. Does
-     *  nothing in standby: there Home stays a dead button, as before. */
-    private void endScreensaver() {
-        PowerManager power = getSystemService(PowerManager.class);
-        if (power.isInteractive()) {
-            power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "tvhome:home").acquire(1);
-        }
     }
 
     private void openHome() {
