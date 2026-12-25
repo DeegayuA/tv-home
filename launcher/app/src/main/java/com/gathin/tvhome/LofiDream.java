@@ -24,6 +24,7 @@ public class LofiDream extends DreamService {
     static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
 
     private Show show;
+    private int[] colours;   // of Home, from before
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -36,6 +37,7 @@ public class LofiDream extends DreamService {
         setInteractive(true);   // the buttons have a use here, see Show.key
         setFullscreen(true);
         setContentView(R.layout.dream_lofi);
+        colours = Lights.of(this).colours();
         show = new Show(getWindow().getDecorView(), this::wakeUp);
     }
 
@@ -48,6 +50,7 @@ public class LofiDream extends DreamService {
     @Override
     public void onDreamingStopped() {
         show.stop();
+        Lights.of(this).restore(colours);
         super.onDreamingStopped();
     }
 

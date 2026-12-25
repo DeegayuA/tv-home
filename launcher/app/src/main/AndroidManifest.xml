@@ -83,6 +83,12 @@
         <!-- Coocaa OS sources for the Inputs menu (coocaa_sources); see CoocaaSources. -->
         <provider android:authorities="com.skyworth.tv.provider" />
         <provider android:authorities="com.skyworth.tv.sdk.provider" />
+        <!-- Apps that show films or HDMI without a tile (Watching): invisible, they would be taken for Home. -->
+        <package android:name="com.tcl.tv" />
+        <package android:name="com.tcl.ui_mediaCenter" />
+        <package android:name="com.tcl.miracast" />
+        <package android:name="com.amlogic.airplay" />
+        <package android:name="com.google.android.apps.mediashell" />
     </queries>
 
     <!-- android:process: by default the applicationId (the system default, a no-op). Set
@@ -95,6 +101,7 @@
         android:banner="@drawable/banner"
         android:theme="@style/Theme.TvHome"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:localeConfig="@xml/locales_config"
         android:process="${launcherProcessName}">
 

@@ -133,4 +133,31 @@ public class FilmRulesTest {
         rules.renamed(A, B);           // which has no rule
         assertEquals(FilmRules.KEEP, rules.rule(B));
     }
+
+    @Test public void anotherFilmInTheSamePlayerDoesNotCount() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        rules.opened(A, 2 * HOUR, NOW);
+        rules.front(PLAYER, HOME, NOW + 1000);
+        rules.front(HOME, HOME, NOW + HOUR / 10);
+        rules.front(PLAYER, HOME, NOW + HOUR);      // from the tile of the player: some other film
+        rules.front(HOME, HOME, NOW + 3 * HOUR);
+        assertEquals(0, rules.goes(A));
+    }
+
+    @Test public void aSecondLookIsRememberedAtOnce() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        watch(NOW, 2);
+        rules.opened(A, 2 * HOUR, NOW + DAY / 2);
+        assertEquals("after a power cut", 0, read().goes(A));
+    }
+
+    @Test public void aWrongClockTakesNoDaysAway() {
+        rules.set(A, "7", NOW - 1000 * DAY);
+        rules.set(B, "7", NOW);
+        rules.clockWasWrong(NOW - DAY, NOW - 1000 * DAY);   // still wrong: wait
+        assertEquals(NOW - 993 * DAY, rules.goes(A));
+        rules.clockWasWrong(NOW - DAY, NOW + DAY);
+        assertEquals(NOW + 8 * DAY, read().goes(A));
+        assertEquals(NOW + 7 * DAY, rules.goes(B));
+    }
 }

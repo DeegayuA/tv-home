@@ -13,6 +13,8 @@ public class SaverActivity extends Activity {
 
     private LofiDream.Show show;
     private int[] colours;
+    /** Nobody came for hours: now the TV may sleep, and its lights and the internet with it. */
+    private final Runnable enough = () -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -37,12 +39,14 @@ public class SaverActivity extends Activity {
         shown = true;
         colours = Lights.of(this).colours();
         show.start();
+        getWindow().getDecorView().postDelayed(enough, 4 * 3_600_000L);
     }
 
     @Override
     protected void onPause() {
         shown = false;
         show.stop();
+        getWindow().getDecorView().removeCallbacks(enough);
         Lights.of(this).home(colours);   // Home shows the picture from before, and does not tell its colours again
         super.onPause();
         finish();   // never left behind in the back stack

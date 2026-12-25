@@ -92,6 +92,8 @@ final class Lights {
     private Lights(Context application) {
         this.application = application;
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        // The app may have been restarted while they shone: their timer still needs renewing.
+        lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
     }
 
     static synchronized Lights of(Context ctx) {
@@ -111,6 +113,11 @@ final class Lights {
     /** Home's colours now. */
     int[] colours() {
         return home;
+    }
+
+    /** The screen saver has ended: Home shows the picture from before, and does not tell its colours again. */
+    void restore(int[] colours) {
+        home = colours;
     }
 
     /** On remembers how the lights are now and shows the colours; off puts the lights back. */
@@ -226,6 +233,11 @@ final class Lights {
     /** The TV is still on. Also the moment to see whether the evening has begun, or is over. */
     private void here() {
         waiting = false;
+        if (application.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState()
+                == Display.STATE_OFF) {
+            if (!asleep) screen(false);   // the helper for the Home button is off, and nobody else tells it
+            return;
+        }
         network.execute(this::stay);
         show(false);
     }

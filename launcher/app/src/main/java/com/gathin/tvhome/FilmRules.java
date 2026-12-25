@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.AsyncTask;
 import android.os.Environment;
 
@@ -134,10 +135,29 @@ final class FilmRules {
     static void clean(Context ctx) {
         FilmRules rules = of(ctx);
         File folder = folder();
-        for (String name : rules.due(System.currentTimeMillis())) {
+        if (folder.list() == null) return;   // the memory is not ready yet, or no film ever came
+        long now = System.currentTimeMillis();
+        try {
+            rules.clockWasWrong(ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).firstInstallTime, now);
+        } catch (PackageManager.NameNotFoundException ourselves) {
+            return;
+        }
+        for (String name : rules.due(now)) {
             for (String part : with(name, folder.list())) new File(folder, part).delete();
             if (!new File(folder, name).exists()) rules.gone(name);
         }
+    }
+
+    /** After a power cut the TV has an old date until it finds the internet. Days that began before this app came to the
+     * TV began with such a date: they begin now. */
+    synchronized void clockWasWrong(long installed, long now) {
+        if (now < installed) return;
+        boolean changed = false;
+        for (Film f : films.values()) if (f.from != 0 && f.from < installed) {
+            f.from = now;
+            changed = true;
+        }
+        if (changed) save();
     }
 
     static boolean subtitles(String name) {
@@ -177,13 +197,17 @@ final class FilmRules {
         player = null;
         since = now;
         Film film = films.get(name);
-        if (film != null && film.rule.equals(WATCHED)) film.from = 0;   // somebody watches it once more
+        if (film != null && film.rule.equals(WATCHED) && film.from != 0) {   // somebody watches it once more
+            film.from = 0;
+            save();
+        }
     }
 
     /** This app is in front now, or none ("") because the screen is off. @param home our own name */
     synchronized void front(String app, String home, long now) {
         if (playing == null) return;
         if (player == null && !app.equals(home) && !app.isEmpty()) player = app;   // the first one after opened()
+        if (player != null && app.equals(home)) player = "-";   // back at Home: what it shows next may be another film
         boolean shown = app.equals(player);
         if (shown && since == 0) since = now;
         if (shown || since == 0) return;
