@@ -191,4 +191,30 @@ public class StripTest {
         assertEquals(0x000000, bars[2 * Strip.WIDE + Strip.HIGH - 1]);    // black at the bottom left
         assertEquals(0xFFFFFF, bars[Strip.AROUND - 1]);
     }
+
+    /** A dark picture with one bright place around its edge. */
+    private static int[] spot(int colour, int... places) {
+        int[] out = new int[3 + Strip.AROUND];
+        for (int place : places) out[3 + Math.floorMod(place, Strip.AROUND)] = colour;
+        return out;
+    }
+
+    @Test public void lightThatMovesSlidesAlongTheEdge() {
+        int[] a = spot(0xFFFFFF, 10, 11), b = spot(0xFFFFFF, 14, 15);
+        assertArrayEquals(a, Strip.slide(a, b, 0));
+        assertArrayEquals(spot(0xFFFFFF, 12, 13), Strip.slide(a, b, 0.5f));
+        assertArrayEquals(b, Strip.slide(a, b, 1));
+        // over the top left corner, where the count begins again, both ways round
+        assertArrayEquals(spot(0xFFFFFF, 0, 1), Strip.slide(spot(0xFFFFFF, -2, -1), spot(0xFFFFFF, 2, 3), 0.5f));
+        assertArrayEquals(spot(0xFFFFFF, 0, 1), Strip.slide(spot(0xFFFFFF, 2, 3), spot(0xFFFFFF, -2, -1), 0.5f));
+    }
+
+    @Test public void anotherSceneDoesNotSlide() {
+        int[] a = spot(0xFFFFFF, 10, 11);
+        assertNull("too far", Strip.slide(a, spot(0xFFFFFF, 40, 41), 0.5f));
+        assertNull("another colour", Strip.slide(a, spot(0xFF0000, 13, 14), 0.5f));
+        assertNull("far more light", Strip.slide(a, spot(0xFFFFFF, 8, 9, 10, 11, 12, 13, 14, 15), 0.5f));
+        assertNull("black", Strip.slide(a, spot(0), 0.5f));
+        assertNull("only three colours", Strip.slide(new int[3], new int[3], 0.5f));
+    }
 }

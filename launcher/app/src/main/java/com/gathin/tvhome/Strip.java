@@ -398,6 +398,79 @@ final class Strip {
         return out;
     }
 
+    /** Farther than this around the picture, in colours of AROUND, nothing moves from one picture to the next: it is another scene. */
+    private static final double FAR = 8;
+
+    /**
+     * The colours between two pictures of a video in which something bright has moved, as a ball in the dark: its light
+     * goes along the edge, instead of standing still and then jumping. Every bit of light takes the shortest way round.
+     *
+     * @param from both as LightColors.all()
+     * @param part 0 to 1, from the first picture to the second
+     * @return null when it is not the same light at another place: more than three times as much of it, another colour,
+     *         or too far away
+     */
+    static int[] slide(int[] from, int[] to, float part) {
+        if (from.length != 3 + AROUND || to.length != from.length) return null;
+        double[][] a = new double[AROUND][3], b = new double[AROUND][3];
+        double[] inA = new double[AROUND], inB = new double[AROUND], sumA = new double[3], sumB = new double[3];
+        double allA = 0, allB = 0;
+        for (int i = 0; i < AROUND; i++) {
+            for (int k = 0; k < 3; k++) {
+                int x = from[3 + i] >> 16 - 8 * k & 255, y = to[3 + i] >> 16 - 8 * k & 255;
+                inA[i] += a[i][k] = x * x;   // light, see LightColors.average
+                inB[i] += b[i][k] = y * y;
+                sumA[k] += a[i][k];
+                sumB[k] += b[i][k];
+            }
+            allA += inA[i];
+            allB += inB[i];
+        }
+        if (allA < 5_000 || allB < 5_000 || Math.max(allA, allB) > 3 * Math.min(allA, allB)) return null;
+        double other = 0, ahead = 0, way = 0;
+        for (int k = 0; k < 3; k++) other += Math.abs(sumA[k] / allA - sumB[k] / allB);
+        if (other > 0.2) return null;
+        double[] lead = new double[AROUND];
+        for (int i = 0; i < AROUND; i++) lead[i] = ahead += inA[i] / allA - inB[i] / allB;
+        double[] sorted = lead.clone();
+        Arrays.sort(sorted);
+        double start = sorted[AROUND / 2];   // where the ring is cut open, so that all ways together are the shortest
+        for (double l : lead) way += Math.abs(l - start);
+        if (way > FAR) return null;
+
+        int j = 0;
+        double skip = ((-start) % 1 + 1) % 1;
+        while (j < AROUND - 1 && skip >= inB[j] / allB) skip -= inB[j++] / allB;
+        double room = inB[j] / allB - skip;
+        double[][] light = new double[AROUND][3];
+        for (int i = 0; i < AROUND; i++) {
+            double left = inA[i] / allA;
+            for (int tries = 0; left > 1e-9 && tries < 2 * AROUND; tries++) {
+                if (room <= 1e-9) {
+                    j = (j + 1) % AROUND;
+                    room = inB[j] / allB;
+                    continue;
+                }
+                double some = Math.min(left, room);
+                double at = i + part * (Math.floorMod(j - i + AROUND / 2, AROUND) - AROUND / 2) + AROUND;
+                int before = (int) at;
+                for (int k = 0; k < 3; k++) {
+                    double c = a[i][k] / inA[i] * some * allA * (1 - part) + b[j][k] / inB[j] * some * allB * part;
+                    light[before % AROUND][k] += c * (before + 1 - at);
+                    light[(before + 1) % AROUND][k] += c * (at - before);
+                }
+                left -= some;
+                room -= some;
+            }
+        }
+        int[] out = new int[from.length];
+        for (int i = 0; i < 3; i++) out[i] = mix(from[i], to[i], part);
+        for (int i = 0; i < AROUND; i++) {
+            for (int k = 0; k < 3; k++) out[3 + i] = out[3 + i] << 8 | (int) Math.min(255, Math.round(Math.sqrt(light[i][k])));
+        }
+        return out;
+    }
+
     /** One packet (DNRGB): the kind, for how many seconds it counts, the number of its first LED, and the colours. */
     static byte[] bytes(int[] leds, int first) {
         int count = Math.min(MOST, leds.length - first);

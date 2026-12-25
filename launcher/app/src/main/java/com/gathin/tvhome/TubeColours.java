@@ -64,10 +64,12 @@ final class TubeColours {
     private static final long EARLY_MS = 150L;
     /** The next sheet is there before it is needed. */
     private static final long AHEAD_MS = 20_000L;
-    /** So often the lights follow the video. */
-    private static final long STEP_MS = 100L;
+    /** So often the lights follow the video: something that moves must not go in steps. */
+    private static final long STEP_MS = 50L;
     /** A change that the lights make as fast as this is a cut (Strip.fade). */
     private static final long CUT_MS = 300L;
+    /** In a longer time than this between two pictures nobody knows which way something has moved. */
+    private static final long NEAR_MS = 2_000L;
     /** After this time without a connection it is tried again. */
     private static final long AGAIN_MS = 10_000L;
     /** A smaller step than this, out of 255, nobody sees on a wall. */
@@ -157,14 +159,18 @@ final class TubeColours {
             return (int) Math.max(0, Math.min(count - 1, (ms + interval / 2) / interval));
         }
 
-        /** The colours of this moment, or null: within a scene they glide from one picture to the next, and a cut is a
-         *  cut, in the middle between the two. */
+        /** The colours of this moment, or null: within a scene they glide from one picture to the next, something bright
+         *  that moves takes its light along, and a cut is a cut, in the middle between the two. */
         int[] moment(long ms) {
             int first = (int) Math.max(0, Math.min(count - 1, ms / interval));
             int[] a = colours(first), b = first + 1 < count ? colours(first + 1) : null;
             if (a == null || b == null) return colours(at(ms));
             float part = Math.min(1, (ms - first * interval) / (float) interval);
-            if (a.length != b.length || Strip.fade(a, b) < CUT_MS) return part < 0.5f ? a : b;
+            if (a.length != b.length) return part < 0.5f ? a : b;
+            if (Strip.fade(a, b) < CUT_MS) {
+                int[] moving = interval <= NEAR_MS ? Strip.slide(a, b, part) : null;
+                return moving != null ? moving : part < 0.5f ? a : b;
+            }
             int[] out = new int[a.length];
             for (int i = 0; i < out.length; i++) out[i] = Strip.mix(a[i], b[i], part);
             return out;
