@@ -23,9 +23,9 @@ public class TvLightTest {
     }
 
     @Test public void theLightsFollow() {
-        assertEquals(60, TvLight.percent(60, 100));
-        assertEquals(15, TvLight.percent(60, 0));
+        assertEquals(40, TvLight.percent(60, 40));
+        assertEquals(100, TvLight.percent(60, 100));
         assertEquals(60, TvLight.percent(60, -1));
-        assertEquals(5, TvLight.percent(10, 0));
+        assertEquals(5, TvLight.percent(60, 0));
     }
 }

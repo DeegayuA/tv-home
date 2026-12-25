@@ -10,8 +10,8 @@
     <string name="lightspage_on_about">By day they stay dark until you switch them off and on again.</string>
     <string name="lightspage_brightness">Brightness</string>
     <string name="lightspage_brightness_about">Less is easier on the eyes at night.</string>
-    <string name="lightspage_follow">Follow the TV</string>
-    <string name="lightspage_follow_about">Brightness above is the most they get, beside a bright picture.</string>
+    <string name="lightspage_follow">Same as the TV</string>
+    <string name="lightspage_follow_about">Another brightness chosen above switches this off.</string>
     <string name="lightspage_by_time">TV by time of day</string>
     <string name="lightspage_by_time_about">Set the TV brighter or darker, and it remembers that for this time of the day.</string>
     <string name="lightspage_leds">LEDs</string>
@@ -46,7 +46,7 @@
     <string name="lightspage_on_says">The lights go off by themselves when the TV goes to sleep.</string>
     <string name="lightspage_off_says">The lights are off. OK switches them on.</string>
     <string name="lightspage_brightness_says">How bright the lights shine.</string>
-    <string name="lightspage_follow_says">The lights get darker and brighter with the TV.</string>
+    <string name="lightspage_follow_says">The lights are always as bright as the TV.</string>
     <string name="lightspage_by_time_says">The TV has one brightness by day, one in the evening and one from 22:30.</string>
     <string name="lightspage_leds_says">Finds the lights and learns where each LED is.</string>
     <string name="lightspage_picture_says">The lights take the colours of the picture.</string>

@@ -201,7 +201,7 @@ final class Lights {
         if (settings.getBoolean(FOLLOW_KEY, true) && !setUp) show(false);
     }
 
-    /** How bright the lights are: as chosen, and beside a dark picture less. */
+    /** How bright the lights are: as bright as the TV, or as chosen. */
     int percent() {
         int chosen = settings.getInt(BRIGHTNESS_KEY, 50);
         return settings.getBoolean(FOLLOW_KEY, true) ? TvLight.percent(chosen, TvLight.now()) : chosen;

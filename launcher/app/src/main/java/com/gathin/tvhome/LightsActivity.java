@@ -289,8 +289,9 @@ public final class LightsActivity extends Activity {
             lights.setOn(!lights.on());
         } else {
             SharedPreferences.Editor edit = settings.edit();
-            if (row == brightness) edit.putInt(Lights.BRIGHTNESS_KEY, percent(settings.getInt(Lights.BRIGHTNESS_KEY, 50), by, ok));
-            else if (row == follow) edit.putBoolean(Lights.FOLLOW_KEY, !settings.getBoolean(Lights.FOLLOW_KEY, true));
+            if (row == brightness) {   // from what it is now, and from then on by hand
+                edit.putInt(Lights.BRIGHTNESS_KEY, percent(lights.percent(), by, ok)).putBoolean(Lights.FOLLOW_KEY, false);
+            } else if (row == follow) edit.putBoolean(Lights.FOLLOW_KEY, !settings.getBoolean(Lights.FOLLOW_KEY, true));
             else if (row == byTime) TvLight.byTime(settings, !settings.getBoolean(TvLight.BY_TIME_KEY, false));
             else if (row == darkOnly) edit.putBoolean(Lights.DARK_ONLY_KEY, !settings.getBoolean(Lights.DARK_ONLY_KEY, true));
             else edit.putString(row.key, next(row.looks, row.look().key, by).key);
@@ -305,7 +306,7 @@ public final class LightsActivity extends Activity {
     private void show(int by) {
         if (!visible) return;
         boolean shine = lights.on(), dark = settings.getBoolean(Lights.DARK_ONLY_KEY, true);
-        int percent = settings.getInt(Lights.BRIGHTNESS_KEY, 50);
+        int percent = lights.percent();
         Look look = Look.OFF;
         shown = Lights.HOME;
         for (Row row : rows) {
@@ -337,7 +338,7 @@ public final class LightsActivity extends Activity {
         fade(picture, shine && look == Look.PICTURE ? 1 : 0);
         icon.setImageAlpha(shine || selected == on || opens(selected) ? 235 : 128);
         // The eye sees half of the light as three quarters.
-        glow.show(look.colours.length > 0 ? look.colours : home, shine ? (float) Math.pow(lights.percent() / 100f, 1 / 2.2) : 0,
+        glow.show(look.colours.length > 0 ? look.colours : home, shine ? (float) Math.pow(percent / 100f, 1 / 2.2) : 0,
                 motion, look == Look.SOUND && motion == MOVE_MS);
     }
 

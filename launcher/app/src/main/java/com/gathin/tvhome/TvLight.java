@@ -103,9 +103,8 @@ final class TvLight {
         return part == DAY ? Math.max(FIRST[part], before) : Math.min(FIRST[part], before);
     }
 
-    /** The lights' brightness when it follows the TV's: all of what is chosen beside the brightest picture, a quarter of
-     *  it beside the darkest. */
+    /** The lights' brightness when it follows the TV's: the same number, but never quite dark. */
     static int percent(int chosen, int tv) {
-        return tv < 0 ? chosen : Math.max(5, chosen * (25 + 75 * tv / 100) / 100);
+        return tv < 0 ? chosen : Math.max(5, tv);
     }
 }
