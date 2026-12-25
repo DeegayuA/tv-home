@@ -213,6 +213,13 @@ final class Lights {
         if (on()) main.postDelayed(picture, PICTURE_MS);
     }
 
+    /** The video of the screen saver shows another picture: its colours follow at once, after the first ones of home(). */
+    void live(int[] colours) {
+        if (!source.equals(HOME)) return;
+        home = colours;
+        show(false);
+    }
+
     /** Our screen saver runs, or has ended: it tells its colours as Home does, but has a choice of its own. */
     void saver(boolean runs) {
         saver = runs;

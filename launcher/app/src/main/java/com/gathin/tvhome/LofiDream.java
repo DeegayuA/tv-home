@@ -5,6 +5,7 @@ import android.service.dreams.DreamService;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -38,7 +39,7 @@ public class LofiDream extends DreamService {
         setFullscreen(true);
         setContentView(R.layout.dream_lofi);
         colours = Lights.of(this).colours();
-        show = new Show(getWindow().getDecorView(), this::wakeUp);
+        show = new Show(getWindow(), this::wakeUp);
     }
 
     @Override
@@ -80,9 +81,11 @@ public class LofiDream extends DreamService {
         /** With "all": how long each scene stays. Also how often a video that did not play is tried again. */
         private static final int SCENE_MINUTES = 5;
         private static final int CLOCK_MOVES_DP = 24;
-        /** What stands still in a picture (the moon, a streamer's logo) wanders by this part of the screen. */
-        private static final float PICTURE_MOVES = 0.05f, VIDEO_MOVES = 0.02f;
+        /** What stands still in a drawn picture (the moon) wanders by this part of the screen. A video fills the screen to
+         *  its edges and changes by itself (LofiVideo). */
+        private static final float PICTURE_MOVES = 0.05f;
 
+        private final Window window;
         private final ViewGroup root;
         private final Runnable leave;
         private final SharedPreferences settings;
@@ -102,9 +105,10 @@ public class LofiDream extends DreamService {
         private boolean running, drawing, missing;
 
         /** @param leave closes the screen saver */
-        Show(View decor, Runnable leave) {
+        Show(Window window, Runnable leave) {
+            this.window = window;
             this.leave = leave;
-            root = decor.findViewById(R.id.lofiRoot);
+            root = window.getDecorView().findViewById(R.id.lofiRoot);
             settings = root.getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE);
             ClockFormat.apply(root, Config.load(root.getContext()).clockFormat);
             refresh = new ClockRefresh(root);
@@ -248,9 +252,7 @@ public class LofiDream extends DreamService {
         private void openVideo() {
             if (video != null) return;
             showPicture();
-            video = new LofiVideo(root.getContext(), lights::home, this::videoPlays, this::noVideo);
-            video.setScaleX(1 - VIDEO_MOVES);   // room to wander, so that nothing of it is cut off
-            video.setScaleY(1 - VIDEO_MOVES);
+            video = new LofiVideo(root.getContext(), window, lights::home, this::videoPlays, this::noVideo);
             root.addView(video, root.indexOfChild(picture) + 1);
             video.start(sound != 0);
         }
@@ -325,7 +327,7 @@ public class LofiDream extends DreamService {
             // What stands in one place for hours can leave its shadow on the screen.
             float dp = CLOCK_MOVES_DP * root.getResources().getDisplayMetrics().density;
             clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
-            wander(video != null && !drawing ? video : picture, video != null && !drawing ? VIDEO_MOVES : PICTURE_MOVES);
+            if (drawing) wander();
             boolean all = SCENES[scene].equals(ALL);
             if (!all && !missing || ++minutes % SCENE_MINUTES != 0) return;
             if (all) {
@@ -336,9 +338,9 @@ public class LofiDream extends DreamService {
             }
         }
 
-        private void wander(View view, float room) {
-            view.animate().translationX(((float) Math.random() - 0.5f) * room * root.getWidth())
-                    .translationY(((float) Math.random() - 0.5f) * room * root.getHeight()).setDuration(2_000L);
+        private void wander() {
+            picture.animate().translationX(((float) Math.random() - 0.5f) * PICTURE_MOVES * root.getWidth())
+                    .translationY(((float) Math.random() - 0.5f) * PICTURE_MOVES * root.getHeight()).setDuration(2_000L);
         }
     }
 }

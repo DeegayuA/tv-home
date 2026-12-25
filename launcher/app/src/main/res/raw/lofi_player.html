@@ -10,7 +10,8 @@
 <title>Lofi videos</title>
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; background: #000 }
-  iframe { display: block }
+  /* YouTube chooses the quality by the size of its player: at twice the size of the page it may send 4K. */
+  iframe { display: block; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0 }
 </style>
 <div id="player"></div>
 <script>
@@ -33,6 +34,7 @@
         events: {
           onReady: () => line.postMessage('ready'),
           onStateChange: ({data}) => line.postMessage('state ' + data),
+          onPlaybackQualityChange: ({data}) => line.postMessage('quality ' + data),
           onError: ({data}) => line.postMessage('error ' + data)
         }
       });

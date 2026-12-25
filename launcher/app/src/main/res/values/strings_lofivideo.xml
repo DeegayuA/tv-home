@@ -3,22 +3,37 @@
 <resources>
     <string name="lofivideo_name">Lofi videos</string>
     <!-- Below the choices in the launcher settings, while the videos are chosen. -->
-    <string name="lofivideo_hint">Calm music videos from YouTube. They use 1 to 2 GB of your internet data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
+    <string name="lofivideo_hint">Calm music videos from YouTube. Each time another one, in the best quality that your internet and your TV can play: in 4K they can use 10 GB of data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
     <!-- In the bar of the screen saver: which button of the remote does what. -->
     <string name="lofivideo_help">Up or down: other video</string>
 
-    <!-- "id|name" of each video on YouTube, the first one is shown first. The id stands at the end of the video's
-         address (youtube.com/watch?v=id). All are by the makers of the music, and may be shown outside YouTube. A live
-         stream gets a new id when its maker starts it anew; the old one is left out by itself until it is changed here. -->
+    <!-- "id|name" of each video on YouTube, in any order: the screen saver mixes them (LofiVideo). The id stands at the
+         end of the video's address (youtube.com/watch?v=id). All are there in 4K, fill the screen without black bars,
+         and may be shown outside YouTube. One that is gone is left out by itself. -->
     <string-array name="lofi_videos" translatable="false">
-        <item>rFZHOHl-L8A|Lofi hip hop radio · Lofi Girl</item>
-        <item>E2vONfzoyRI|Jazz lofi radio · Lofi Girl</item>
-        <item>JD-kMIpDfnY|Lofi radio to fall asleep · Lofi Girl</item>
-        <item>5yx6BWlEVcY|Chillhop Radio · Chillhop Music</item>
-        <item>CwPCy1GLS38|Lofi radio for rainy days · Lofi Girl</item>
-        <item>1Tl2FtV06qo|Asian lofi radio · Lofi Girl</item>
-        <item>4xDzrJKXOOY|Synthwave radio · Lofi Girl</item>
-        <!-- Not live: it stays when the streams above have ended. -->
-        <item>lTRiuFIWV54|1 A.M. study session · Lofi Girl</item>
+        <item>SuzmYTFGBuQ|Kyoto sake bar in the rain · Lofi Zen</item>
+        <item>tbXlI4WpAJw|Balcony above the neon city · Lofi Zen</item>
+        <item>9F0Kzbni5R0|Rain above the city · Lofi Zen</item>
+        <item>QAObkFIe4lQ|Cosy café in the rain · Lofi Zen</item>
+        <item>Dka-QN-j-yo|Evening alley in winter · Lofi Zen</item>
+        <item>Sncr5vLzFys|Above a future city · Lofi Zen</item>
+        <item>ZCboWDVC5xI|Neon ramen bar · Lofi Zen</item>
+        <item>SliQNUqNhP0|Snowy night above the city · Lofi Zen</item>
+        <item>iShXXQAxR7U|Night Owl Lounge · Lofi Zen</item>
+        <item>XPm5QgQ54tM|Autumn coast in the rain · Calm Lofi Room</item>
+        <item>lS-lJ5KiwsM|Station by the sea · Calm Lofi Room</item>
+        <item>6mp9Ye0jyvs|Night train window · Calm Lofi Room</item>
+        <item>riMbgSdWzFY|Café by the railway · Calm Lofi Room</item>
+        <item>d8qHKbc1U0Q|Last train in the snow · Calm Lofi Room</item>
+        <item>rVVDHvPOS0A|Autumn station · Calm Lofi Room</item>
+        <item>OcdPEewc0Nk|Yokohama at night · Abao Vision</item>
+        <item>ovD7QlzCCoU|Osaka at night · Abao Vision</item>
+        <item>NRqZ5g1qEDQ|Tokyo at night · Tokyo Vibes</item>
+        <item>dcE1DDRiZCA|Seoul by the Han River · Seoul Drive</item>
+        <item>JX5RdomN_2Q|First snow in Seoul · Seoul Drive</item>
+        <item>BTMjD7_evjE|The Alps · Scenic Relaxation</item>
+        <item>vtxVK3sbZ0o|New Zealand · Scenic Relaxation</item>
+        <item>Ctf-EIBR2YU|Balcony in Paris · Retro-Rhythm</item>
+        <item>1fueZCTYkpA|Morning coffee · Lofi Girl</item>
     </string-array>
 </resources>
