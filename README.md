@@ -1,55 +1,119 @@
-# TV home
+# TV Home
 
-The home screen of a TCL C645 with Google TV. It is the launcher of
-[CleanYourTV](https://github.com/Gathin23/cleanyourtv) (MIT licence) with a new first row and with
-pictures of what is new to watch.
+A calm, fast home screen for Android TV and Google TV, with lights behind the TV that follow the picture.
+Free and open source. No account, no advertisements, no tracking.
 
-- **First row:** TV (HDMI 1), YouTube, Netflix, Prime Video, Apple TV and PS5 (HDMI 3). The other apps
-  stand in the rows below.
-- **Above the row:** the teledrama episodes of the evening for TV, new trailers for the other tiles.
-  Press Up, then OK, and the video plays in the YouTube app. Left and Right show the other videos.
-- The lists come from public YouTube channels, without an account and without a key.
+![A TV on a dark wall. The light around it has the colours of the picture.](docs/lights.svg)
+
+**[Download the app](https://github.com/DeegayuA/tv-home/releases)** · [How to install it](INSTALL.md)
+
+> This is a beta. It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been
+> used on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
+> [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
+
+## What it does
+
+**A home screen that anybody can use**
+
+- Large tiles with names: normal TV, YouTube, Netflix, Prime Video, Apple TV and a console in the first row.
+- Above them, what is new: episodes, trailers and new videos, with their dates and age ratings. OK plays them.
+- All episodes of a series in one list.
+- Tiles for the HDMI sockets, which you can rename. Tiles can be moved, added and hidden on the TV.
+- It learns which programmes you like. What it learns stays on the TV.
+
+**Lights behind the TV** (an LED strip with [WLED](https://kno.wled.ge))
+
+- Every LED takes the colour and the brightness of the picture in front of it. Black stays dark.
+- Movements that run softly through these colours: waves, a running light, flowing colours, sparkles.
+- Up to 60 changes a second, and fewer by itself while a 4K film needs the TV.
+- A set-up on the TV: the number of LEDs, and which one sits at which corner.
+- On TCL TVs the lights can be exactly as bright as the picture.
+- They go off with the TV.
+
+**A screen saver** with calm scenes or your own videos, with or without sound, and with the lights.
+
+**Your own films:** scan a code with the phone, upload a film, rename or delete it. It can delete a film by itself after
+you have watched it.
+
+## What the lights can follow
+
+An app cannot see everything that a TV shows. This is what works:
+
+| On the TV | The lights show |
+| --- | --- |
+| Home screen, screen saver | the colours of the picture, for every LED |
+| YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
+| Songs on YouTube | the colours of the video, moved by the sound |
+| HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
+| Netflix, Prime Video and others | the colours of the home screen, moved by the sound |
+
+"Moved by the sound" needs a WLED controller with a microphone. For the real colours of a console you need extra hardware
+between the console and the TV; [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
+
+## Install
+
+The short way, with a Mac or a Linux computer in the same network:
+
+1. Switch on "USB debugging" in the TV's developer options.
+2. Download `tv-home.apk` from the [releases](https://github.com/DeegayuA/tv-home/releases) and put it into the folder
+   `tools` of this repository.
+3. Run `bash install.sh <address of the TV>` in that folder.
+
+[INSTALL.md](INSTALL.md) explains every step, also the way without a computer, and how to go back. The TV's own home screen
+stays on the TV.
+
+## What the app asks for, and why
+
+| Permission | Why |
+| --- | --- |
+| Accessibility service | It takes the Home button of the remote, and knows which app is open. It does not read the screen. |
+| Notification access | Android tells the title that plays now only to apps with this access. The app does not read notifications. |
+| Files | For your own films in the TV's memory. |
+
+The app talks to YouTube and Netflix for their public lists, and to the lights in your own network. When a YouTube video plays,
+it asks YouTube for the page of that video. There is no server of this project, and nothing is sent to its author.
 
 ## Change something
 
-Everything stands in `launcher/app/src/main/res/values/config.xml`:
+Most things can be changed on the TV. The rest stands in
+[`config.xml`](launcher/app/src/main/res/values/config.xml):
 
 | Setting | What it does |
 | --- | --- |
 | `dock_apps` | the tiles and their order |
-| `launch_actions` | which HDMI input the TV and PS5 tiles open |
-| `shelf_feeds` | the YouTube channels of each tile |
+| `launch_actions` | which HDMI socket a tile opens |
+| `shelf_feeds` | the YouTube channels above each tile. They are chosen for Sri Lanka: put in your own |
 | `hidden_apps` | apps that are not shown |
-| `app_keys` | what a held button does; a held Home button opens Google's quick panel |
+| `app_keys` | what a held button does |
 
-## The Home button
+## Build it
 
-Google's own home stays switched on. The TV's setup and the Netflix, YouTube and Prime Video buttons of the
-remote need it. A small helper inside this app (`HomeKeyService`, an accessibility service) takes the Home
-button and shows this home instead. If Google's home comes up some other way, the app steps in front of it.
+You need Java 17 and the Android SDK.
 
-If this app ever fails, switch it off and Google's home is back:
-`adb shell pm disable-user --user 0 com.gathin.tvhome`
+    cd launcher
+    ./gradlew testReleaseUnitTest lintRelease assembleRelease
 
-## Install a new version
+In a copy of this repository on GitHub the workflow does the same after every push. It needs a secret `SIGNING_KEY`: a debug
+keystore of your own (password `android`), as base64. Android installs an update only over an app with the same key, so an app that
+you build yourself does not go over the one from the releases.
 
-1. Push to `main`. GitHub runs the tests and builds the app in a few minutes.
-2. Get the finished file: `gh run download --name tv-home`
-3. Put it on the TV: `adb install -r app-release.apk`
-4. An installation switches the helper off. Switch it on again under Settings, Accessibility, or with
-   `adb shell settings put secure enabled_accessibility_services`, followed by the full list of helpers. The
-   command replaces the whole list, so the others have to be in it too.
+`gh workflow run build.yml` also starts the app on a virtual TV and takes pictures of it.
 
-Every build is signed with the same key: the secret `SIGNING_KEY` of this repository, with a copy in
-`~/.android/tv-home.keystore` on the Mac. Without this key a new version can only be installed after the
-old one is removed.
+## Help
 
-## Test on a virtual TV
+Reports from other TVs are the most useful thing right now: the model, what worked and what did not. Ideas and pull requests
+are welcome too. Please run the tests before you send one.
 
-`gh workflow run build.yml` starts the app on a virtual TV at GitHub, presses the buttons of the remote and
-takes pictures of every screen. The result is the file `pictures` of that run.
+## Thanks and licences
 
-## Licences
+TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
+project would not exist.
 
-Launcher: MIT, see `LICENSE`. Font and icons: see the two licence files in `launcher/`. Photos: see
-`wallpapers/CREDITS.md`.
+- Code: [MIT](LICENSE)
+- Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
+- Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
+- Photos: [credits](wallpapers/CREDITS.md)
+- Sounds: made by [a script](tools/sounds/make_sounds.py) in this repository
+
+TCL, Google TV, YouTube, Netflix, Prime Video, Apple TV, PlayStation and the other names belong to their owners. This project is
+not connected with any of them.

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-label="A TV on a dark wall. The light on the wall around it has the colours of the picture's edges.">
+  <defs>
+    <filter id="b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="34"/></filter>
+    <linearGradient id="sky" x1="0" x2="1"><stop offset="0" stop-color="#ff7a3d"/><stop offset=".5" stop-color="#d63f8c"/><stop offset="1" stop-color="#3b5bff"/></linearGradient>
+    <linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="#0c8f8a"/><stop offset="1" stop-color="#143a9e"/></linearGradient>
+    <clipPath id="s"><rect x="250" y="95" width="460" height="259" rx="6"/></clipPath>
+  </defs>
+  <rect width="960" height="460" rx="18" fill="#0b0d12"/>
+  <g filter="url(#b)" opacity=".95">
+    <rect x="235" y="62" width="490" height="60" fill="url(#sky)"/>
+    <rect x="205" y="85" width="62" height="140" fill="#ff7a3d"/><rect x="205" y="225" width="62" height="140" fill="#0c8f8a"/>
+    <rect x="693" y="85" width="62" height="140" fill="#3b5bff"/><rect x="693" y="225" width="62" height="140" fill="#143a9e"/>
+    <rect x="235" y="330" width="490" height="60" fill="url(#sea)"/>
+  </g>
+  <rect x="244" y="89" width="472" height="271" rx="10" fill="#000"/>
+  <g clip-path="url(#s)">
+    <rect x="250" y="95" width="460" height="150" fill="url(#sky)"/><rect x="250" y="232" width="460" height="122" fill="url(#sea)"/>
+    <circle cx="395" cy="218" r="36" fill="#ffe2a8"/><path d="M430 245 L540 150 L600 205 L650 170 L720 245 Z" fill="#1c1a3a"/>
+  </g>
+</svg>

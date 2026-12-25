@@ -22,7 +22,8 @@ You need a Mac or a Linux computer in the same network (Wi-Fi) as the TV.
 - Ubuntu or Debian: `sudo apt install adb`
 - Otherwise: <https://developer.android.com/tools/releases/platform-tools>
 
-**3. One command.** Put the app file (it ends in `.apk`) into the folder `tools`, next to `install.sh`. Open a terminal
+**3. One command.** Download the app file (it ends in `.apk`) from the
+[releases](https://github.com/DeegayuA/tv-home/releases) and this repository (Code, Download ZIP). Put the app file into the folder `tools`, next to `install.sh`. Open a terminal
 in that folder and type this, with the address of your TV:
 
     bash install.sh 192.0.2.10
