@@ -232,7 +232,7 @@ final class Shelf {
             if (banner) {   // the same picture behind it, as large as the screen and quite out of focus
                 paint.setShader(null);
                 paint.setAlpha(150);
-                Bitmap soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(sharp, 16, 9, true), 160, 90, true);
+                Bitmap soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(sharp, 4, 3, true), 40, 24, true);
                 canvas.drawBitmap(soft, null, new Rect(0, 0, w, h), paint);
                 paint.setAlpha(255);
             }
