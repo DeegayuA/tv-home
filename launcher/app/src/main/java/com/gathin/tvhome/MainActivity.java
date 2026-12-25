@@ -158,6 +158,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private GlassView glass;
     private View ambient;
     private TextView heroName;
+    private static final float NAME_SP = 40, NAME_ONE_LINE_SP = 28, NAME_TWO_LINES_SP = 25;
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
     private View hero;
     private TextView heroMeta;
@@ -2206,7 +2207,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!episode && heroEpisodes.isFocused()) heroWatch.requestFocus();
         heroEpisodes.setVisibility(episode ? View.VISIBLE : View.INVISIBLE);
         heroWatch.setFocusable(item != null);
-        heroName.setText(item != null ? item.name : label);
+        name(item != null ? item.name : label);
         if (item != null) {
             heroWatch.setContentDescription(item.name + ". " + getString(R.string.watch_on, item.link.isEmpty() ? "YouTube" : label));
             heroMeta.setText(shelf.isLiked(item) ? getString(R.string.shelf_for_you, note(item)) : note(item));
@@ -2376,6 +2377,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         else heroArt.setAlpha(alpha);
     }
 
+    /** A long name gets smaller letters, and only then a second line. Its place is always as high, so the box around it
+     *  does not jump from one video to the next. */
+    private void name(CharSequence name) {
+        heroName.setText(name);
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP,
+                nameSize(heroName.getPaint().measureText(name.toString()), heroName.getMaxWidth()));
+    }
+
+    /** @param width of the name in one line of the largest letters. */
+    static float nameSize(float width, float room) {
+        float fits = width <= room ? NAME_SP : NAME_SP * room * 0.98f / width;
+        return fits >= NAME_ONE_LINE_SP ? fits : NAME_TWO_LINES_SP;
+    }
+
     /** The next or the previous video of the selected tile. */
     private void stepShelf(int by) {
         if (!heroShown || shelfItems.size() < 2) return;
@@ -2410,7 +2426,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * scrimPercent of its strength (cinematic_scrim). cinematic_art 0 leaves the artwork out, 0 percent the scrim.
      */
     private void setUpCinematicShelf(int scrimPercent) {
-        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f);
         heroMeta.setVisibility(View.INVISIBLE);   // keeps its height, so the name does not jump when it fills in
         heroDots.setVisibility(heroDotsShown ? View.VISIBLE : View.GONE);
         heroArt.setVisibility(heroArtAlpha > 0f ? View.VISIBLE : View.GONE);
