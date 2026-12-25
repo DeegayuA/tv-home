@@ -104,6 +104,9 @@ final class Lights {
     private float[] places;
     /** The set-up shows single LEDs. */
     private boolean setUp;
+    /** What the controller shows by itself should the packets for single LEDs stop. It is told once, and not with every
+     *  picture: a message makes it stumble. */
+    private int[] under;
     /** The number of LEDs has been asked for. */
     private boolean asked;
     private volatile boolean asleep;
@@ -353,7 +356,10 @@ final class Lights {
         if (places != null && address != null && look.equals("picture")) {
             strip.show(address, Strip.leds(places, Strip.around(colours), percent,
                     settings.getBoolean(STRONG_KEY, false)), true, move(), settings.getInt(SPEED_KEY, 0));
+            if (under == null) under = colours;
+            colours = under;
         } else {
+            under = null;
             strip.stop();
         }
         int turn = move() == Strip.Move.AUTO ? (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % SOUNDS.length) : 0;

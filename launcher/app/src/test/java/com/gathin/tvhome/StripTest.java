@@ -121,6 +121,14 @@ public class StripTest {
         assertEquals(0xFF, around[Strip.WIDE + 3] >> 16);
     }
 
+    @Test public void aCutIsFastAndASmallChangeSoft() {
+        int[] red = {0xC00000, 0xC00000}, almost = {0xB80000, 0xC00800}, blue = {0x0000C0, 0x0000C0}, black = new int[2];
+        assertEquals(200, Strip.fade(red, blue));
+        assertEquals(200, Strip.fade(red, black));
+        assertTrue(Strip.fade(red, almost) > 1_000);
+        assertEquals(1_200, Strip.fade(black, black));
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

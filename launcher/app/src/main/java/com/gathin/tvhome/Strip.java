@@ -20,7 +20,7 @@ final class Strip {
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FADE_MS = 1_500L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+    private static final long FADE_MS = 1_200L, CUT_MS = 200L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
@@ -38,7 +38,8 @@ final class Strip {
     private long since;
     private long fade;
 
-    /** The LEDs turn into these colours (0xRRGGBB, one each). fade: within a second, else at once. */
+    /** The LEDs turn into these colours (0xRRGGBB, one each). fade: a new scene quickly, a small change softly; else at
+     *  once. */
     synchronized void show(String address, int[] leds, boolean fade, Move move, int speed) {
         this.move = move;
         this.speed = speed;
@@ -46,7 +47,7 @@ final class Strip {
         from = fade && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
         since = now;
-        this.fade = fade ? FADE_MS : 1;
+        this.fade = fade ? fade(from, leds) : 1;
         this.address = address;
         if (sender == null) {
             sender = new Thread(this::send, "strip");
@@ -187,6 +188,19 @@ final class Strip {
             }
         }
         return out;
+    }
+
+    /** How long the change from these colours to those takes. */
+    static long fade(int[] from, int[] to) {
+        long change = 0, light = 1;
+        for (int i = 0; i < to.length; i++) {
+            for (int bits = 0; bits < 24; bits += 8) {
+                int a = from[i] >> bits & 255, b = to[i] >> bits & 255;
+                change += Math.abs(a - b);
+                light += Math.max(a, b);
+            }
+        }
+        return Math.max(CUT_MS, FADE_MS - (FADE_MS - CUT_MS) * 2 * change / light);   // half of the light is another: a cut
     }
 
     /** White, as bright as the strongest part of this colour. */
