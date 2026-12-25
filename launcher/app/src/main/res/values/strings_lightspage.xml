@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Lights" (LightsActivity): the page for the lights behind the TV. -->
 <resources>
+    <!-- At the end of the launcher settings. %1$s is a version, such as 1.0.4. -->
+    <string name="version_state">TV Home, version %1$s</string>
     <string name="lightspage_title">Lights</string>
     <string name="lightspage_searching">Looking for the lights…</string>
     <string name="lightspage_none">No lights found. Check that they have power and use the same Wi-Fi as the TV.</string>
