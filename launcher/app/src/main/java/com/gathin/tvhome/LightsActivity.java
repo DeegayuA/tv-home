@@ -327,7 +327,7 @@ public final class LightsActivity extends Activity {
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
-        less.setAlpha(opens(selected) ? 0 : selected == brightness && percent <= 10 ? 0.3f : 1);
+        less.setAlpha(opens(selected) ? 0 : selected == brightness && percent <= 1 ? 0.3f : 1);
         more.setAlpha(selected == brightness && percent >= 100 ? 0.3f : 1);
 
         text(says, getString(says(look, shine, dark)), 0);
@@ -475,10 +475,10 @@ public final class LightsActivity extends Activity {
         return looks[(at + by + looks.length) % looks.length];
     }
 
-    /** Ten more or ten less, from 10 to 100. round: after 100 comes 10. */
+    /** The next of 1, 5, 10, 15 ... 100, or the one before. round: after 100 comes 1. */
     static int percent(int now, int by, boolean round) {
-        int next = (now / 10 + by) * 10;
-        return round && next > 100 ? 10 : Math.max(10, Math.min(100, next));
+        int next = by > 0 ? (now / 5 + 1) * 5 : ((now + 4) / 5 - 1) * 5;
+        return round && next > 100 ? 1 : Math.max(1, Math.min(100, next));
     }
 
     /** The same colours, the strongest one as bright as it can be: how bright the lights are is another row. */

@@ -34,12 +34,16 @@ public class LightsPageTest {
 
     @Test
     public void brightnessStopsAtBothEndsAndGoesRoundWithOk() {
-        assertEquals(60, LightsActivity.percent(50, 1, false));
-        assertEquals(40, LightsActivity.percent(50, -1, false));
-        assertEquals(10, LightsActivity.percent(10, -1, false));
+        int[] steps = {1, 5, 10, 15};
+        for (int i = 0; i < 3; i++) {
+            assertEquals(steps[i + 1], LightsActivity.percent(steps[i], 1, false));
+            assertEquals(steps[i], LightsActivity.percent(steps[i + 1], -1, false));
+        }
+        assertEquals(45, LightsActivity.percent(42, 1, false));   // the TV had 42
+        assertEquals(40, LightsActivity.percent(42, -1, false));
+        assertEquals(1, LightsActivity.percent(1, -1, false));
         assertEquals(100, LightsActivity.percent(100, 1, false));
-        assertEquals(100, LightsActivity.percent(90, 1, true));
-        assertEquals(10, LightsActivity.percent(100, 1, true));
+        assertEquals(1, LightsActivity.percent(100, 1, true));
     }
 
     @Test

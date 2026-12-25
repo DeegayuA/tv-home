@@ -26,6 +26,6 @@ public class TvLightTest {
         assertEquals(40, TvLight.percent(60, 40));
         assertEquals(100, TvLight.percent(60, 100));
         assertEquals(60, TvLight.percent(60, -1));
-        assertEquals(5, TvLight.percent(60, 0));
+        assertEquals(1, TvLight.percent(60, 0));
     }
 }

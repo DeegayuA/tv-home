@@ -39,7 +39,7 @@
     <string name="lightspage_sound">Moves with the sound</string>
     <string name="lightspage_calm">Calm colours</string>
     <string name="lightspage_white">Soft white</string>
-    <!-- %1$d is the brightness, 10 to 100. -->
+    <!-- %1$d is the brightness, 1 to 100. -->
     <string name="lightspage_percent">%1$d%%</string>
 
     <!-- What the selected row does, in one short line. -->

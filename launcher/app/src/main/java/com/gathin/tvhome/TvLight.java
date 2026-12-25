@@ -105,6 +105,6 @@ final class TvLight {
 
     /** The lights' brightness when it follows the TV's: the same number, but never quite dark. */
     static int percent(int chosen, int tv) {
-        return tv < 0 ? chosen : Math.max(5, tv);
+        return tv < 0 ? chosen : Math.max(1, tv);
     }
 }
