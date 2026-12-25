@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -9,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -25,12 +27,14 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -38,19 +42,27 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The pictures above the first row: the newest trailers or episodes for the selected tile (config.xml, shelf_feeds).
- * They come from the public video list YouTube has for every channel, so there is no account and no key. What was
- * found stays in files/shelf (one list per channel, one picture per video): Home shows it at once, and also when the
- * internet is down.
+ * The pictures above the first row: what the selected tile suggests (config.xml, shelf_feeds). Four kinds of lists:
+ * the newest trailers or episodes of a YouTube channel (from the public list every channel has, so there is no account
+ * and no key), the newest videos of the channels that are watched most on this TV (WATCHED), what an app suggests
+ * itself (OWN, see OwnLists), and what this country watches most on Netflix (TOP_TEN). What is liked here stands in
+ * front (Taste). What was found stays in files/shelf (one file per list, one per picture): Home shows it at once, and
+ * also when the internet is down.
  */
 final class Shelf {
     /** Videos on one tile, and videos remembered per channel: enough for every teledrama of one evening. */
     static final int MAX = 18;
+    /** Lists that are no YouTube channel. */
+    static final String WATCHED = "watched", OWN = "own", TOP_TEN = "top10";
+    /** A channel's list without its short clips is called like the channel, with this in place of "UC". */
+    private static final String CHANNEL_LIST = "UULF";
+    /** The channels that are watched most, the newest videos of each, and how many days a video counts as new. */
+    private static final int CHANNELS = 6, PER_CHANNEL = 3, NEW_DAYS = 21;
     /** A list younger than this is not asked for again; one that failed is tried again after RETRY_MS. */
     private static final long FRESH_MS = 3 * 3600_000L, RETRY_MS = 5 * 60_000L;
     private static final int TRIES = 3;
@@ -67,29 +79,47 @@ final class Shelf {
     private static final Pattern ID = Pattern.compile("[\\w-]{11}");
     /** What a title must say for its video to be shown. */
     private static final Pattern KIND = Pattern.compile("\\b(trailer|teaser|episode \\d+)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EPISODE = Pattern.compile("\\bepisode \\d+\\b", Pattern.CASE_INSENSITIVE);
     /** "Name | Official Trailer | Netflix" and "Name - Launch Trailer | PS5 Games" (the last dash). */
     private static final Pattern BAR = Pattern.compile("\\s*\\|\\s*"), DASH = Pattern.compile("(.+)\\s[-\u2013\u2014]\\s(.+)");
     /** The parts of one video in the page's answer. */
-    private static final String STRING = "\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"";
+    static final String STRING = "\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"";
     private static final Pattern PAGE_ID = Pattern.compile("/vi/([\\w-]{11})/"),
             PAGE_TITLE = Pattern.compile("\"lockupMetadataViewModel\":\\{\"title\":\\{\"content\":" + STRING),
             PAGE_CHANNEL = Pattern.compile("\"text\":\\{\"content\":" + STRING),
             PAGE_AGE = Pattern.compile("\"(\\d+) (second|minute|hour|day|week|month|year)s? ago\""),
             ESCAPE = Pattern.compile("\\\\(?:u([0-9a-fA-F]{4})|(.))");
 
-    /** One video. */
+    /** One video, film or series. */
     static final class Item {
         final String id, date, channel, title;
+        /** What opens it and the address of its picture; both empty for a video on YouTube, where the id is enough. */
+        final String link, picture;
         /** "3 Body Problem: Season 2" of "3 Body Problem: Season 2 | Official Trailer | Netflix". */
         final String name;
         /** What the video is and whose it is: "Official Trailer \u00B7 Netflix". */
         final String note;
+        /** What it is about, for Taste. */
+        final String about;
 
         Item(String id, String date, String channel, String title) {
+            this(id, date, channel, title, "", "", "", "");
+        }
+
+        /** @param note empty: made from the title */
+        Item(String id, String date, String channel, String title, String link, String picture, String note, String about) {
             this.id = id;
             this.date = date;
             this.channel = channel;
             this.title = title;
+            this.link = link;
+            this.picture = picture;
+            this.about = about;
+            if (!link.isEmpty()) {   // an app's own name for it
+                name = title;
+                this.note = note;
+                return;
+            }
             String[] parts = BAR.split(title);
             String first = parts.length > 0 ? parts[0].trim() : "", kind = "";
             for (int i = 1; i < parts.length && kind.isEmpty(); i++) if (KIND.matcher(parts[i]).find()) kind = parts[i];
@@ -100,38 +130,77 @@ final class Shelf {
             }
             kind = kind.replaceAll("\\s-\\s\\(.*\\)$", "").trim();   // "Episode 19 - (2026-12-24)"
             name = first.isEmpty() ? title : first;
-            note = kind.isEmpty() ? channel : kind + "  \u00B7  " + channel;
+            this.note = !note.isEmpty() ? note : kind.isEmpty() ? channel : kind + "  \u00B7  " + channel;
+        }
+
+        /** One line of a list's file. */
+        String line() {
+            return String.join("\t", id, date, channel, title, link, picture, note, about) + "\n";
+        }
+
+        /** The other way round; null for a damaged line. */
+        static Item of(String line) {
+            String[] f = line.split("\t", 8);
+            return f.length == 8 ? new Item(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7])
+                    : f.length == 4 ? new Item(f[0], f[1], f[2], f[3]) : null;   // from an older version
         }
 
         @Override public boolean equals(Object o) { return o instanceof Item && ((Item) o).id.equals(id); }
         @Override public int hashCode() { return id.hashCode(); }
     }
 
+    private final Context ctx;
     private final File dir;
-    /** Tile (a package, or the name of an input tile) and the video lists it shows. */
+    /** Tile (a package, or the kind of an input tile) and the lists it shows. */
     private final Map<String, List<String>> feeds = new HashMap<>();
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private Map<String, List<Item>> tiles = Collections.emptyMap();   // main thread
+    private Set<Item> liked = Collections.emptySet();   // main thread
+    /** The YouTube channel a video is from ("UC..."), by the video's id. Main thread. */
+    private Map<String, String> channels = Collections.emptyMap();
     private volatile Item wanted;
     private volatile boolean asking;
     private long askedAt = -RETRY_MS;
 
-    /** @param changed runs on the main thread when a tile has new videos. */
-    Shelf(Context ctx, Runnable changed) {
+    /**
+     * @param dock    the packages of the first row: one without lists of its own shows what its app suggests
+     * @param changed runs on the main thread when a tile has something new
+     */
+    Shelf(Context ctx, List<String> dock, Runnable changed) {
+        this.ctx = ctx;
         this.changed = changed;
         dir = new File(ctx.getFilesDir(), "shelf");
         dir.mkdirs();
         Config.packageMap(Arrays.asList(ctx.getResources().getStringArray(R.array.shelf_feeds)))
                 .forEach((tile, lists) -> feeds.put(tile, Arrays.asList(lists.split("\\s+"))));
+        for (String app : dock) if (app.contains(".")) feeds.putIfAbsent(app, Collections.singletonList(OWN));
         network.execute(this::show);   // not here: Home's first frame would wait for it
     }
 
-    /** The tile's videos, newest first; empty when it has none. */
+    /** What the tile suggests, the best first; empty when it has nothing. */
     List<Item> items(String tile) {
         return tiles.getOrDefault(tile, Collections.emptyList());
+    }
+
+    /** Something this TV's people often watch, and new: Home says "For you". */
+    boolean isLiked(Item item) {
+        return liked.contains(item);
+    }
+
+    /** The YouTube channel it is from ("UC..."), or null when that is not known. */
+    String channelId(Item item) {
+        return channels.get(item.id);
+    }
+
+    /** Somebody opened it, or went on to the next one without opening it. */
+    void learn(Item item, boolean opened) {
+        network.execute(() -> {
+            Taste.of(ctx).learn(item, LocalDateTime.now(), opened);
+            if (opened) show();   // the app covers Home now, so nothing jumps
+        });
     }
 
     /** Asks for what is old. Cheap when nothing is, so Home calls it on every return and once a minute. One round at a
@@ -150,16 +219,20 @@ final class Shelf {
         });
     }
 
-    /** Reads a picture away from the main thread, straight into graphics memory, and hands it over on the main
-     *  thread: null when the file is gone or broken. A picture nobody waits for any more is skipped. */
-    void picture(Item item, Consumer<Bitmap> done) {
+    /** Reads a picture away from the main thread, straight into graphics memory, and hands it over on the main thread
+     *  with its three colours for the lights: null when the file is gone or broken. A picture nobody waits for any more
+     *  is skipped. */
+    void picture(Item item, BiConsumer<Bitmap, int[]> done) {
         wanted = item;
         decoder.execute(() -> {
             if (wanted != item) return;
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inMutable = true;
-            Bitmap bitmap = softEdges(BitmapFactory.decodeFile(picture(item).getPath(), options));
-            main.post(() -> done.accept(bitmap));
+            options.inSampleSize = Math.max(1, size(picture(item))[0] / 1280);
+            Bitmap plain = BitmapFactory.decodeFile(picture(item).getPath(), options);
+            int[] colours = plain == null ? null : LightColors.of(plain);   // before its edges fade
+            Bitmap bitmap = softEdges(plain);
+            main.post(() -> done.accept(bitmap, colours));
         });
     }
 
@@ -196,36 +269,55 @@ final class Shelf {
         return new File(dir, item.id + ".jpg");
     }
 
-    private File list(String feed) {
-        return new File(dir, feed + ".tsv");
+    /** Width and height, -1 for a file that is no picture. */
+    private static int[] size(File picture) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(picture.getPath(), options);
+        return new int[]{options.outWidth, options.outHeight};
+    }
+
+    /** Every app has its own list, all other lists are the same on every tile. */
+    private File list(String tile, String feed) {
+        return new File(dir, (feed.equals(OWN) ? OWN + " " + tile : feed) + ".tsv");
     }
 
     /** Hands what is stored to the main thread. */
     private void show() {
-        Map<String, List<Item>> loaded = load();
+        Taste taste = Taste.of(ctx);
+        LocalDateTime now = LocalDateTime.now();
+        Map<String, List<Item>> loaded = new HashMap<>();
+        Map<String, String> from = new HashMap<>();
+        Set<Item> known = new HashSet<>();
+        feeds.forEach((tile, lists) -> {
+            Map<String, List<Item>> found = new LinkedHashMap<>();
+            for (String feed : lists) {
+                List<Item> items = read(tile, feed);
+                items.removeIf(item -> !picture(item).exists());
+                found.put(feed, items);
+                if (feed.startsWith(CHANNEL_LIST)) {
+                    for (Item item : items) from.put(item.id, "UC" + feed.substring(CHANNEL_LIST.length()));
+                }
+            }
+            List<Item> row = taste.order(row(found), now);
+            if (row.size() > MAX) row = new ArrayList<>(row.subList(0, MAX));
+            for (Item item : row) if (taste.liked(item, now)) known.add(item);
+            loaded.put(tile, row);
+        });
         main.post(() -> {
             tiles = loaded;
+            liked = known;
+            channels = from;
             changed.run();
         });
     }
 
-    private Map<String, List<Item>> load() {
-        Map<String, List<Item>> out = new HashMap<>();
-        feeds.forEach((tile, lists) -> {
-            List<Item> items = new ArrayList<>();
-            for (String feed : lists) items.addAll(read(feed));
-            items.removeIf(item -> !picture(item).exists());
-            out.put(tile, newest(items));
-        });
-        return out;
-    }
-
-    private List<Item> read(String feed) {
+    private List<Item> read(String tile, String feed) {
         List<Item> out = new ArrayList<>();
         try {
-            for (String line : Files.readAllLines(list(feed).toPath())) {
-                String[] f = line.split("\t", 4);
-                if (f.length == 4) out.add(new Item(f[0], f[1], f[2], f[3]));
+            for (String line : Files.readAllLines(list(tile, feed).toPath())) {
+                Item item = Item.of(line);
+                if (item != null) out.add(item);
             }
         } catch (IOException ignored) {   // not fetched yet
         }
@@ -233,7 +325,7 @@ final class Shelf {
     }
 
     /** Never leaves half a file behind: the TV can lose power at any moment. */
-    private static void write(File file, byte[] data) throws IOException {
+    static void write(File file, byte[] data) throws IOException {
         File part = new File(file.getPath() + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) {
             out.write(data);
@@ -248,28 +340,30 @@ final class Shelf {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         boolean news = false;
         Set<String> used = new HashSet<>();
-        for (List<String> lists : feeds.values()) {
-            for (String feed : lists) {
-                List<Item> items = read(feed);
-                long age = System.currentTimeMillis() - list(feed).lastModified();
-                if (age < 0 || age > FRESH_MS) {
+        Map<String, List<Item>> own = OwnLists.read(ctx);
+        for (Map.Entry<String, List<String>> tile : feeds.entrySet()) {
+            for (String feed : tile.getValue()) {
+                File file = list(tile.getKey(), feed);
+                List<Item> items = read(tile.getKey(), feed);
+                long age = System.currentTimeMillis() - file.lastModified();
+                if (feed.equals(OWN) || age < 0 || age > FRESH_MS) {
                     try {
-                        // A channel's list is short and trailers drop out of it fast, so the remembered ones stay in.
-                        // They stand first: "2 hours ago" of then is more exact than "1 day ago" of now.
-                        List<Item> all = new ArrayList<>(items);
-                        all.addAll(ask(feed));
-                        items = newest(all);
+                        List<Item> fresh = feed.equals(OWN) ? own.getOrDefault(tile.getKey(), Collections.emptyList())
+                                : feed.equals(TOP_TEN) ? topTen() : feed.equals(WATCHED) ? watched() : channel(items, feed);
                         StringBuilder lines = new StringBuilder();
-                        for (Item i : items) {
+                        for (Item i : fresh) {
                             used.add(i.id + ".jpg");   // first: if a later one fails, the next round has this one already
                             fetchPicture(i);
-                            lines.append(i.id).append('\t').append(i.date).append('\t').append(i.channel).append('\t')
-                                    .append(i.title).append('\n');
+                            lines.append(i.line());
                         }
-                        write(list(feed), lines.toString().getBytes(StandardCharsets.UTF_8));
-                        news = true;
+                        byte[] data = lines.toString().getBytes(StandardCharsets.UTF_8);
+                        items = fresh;
+                        // An app's list is read every time, but it seldom changes.
+                        if (!feed.equals(OWN) || !file.exists() || !Arrays.equals(data, Files.readAllBytes(file.toPath()))) {
+                            write(file, data);
+                            news = true;
+                        }
                     } catch (IOException e) {   // the old list stays; the next round asks again
-                        items = read(feed);
                     }
                 }
                 for (Item i : items) used.add(i.id + ".jpg");
@@ -282,11 +376,53 @@ final class Shelf {
         show();
     }
 
-    private static List<Item> ask(String feed) throws IOException {
+    /** A channel's list is short and trailers drop out of it fast, so the remembered ones stay in. They stand first:
+     *  "2 hours ago" of then is more exact than "1 day ago" of now. */
+    private static List<Item> channel(List<Item> known, String feed) throws IOException {
+        List<Item> all = new ArrayList<>(known);
+        all.addAll(ask(feed, false));
+        return newest(all);
+    }
+
+    /** The newest videos of the channels that are watched most here, as a subscription would show them. */
+    private List<Item> watched() throws IOException {
+        List<Item> out = new ArrayList<>();
+        String oldest = Instant.now().minus(NEW_DAYS, ChronoUnit.DAYS).toString();
+        for (String channel : Taste.of(ctx).channels(CHANNELS, LocalDateTime.now())) {
+            int from = out.size();
+            for (Item i : ask(CHANNEL_LIST + channel.substring(2), true)) {
+                if (out.size() - from == PER_CHANNEL || i.date.compareTo(oldest) < 0) break;
+                out.add(new Item(i.id, i.date, i.channel, i.title, "", "", ctx.getString(R.string.shelf_new_from, i.channel), ""));
+            }
+        }
+        return newest(out);
+    }
+
+    /** The most watched films and series in the country the TV stands in, one of each in turn. */
+    private List<Item> topTen() throws IOException {
+        // The time zone knows the country. The language does not: many TVs here run in American English.
+        Locale country = new Locale("", android.icu.util.TimeZone.getRegion(java.util.TimeZone.getDefault().getID()));
+        String page = TopTen.PAGE + "/" + TopTen.place(country.getDisplayCountry(Locale.ENGLISH));
+        List<Item> films = topTen(page, country), series = topTen(page + "/tv", country), out = new ArrayList<>();
+        for (int i = 0; i < Math.max(films.size(), series.size()); i++) {
+            if (i < films.size()) out.add(films.get(i));
+            if (i < series.size()) out.add(series.get(i));
+        }
+        return out;
+    }
+
+    private List<Item> topTen(String address, Locale country) throws IOException {
+        String page = text(get(address, null, TRIES));
+        String where = TopTen.isWorld(page) ? ctx.getString(R.string.shelf_the_world) : country.getDisplayCountry();
+        return TopTen.parse(page, ctx.getString(R.string.shelf_film, where), ctx.getString(R.string.shelf_series, where));
+    }
+
+    /** @param all also videos that are neither a trailer nor an episode */
+    private static List<Item> ask(String feed, boolean all) throws IOException {
         try {
-            return parsePage(text(get(PAGE, String.format(QUESTION, feed), TRIES)), Instant.now().getEpochSecond());
+            return parsePage(text(get(PAGE, String.format(QUESTION, feed), TRIES)), Instant.now().getEpochSecond(), all);
         } catch (IOException noAnswer) {
-            return parse(text(get(LIST + feed, null, TRIES)));
+            return parse(text(get(LIST + feed, null, TRIES)), all);
         }
     }
 
@@ -294,10 +430,20 @@ final class Shelf {
         return new String(data, StandardCharsets.UTF_8);
     }
 
-    /** The large picture; a video without one (rare) is simply not shown (load). */
+    /** The large picture; a video without one (rare) is simply not shown. */
     private void fetchPicture(Item item) throws IOException {
         File file = picture(item);
         if (file.exists()) return;
+        if (!item.picture.isEmpty()) {
+            try {
+                write(file, get(item.picture, null, 1));
+            } catch (IOException gone) {   // one picture of an app's list: the others can still come
+                return;
+            }
+            int[] size = size(file);
+            if (size[0] < 480 || size[0] < size[1] * 1.4f) file.delete();   // a poster on end, or a small logo
+            return;
+        }
         for (String size : new String[]{"maxresdefault", "hq720"}) {
             try {
                 write(file, get(PICTURE + item.id + "/" + size + ".jpg", null, 1));
@@ -339,9 +485,37 @@ final class Shelf {
 
     // ---- plain functions (ShelfTest) --------------------------------------------------------------
 
+    /**
+     * What a tile shows: first the lists that are made for these people or this country, in their own order, then the
+     * trailers and episodes of all channels, the newest first. A series or film stands there once, with its newest
+     * episode or trailer; the others are on the page with all episodes.
+     */
+    static List<Item> row(Map<String, List<Item>> lists) {
+        List<Item> front = new ArrayList<>(), channels = new ArrayList<>(), out = new ArrayList<>();
+        lists.forEach((feed, items) -> (feed.startsWith("UU") ? channels : front).addAll(items));
+        channels.sort((a, b) -> b.date.compareTo(a.date));
+        front.addAll(channels);
+        Set<String> names = new HashSet<>();
+        for (Item i : new LinkedHashSet<>(front)) if (names.add(i.name.toLowerCase(Locale.ROOT))) out.add(i);
+        return out;
+    }
+
+    /** Opens a video in YouTube's app for the TV, or on a TV without it in whatever plays such a link. */
+    static Intent play(Context ctx, String id, String title) {
+        TubeColours.opened(id, title);
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + id))
+                .setPackage("com.google.android.youtube.tv");
+        return ctx.getPackageManager().resolveActivity(intent, 0) != null ? intent : intent.setPackage(null);
+    }
+
+    /** One of many on YouTube: Home offers all of them. */
+    static boolean isEpisode(Item item) {
+        return item.link.isEmpty() && EPISODE.matcher(item.title).find();
+    }
+
     /** A trailer or an episode, and not the violent cut: this is a family TV. */
-    private static boolean fits(String id, String title) {
-        return ID.matcher(id).matches() && KIND.matcher(title).find()   // the id becomes a file name
+    private static boolean fits(String id, String title, boolean all) {
+        return ID.matcher(id).matches() && (all || KIND.matcher(title).find())   // the id becomes a file name
                 && !title.toLowerCase(Locale.ROOT).contains("red band");
     }
 
@@ -351,6 +525,11 @@ final class Shelf {
      * is a premiere that nobody can watch yet.
      */
     static List<Item> parsePage(String json, long now) throws IOException {
+        return parsePage(json, now, false);
+    }
+
+    /** @param all also videos that are neither a trailer nor an episode */
+    static List<Item> parsePage(String json, long now, boolean all) throws IOException {
         List<Item> out = new ArrayList<>();
         String[] entries = json.split("\"lockupViewModel\":");
         boolean read = false;
@@ -364,7 +543,7 @@ final class Shelf {
             long unit = ChronoUnit.valueOf(age.group(2).toUpperCase(Locale.ROOT) + "S").getDuration().getSeconds();
             last = Math.min(last - 1, now - Long.parseLong(age.group(1)) * unit);
             String name = plain(title.group(1));
-            if (fits(id.group(1), name)) {
+            if (fits(id.group(1), name, all)) {
                 out.add(new Item(id.group(1), Instant.ofEpochSecond(last).toString(),
                         plain(channel.group(1)).replaceFirst("^(.+) and \\1 .*", "$1"), name));   // "TV Derana and TV Derana LIVE"
             }
@@ -374,7 +553,7 @@ final class Shelf {
     }
 
     /** The text of a JSON string. */
-    private static String plain(String json) {
+    static String plain(String json) {
         Matcher m = ESCAPE.matcher(json);
         StringBuffer out = new StringBuffer();
         while (m.find()) {
@@ -386,11 +565,15 @@ final class Shelf {
 
     /** The trailers and episodes of the public feed. */
     static List<Item> parse(String xml) {
+        return parse(xml, false);
+    }
+
+    private static List<Item> parse(String xml, boolean all) {
         List<Item> out = new ArrayList<>();
         String[] entries = xml.split("<entry>");
         for (int i = 1; i < entries.length; i++) {
             String id = tag(entries[i], "yt:videoId"), title = tag(entries[i], "title");
-            if (!fits(id, title)) continue;
+            if (!fits(id, title, all)) continue;
             Item item = new Item(id, tag(entries[i], "published"), tag(entries[i], "name"), title);
             if (!out.contains(item)) out.add(item);
         }

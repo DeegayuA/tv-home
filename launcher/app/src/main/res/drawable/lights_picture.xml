@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A low sun and two hills: they turn the three colours behind them into a picture. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="298dp" android:height="165dp"
+    android:viewportWidth="298" android:viewportHeight="165">
+    <path android:pathData="M0,0H298V165H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="149" android:centerY="88" android:gradientRadius="130">
+                <item android:offset="0" android:color="#4DFFFFFF" />
+                <item android:offset="0.25" android:color="#3AFFFFFF" />
+                <item android:offset="0.5" android:color="#19FFFFFF" />
+                <item android:offset="0.75" android:color="#06FFFFFF" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#4D05060A"
+        android:pathData="M0,106C42,71 66,71 107,100C149,130 185,112 221,85C250,65 274,71 298,88V165H0Z" />
+    <path android:fillColor="#7305060A"
+        android:pathData="M0,133C48,112 89,118 137,136C185,153 238,124 298,118V165H0Z" />
+</vector>

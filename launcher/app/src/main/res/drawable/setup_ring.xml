@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How many steps are done, as a ring around the number (SetUpActivity). It fills with the level of the progress bar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="ring" android:innerRadius="76dp" android:thickness="6dp" android:useLevel="false">
+            <solid android:color="#24FFFFFF" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <shape android:shape="ring" android:innerRadius="76dp" android:thickness="6dp" android:useLevel="true">
+            <solid android:color="#FF7BE09A" />
+        </shape>
+    </item>
+</layer-list>

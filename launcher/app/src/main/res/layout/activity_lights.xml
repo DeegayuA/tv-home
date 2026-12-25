@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Lights" (LightsActivity): on the left a TV whose wall shows what is chosen, on the right the choices. All places are
+     fixed, so nothing moves when a text gets longer. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/lights_wall">
+
+    <!-- The light on the wall. It fades out before its right edge. -->
+    <view
+        class="com.gathin.tvhome.LightsActivity$Glow"
+        android:id="@+id/lightsGlow"
+        android:layout_width="560dp"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
+    <FrameLayout
+        android:id="@+id/lightsScreen"
+        android:layout_width="304dp"
+        android:layout_height="171dp"
+        android:layout_marginStart="96dp"
+        android:layout_marginTop="158dp"
+        android:background="@drawable/lights_screen"
+        android:padding="3dp">
+
+        <!-- A landscape in the colours of the picture on Home. -->
+        <ImageView
+            android:id="@+id/lightsPicture"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:scaleType="fitXY"
+            android:src="@drawable/lights_picture"
+            android:contentDescription="@null" />
+
+        <ImageView
+            android:id="@+id/lightsIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null" />
+    </FrameLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="28dp"
+        android:text="@string/lightspage_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="40sp"
+        android:fontFamily="@string/font_light"
+        android:letterSpacing="-0.02"
+        android:includeFontPadding="false" />
+
+    <!-- Which lights were found, or how to find them. -->
+    <TextView
+        android:id="@+id/lightsFound"
+        android:layout_width="384dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="58dp"
+        android:layout_marginTop="84dp"
+        android:text="@string/lightspage_searching"
+        android:textColor="#B3FFFFFF"
+        android:textSize="20sp"
+        android:fontFamily="@string/font_regular" />
+
+    <LinearLayout
+        android:layout_width="384dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="56dp"
+        android:layout_marginTop="374dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/lightsSays"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp"
+            android:fontFamily="@string/font_regular" />
+
+        <TextView
+            android:id="@+id/lightsAbout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#99FFFFFF"
+            android:textSize="20sp"
+            android:fontFamily="@string/font_regular" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="444dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="56dp">
+
+        <!-- Glides to the selected row, and the arrows with it. -->
+        <FrameLayout
+            android:id="@+id/lightsFrame"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@drawable/lights_frame">
+
+            <ImageView
+                android:id="@+id/lightsLess"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="226dp"
+                android:scaleX="-1"
+                android:src="@drawable/lights_arrow"
+                android:contentDescription="@null" />
+
+            <ImageView
+                android:id="@+id/lightsMore"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="6dp"
+                android:src="@drawable/lights_arrow"
+                android:contentDescription="@null" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/lightsRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout android:id="@+id/lightsOn" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_on" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsBrightness" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_brightness" />
+                <ProgressBar
+                    android:id="@+id/lightsLevel"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
+                    android:layout_width="128dp"
+                    android:layout_height="4dp"
+                    android:duplicateParentState="true"
+                    android:indeterminateDrawable="@null"
+                    android:progressDrawable="@drawable/lights_level" />
+                <TextView
+                    style="@style/LightsValue"
+                    android:layout_width="96dp"
+                    android:paddingEnd="32dp"
+                    android:gravity="end" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsHome" style="@style/LightsRow" android:layout_marginTop="14dp">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_home" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsTv" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_tv" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsGames" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_games" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsYoutube" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_youtube" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsMusic" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_music" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsFilms" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_films" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsDarkOnly" style="@style/LightsRow" android:layout_marginTop="14dp">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_dark_only" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <!-- Only when the app is on this TV. -->
+            <LinearLayout android:id="@+id/lightsApp" style="@style/LightsRow" android:visibility="gone">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_app" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

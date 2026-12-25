@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Edit mode of the home screen. -->
+    <string name="edit_home">Edit home screen</string>
+    <string name="edit_hint">OK changes a tile  ·  Back when you are done</string>
+    <string name="edit_move_hint">Move the tile with the arrows, then press OK</string>
+    <string name="edit_add_app">Add an app</string>
+    <string name="edit_bring_back">Bring removed tiles back</string>
+    <string name="tile_rename">Rename</string>
+    <string name="tile_save_name">Save</string>
+    <string name="tile_old_name">Original name</string>
+    <!-- The tile with the owner's own films. -->
+    <string name="films_tile">My films</string>
+    <string name="saver_start">Screen saver</string>
+    <!-- Home screen settings. -->
+    <string name="forget_taste">Forget what was watched (suggestions begin again)</string>
+    <string name="forget_taste_done">Forgotten</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The drawn TV on the page "Lights": a thin edge around a dark screen. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF050506" />
+            <stroke android:width="1px" android:color="#40FFFFFF" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp">
+        <shape android:shape="rectangle" android:dither="true">
+            <gradient android:angle="270" android:startColor="#FF14161B" android:endColor="#FF08090B" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+</layer-list>

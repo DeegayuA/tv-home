@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Set up this TV" (SetUpActivity): its words, and the look that its lines share. -->
+<resources>
+    <string name="set_up_title">Set up this TV</string>
+    <!-- %1$d is how many steps are done, %2$d how many there are. -->
+    <string name="set_up_progress">%1$d of %2$d done</string>
+    <string name="set_up_all">All set</string>
+    <string name="set_up_note">Press OK to open a step. You can leave any of them out.</string>
+    <string name="set_up_ready">Everything is ready. Press Back when you are done.</string>
+    <string name="set_up_done">Done</string>
+    <string name="set_up_open">Not yet</string>
+    <string name="set_up_not_needed">Not needed</string>
+
+    <!-- Each step: its name, why, and what to choose on the page that opens. %1$s is a name in the TV's own list. -->
+    <string name="set_up_home">Home screen</string>
+    <string name="set_up_home_why">What you see when you press Home</string>
+    <string name="set_up_home_how">The TV asks which home screen it should use. Choose “%1$s”.</string>
+    <string name="set_up_home_refused">This TV does not let you choose. Step 2 does it.</string>
+    <string name="set_up_home_refused_how">Some TVs keep their own home screen. With step 2, the Home button opens this one instead.</string>
+    <string name="set_up_button">Home button</string>
+    <string name="set_up_button_why">Needed if step 1 fails, and for the lights</string>
+    <string name="set_up_button_how">Choose “%1$s” and switch it on. It does not read the screen.</string>
+    <string name="set_up_lists">Suggestions from your apps</string>
+    <string name="set_up_lists_why">Films and videos they picked for you</string>
+    <string name="set_up_playing">What is playing</string>
+    <string name="set_up_playing_why">Lights and suggestions that fit it</string>
+    <string name="set_up_playing_how">Choose “%1$s” and switch it on. Your messages are not read.</string>
+    <string name="set_up_films">Your own films</string>
+    <string name="set_up_films_why">The videos stored on this TV</string>
+    <string name="set_up_saver">Screen saver</string>
+    <string name="set_up_saver_why">Calm videos when nobody is watching</string>
+    <string name="set_up_saver_how">Choose “%1$s” in the list.</string>
+    <string name="set_up_lights">Lights behind the TV</string>
+    <string name="set_up_lights_why">They glow in the colours of the picture</string>
+    <string name="set_up_lights_how">The next page looks for the lights in your Wi-Fi. Switch them on there.</string>
+
+    <string name="set_up_ask_how">The TV asks for your permission. Choose Allow.</string>
+    <!-- After a "no" that was final: only the page of the app helps then. -->
+    <string name="set_up_refused">Not allowed yet. Press OK to change that.</string>
+    <string name="set_up_permissions_how">Choose Permissions to change this.</string>
+    <!-- This TV has no page for a step. %1$s is a word in the TV's settings, one of the next two, "Apps" or "Screen saver". -->
+    <string name="set_up_computer">The installer on a computer does this step</string>
+    <string name="set_up_look_for">You can also look for “%1$s” in the settings of the TV.</string>
+    <string name="set_up_accessibility">Accessibility</string>
+    <string name="set_up_notifications">Notification access</string>
+
+    <!-- One step: its number, name and why, and its state at the right. Gone until SetUpActivity knows that this TV has it. -->
+    <style name="SetUpRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:minHeight">60dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:baselineAligned">false</item>
+        <item name="android:background">@drawable/setup_row</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="SetUpNumber">
+        <item name="android:layout_width">34dp</item>
+        <item name="android:layout_height">34dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:background">@drawable/pill_bg</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@string/font_medium</item>
+    </style>
+    <style name="SetUpWords">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="SetUpName">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:fontFamily">@string/font_regular</item>
+    </style>
+    <style name="SetUpWhy" parent="SetUpName">
+        <item name="android:maxLines">2</item>
+        <item name="android:textColor">#B3FFFFFF</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="SetUpState">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@string/font_regular</item>
+    </style>
+</resources>

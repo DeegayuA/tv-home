@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- The page that VideoServer sends to a phone or a computer. Everything is in this one file: the server has no others,
+     and the page may load nothing from elsewhere. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101419">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<title>Add videos to the TV</title>
+<style>
+:root {
+  color-scheme: dark;
+  --night: #101419;
+  --screen: #1a2129;
+  --line: #2a333e;
+  --edge: #8f9ca8;
+  --text: #f1f4f6;
+  --quiet: #b3bdc7;
+  --leaf: #b9e7c7;
+  --fill: #2c4d3a;
+  --trouble: #ffb9ae;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+p:empty { margin: 0 !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--night);
+  color: var(--text);
+  font: 1.0625rem/1.5 "Avenir Next", system-ui, sans-serif;   /* close to the letters on the TV */
+  -webkit-tap-highlight-color: transparent;
+}
+main { max-width: 42.5rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.625rem; line-height: 1.2; font-weight: 600; }
+h2 { margin-top: 2.5rem; padding-bottom: .75rem; font-size: 1.25rem; line-height: 1.3; font-weight: 600; }
+.quiet { color: var(--quiet); }
+h1 + p { margin-top: .5rem; }
+
+/* A small TV: it shows how much space is left, and fills up while a film is on its way to it. */
+.tv { margin-top: 1.5rem; }
+.tv::after {   /* its foot */
+  content: "";
+  display: block;
+  width: 30%;
+  height: .375rem;
+  margin: .75rem auto 0;
+  border-radius: .1875rem;
+  background: var(--line);
+}
+.screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--screen);
+}
+.over .screen { border-color: var(--leaf); }
+progress {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+}
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: var(--fill); box-shadow: inset -3px 0 var(--leaf); }
+progress::-moz-progress-bar { background: var(--fill); box-shadow: inset -3px 0 var(--leaf); }
+.front {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: min(52vw, 21rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+}
+#big {
+  font-size: clamp(2.5rem, 11vw, 4.25rem);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+#name { margin-top: .75rem; font-weight: 500; overflow-wrap: anywhere; }
+#pace { margin-top: .25rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+#pace:not(:empty) { min-height: 3.1875rem; }   /* two lines, or the buttons jump when the text gets longer */
+#trouble { margin-top: .5rem; color: var(--trouble); }
+.buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: auto; padding-top: 1.5rem; }
+#mouse { display: none; margin-top: .75rem; }
+#awake, #news { margin-top: 1rem; }
+#news { overflow-wrap: anywhere; }
+
+button, .button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: .5rem 1.5rem;
+  border: 1.5px solid var(--edge);
+  border-radius: .875rem;
+  background: var(--night);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;   /* two quick taps do not zoom the page */
+  transition: background-color .15s ease;
+}
+.main { border-color: var(--leaf); background: var(--leaf); color: #10251a; }
+.danger { border-color: #d98a80; background: #7a332d; color: #ffe1dc; }
+button:active, .button:active { opacity: .75; }
+button:disabled { opacity: .5; }
+.button input { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }   /* its label is the button */
+:focus-visible { outline: 3px solid var(--leaf); outline-offset: 3px; }
+.button:has(:focus-visible) { outline: 3px solid var(--leaf); outline-offset: 3px; }
+
+ul { list-style: none; }
+li { display: flex; align-items: center; gap: 1rem; padding: .875rem 0; border-top: 1px solid var(--line); }
+li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li b { display: block; font-weight: 500; }
+li small { color: var(--quiet); font-size: .9375rem; }
+li button { min-height: 3rem; padding: .5rem 1.125rem; }
+.sure { flex-wrap: wrap; }   /* the question, and two wide buttons below it */
+.sure div { flex-basis: 100%; }
+.sure button { flex: 1; }
+
+@media (max-width: 30rem) { .buttons > * { flex: 1 1 auto; } }
+@media (hover: hover) and (pointer: fine) {
+  #mouse { display: block; }
+  button:hover, .button:hover { background: var(--line); }
+  .main:hover { background: #d5f3de; }
+  .danger:hover { background: #8d3f38; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Add videos to the TV</h1>
+  <p class="quiet">Choose videos on this phone or computer. They are copied into the TV’s own memory over the home Wi-Fi.</p>
+
+  <section class="tv" aria-label="Sending">
+    <div class="screen">
+      <progress id="bar" max="1" value="0" aria-label="Sent" hidden></progress>
+      <div class="front">
+        <p id="big"></p>
+        <p id="name"></p>
+        <p id="pace"></p>
+        <p id="trouble" role="alert"></p>
+        <div class="buttons">
+          <label id="choose" class="button main"><span id="more">Choose videos</span><input id="files" type="file" multiple></label>
+          <button id="again" class="main" type="button" hidden>Try again</button>
+          <button id="skip" type="button" hidden>Skip this file</button>
+          <button id="cancel" type="button" hidden>Cancel</button>
+        </div>
+        <p id="mouse" class="quiet">You can also drop files anywhere on this page.</p>
+      </div>
+    </div>
+  </section>
+  <p id="awake" class="quiet" hidden>Keep this page open and the screen on until everything is on the TV.</p>
+  <p id="news" role="status"></p>
+
+  <section id="next" hidden>
+    <h2>Waiting</h2>
+    <ul id="queue" role="list"></ul>
+  </section>
+  <section>
+    <h2 id="there" tabindex="-1">On the TV</h2>
+    <ul id="films" role="list"></ul>
+    <p id="empty" class="quiet" hidden>Nothing yet. Videos that you send appear here.</p>
+  </section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const base = '/' + location.pathname.split('/')[1] + '/';   // somebody may have typed the address without the last stroke
+const FILM = /\.(mkv|mp4|m4v|mov|ts|m2ts|webm|avi|srt|ass|vtt)$/i;
+const SILENT = 'The TV does not answer. Is this device in the home Wi-Fi, and does the TV still show the address? Then try again.';
+const BROKEN = 'It did not arrive completely. That happens when the phone falls asleep or when this page is left. Please try again.';
+
+const waiting = [];
+let current, request, cancelled;     // the film on its way
+let sent = 0, speed = 0, mark = 0;   // bytes, bytes per second, and when that was measured
+let films = null, free = null;       // on the TV
+let trouble = '', outdated = false;
+let again = refresh;                 // what "Try again" does
+
+/** Asks the TV. A good answer is always the new list; anything else ends in a sentence for the person at this page. */
+function ask(method, path, file) {
+  return new Promise((good, bad) => {
+    const x = new XMLHttpRequest();
+    let clock;
+    const patience = seconds => { clearTimeout(clock); clock = setTimeout(() => x.abort(), seconds * 1000); };
+    x.onload = () => {
+      outdated = x.status === 403;
+      if (x.status !== 200) return bad(x.responseText);
+      const list = JSON.parse(x.responseText);
+      free = list.free;
+      showFilms(list.files);
+      good();
+    };
+    x.onerror = x.onabort = () => bad(SILENT);
+    x.onloadend = () => clearTimeout(clock);
+    x.open(method, base + path);
+    if (file) {
+      request = x;
+      x.upload.onprogress = e => { patience(35); progress(e.loaded); };   // the TV itself gives up after 30
+      x.upload.onload = () => { patience(300); progress(file.size); };    // now it writes the rest to its memory
+    }
+    patience(file ? 35 : 10);
+    x.send(file);
+  });
+}
+
+/** Sends one film after the other until none is left. */
+async function run() {
+  if (current) return;   // it does so already, or somebody has to decide first
+  const lock = keepAwake();
+  while ((current = waiting.shift())) {
+    cancelled = false;
+    trouble = '';
+    sent = speed = 0;
+    draw();
+    showWaiting();
+    try {
+      await send();
+    } catch (sentence) {
+      if (cancelled) continue;
+      trouble = sentence;
+      draw();
+      if (await decision()) waiting.unshift(current);
+    }
+  }
+  again = refresh;
+  trouble = '';
+  $('awake').hidden = true;
+  lock.then(l => l && l.release());
+  draw();
+}
+
+async function send() {
+  await ask('GET', 'list');   // there may be less space by now
+  if (cancelled) return;
+  if (current.size > free) throw `There is not enough space on the TV for this file (${size(current.size)}). Delete something below, then try again.`;
+  mark = performance.now();
+  try {
+    await ask('PUT', 'file?name=' + encodeURIComponent(current.name), current);
+  } catch (sentence) {
+    if (sentence !== SILENT || cancelled) throw sentence;
+    // Cut off. When the TV still answers, it was the phone; and perhaps only the last answer got lost.
+    await ask('GET', 'list');
+    if (!films.some(f => f.size === current.size)) throw BROKEN;
+  }
+  say(`“${current.name}” is on the TV.`);
+}
+
+/** True for "Try again", false for "Skip this file". */
+function decision() {
+  return new Promise(done => { again = () => done(true); $('skip').onclick = () => done(false); });
+}
+
+/** Browsers can keep the phone awake, but not for a page without https as this one is: then the note asks for it. */
+async function keepAwake() {
+  try {
+    return await navigator.wakeLock.request('screen');
+  } catch (e) {
+    $('awake').hidden = false;
+  }
+}
+
+async function refresh() {
+  trouble = '';
+  draw();
+  try {
+    await ask('GET', 'list');
+  } catch (sentence) {
+    if (!current) trouble = sentence;   // else a film was chosen meanwhile, and that is what counts now
+  }
+  draw();
+}
+
+function progress(bytes) {
+  const now = performance.now(), seconds = (now - mark) / 1000;
+  if (seconds < .5 && bytes < current.size) return;
+  const rate = (bytes - sent) / seconds;
+  speed = speed ? speed * .8 + rate * .2 : rate;   // smooth, or the time left jumps up and down
+  sent = bytes;
+  mark = now;
+  draw();
+}
+
+function add(files) {
+  const all = [...files], good = all.filter(f => FILM.test(f.name)), others = all.filter(f => !FILM.test(f.name));
+  waiting.push(...good);
+  showWaiting();
+  say(others.length ? (others.length > 3 ? others.length + ' files' : others.map(f => `“${f.name}”`).join(', '))
+    + ' cannot be added. The TV takes only videos and subtitles.' : '');
+  if (good.length) run();
+}
+
+// ---- what the page shows
+
+const size = n => n < 1e6 ? Math.ceil(n / 1e3) + ' KB' : n < 1e9 ? Math.round(n / 1e6) + ' MB' : (n / 1e9).toFixed(1) + ' GB';
+
+function pace() {
+  if (sent === current.size) return 'Saving it on the TV';
+  if (!speed) return 'Starting';
+  const seconds = (current.size - sent) / speed, minutes = Math.round(seconds / 60);
+  return size(speed) + ' per second, ' + (seconds < 50 ? 'less than a minute left' : minutes < 60 ? `about ${minutes} min left`
+    : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min left`);
+}
+
+function say(text) {
+  $('news').textContent = text;
+}
+
+function draw() {
+  const sending = current && !trouble, part = sending ? sent / (current.size || 1) : 0, percent = Math.floor(part * 100) + '%';
+  $('big').textContent = sending ? percent : current ? 'Not sent' : outdated ? 'Old address' : trouble ? 'No connection'
+    : free === null ? '' : size(free) + ' free';
+  document.title = (sending ? percent + ' ' : '') + 'Add videos to the TV';
+  $('bar').hidden = !sending;
+  $('bar').value = part;
+  $('name').textContent = current ? current.name : '';
+  $('pace').textContent = sending ? pace() : '';
+  $('trouble').textContent = trouble;
+  $('choose').hidden = !!trouble;
+  $('choose').classList.toggle('main', !current);
+  $('more').textContent = current ? 'Choose more' : 'Choose videos';
+  $('again').hidden = !trouble || outdated;
+  $('skip').hidden = !trouble || !current || outdated;
+  $('cancel').hidden = !sending || sent === current.size;
+}
+
+/** An element with this text. The name of a file is never read as HTML. */
+function make(tag, text, act) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (act) e.onclick = act;
+  return e;
+}
+
+function row(name, note, button) {
+  const li = make('li', ''), about = make('div', '');
+  about.append(make('b', name), make('small', note));
+  button.setAttribute('aria-label', button.textContent + ' ' + name);
+  li.append(about, button);
+  return li;
+}
+
+function showWaiting() {
+  $('next').hidden = !waiting.length;
+  $('queue').replaceChildren(...waiting.map(f => row(f.name, size(f.size), make('button', 'Remove', () => {
+    waiting.splice(waiting.indexOf(f), 1);
+    showWaiting();
+  }))));
+}
+
+function showFilms(list) {
+  if (JSON.stringify(list) === JSON.stringify(films)) return;   // somebody may just be asked whether to delete one
+  films = list;
+  $('empty').hidden = films.length > 0;
+  $('films').replaceChildren(...films.map(f => {
+    const question = make('div', ''), remove = make('button', 'Delete', () => {
+      question.textContent = `Delete “${f.name}” from the TV?`;
+      li.className = 'sure';
+      li.replaceChildren(question, yes, no);
+      no.focus();
+    });
+    const added = new Date(f.date).toLocaleDateString('en-GB', { dateStyle: 'long' });
+    const li = row(f.name, `${size(f.size)}, added ${added}`, remove), before = [...li.children];
+    const yes = make('button', 'Delete', async () => {
+      yes.disabled = true;
+      try {
+        await ask('DELETE', 'file?name=' + encodeURIComponent(f.name));
+        say(`“${f.name}” was deleted.`);
+        $('there').focus({ preventScroll: true });
+        draw();
+      } catch (sentence) {
+        say(question.textContent = sentence);
+        yes.disabled = false;
+      }
+    });
+    yes.className = 'danger';
+    const no = make('button', 'Keep', () => {
+      li.className = '';
+      li.replaceChildren(...before);
+      remove.focus();
+    });
+    return li;
+  }));
+}
+
+$('files').onchange = e => {
+  add(e.target.files);
+  e.target.value = '';   // or the same file could not be chosen a second time
+};
+$('again').onclick = () => again();
+$('cancel').onclick = () => {
+  cancelled = true;
+  say(`“${current.name}” was cancelled.`);
+  if (request) request.abort();
+};
+for (const type of ['dragover', 'dragleave', 'drop']) {
+  addEventListener(type, e => {
+    e.preventDefault();   // or the browser opens the film itself
+    document.body.classList.toggle('over', type === 'dragover' || !!e.relatedTarget);
+    if (type === 'drop') add(e.dataTransfer.files);
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !current && !outdated) refresh();
+});
+addEventListener('beforeunload', e => {
+  if (current && !trouble) e.returnValue = true;   // "Leave this page?"
+});
+refresh();
+</script>
+</body>
+</html>

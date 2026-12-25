@@ -25,6 +25,8 @@
         <item>com.apple.atve.androidtv.appletv</item>
         <item>ps5</item>
         <item>com.wbd.stream</item>
+        <item>com.google.android.youtube.tvmusic</item>
+        <item>films</item>
         <item>com.dialog.app.atv</item>
         <item>com.tvapp.peotvgo</item>
         <item>com.roopahala.tv</item>
@@ -105,16 +107,12 @@
          HDMI 1: com.mediatek.wwtv.tvcenter=input:com.mediatek.tvinput/.hdmi.HDMIInputService/HW5. "package=view:uri"
          opens that URI in the package instead (ACTION_VIEW): Bbox TV's live channels are
          fr.bouyguestelecom.tv.bbui=view:bbox://live. -->
-    <string-array name="launch_actions">
-        <item>tv=input:com.tcl.tvinput/.TvPassThroughService/HW15</item>
-        <item>ps5=input:com.tcl.tvinput/.TvPassThroughService/HW17</item>
-    </string-array>
+    <string-array name="launch_actions" />
 
     <!-- A tile's name instead of the app's own: "package=Name". It also shows above the dock. -->
     <string-array name="app_labels">
-        <item>tv=TV</item>
-        <item>ps5=PS5</item>
         <item>com.google.android.youtube.tv=YouTube</item>
+        <item>com.google.android.youtube.tvmusic=YouTube Music</item>
         <item>com.netflix.ninja=Netflix</item>
         <item>com.amazon.amazonvideo.livingroom=Prime Video</item>
         <item>com.apple.atve.androidtv.appletv=Apple TV</item>
@@ -123,10 +121,7 @@
     </string-array>
     <!-- A tile's artwork instead of the app's banner: "package=drawable", a banner_* drawable bundled with the
          launcher. banner_tv and banner_ps5 are the pictures in res/drawable-nodpi. -->
-    <string-array name="app_banners">
-        <item>tv=banner_tv</item>
-        <item>ps5=banner_ps5</item>
-    </string-array>
+    <string-array name="app_banners" />
 
     <!-- TVs with no TvInputManager have no HDMI list to read, but their own source-selection panel
          still switches inputs (TCL Android TV 9 again). When nothing could be listed, the Inputs menu
@@ -629,11 +624,11 @@
         <!-- Swarnavahini, TV Derana, ITN, Hiru TV -->
         <item>tv=UULFaIc6SgS90ud_RgMSC6hW_w UULFRDDfbYPHX_GUJ4lcQYTc8A UULFQTcNhAZidy1i9wwmdgf2Lw UULFOtYyt7W5PmPnwQjWWF_Z-Q</item>
         <!-- Rotten Tomatoes Trailers: new films in the cinema -->
-        <item>com.google.android.youtube.tv=UULFi8e0iOVk1fEOogdfu4YgfA</item>
-        <item>com.netflix.ninja=UULFWOA1ZGywLbqmigxE4Qlvuw</item>
+        <item>com.google.android.youtube.tv=watched own UULFi8e0iOVk1fEOogdfu4YgfA</item>
+        <item>com.netflix.ninja=top10 UULFWOA1ZGywLbqmigxE4Qlvuw</item>
         <!-- Prime Video, Prime Video India -->
-        <item>com.amazon.amazonvideo.livingroom=UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
-        <item>com.apple.atve.androidtv.appletv=UULF1Myj674wRVXB9I4c6Hm5zA</item>
+        <item>com.amazon.amazonvideo.livingroom=own UULFQJWtTnAHhEG5w4uN0udnUQ UULF4zWG9LccdWGUlF77LZ8toA</item>
+        <item>com.apple.atve.androidtv.appletv=own UULF1Myj674wRVXB9I4c6Hm5zA</item>
         <!-- PlayStation -->
         <item>ps5=UULF-2Y8dQb0S6DtpxNgAKoJKA</item>
     </string-array>

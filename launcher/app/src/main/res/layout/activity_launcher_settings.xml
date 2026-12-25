@@ -22,11 +22,22 @@
             android:textSize="34sp" />
 
         <TextView
-            android:id="@+id/reorderChoice"
+            android:id="@+id/editChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="28dp"
-            android:text="@string/reorder"
-            android:visibility="gone" />
+            android:text="@string/edit_home" />
+
+        <TextView
+            android:id="@+id/lightsChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp"
+            android:text="@string/lights_title" />
+
+        <TextView
+            android:id="@+id/setUpChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp"
+            android:text="@string/set_up_title" />
 
         <TextView
             android:layout_width="match_parent"
@@ -129,6 +140,12 @@
             android:text="@string/advanced_effects_warning"
             android:textColor="#FFACB8C1"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/forgetChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="28dp"
+            android:text="@string/forget_taste" />
 
         <TextView
             android:id="@+id/openOnStartChoice"

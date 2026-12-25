@@ -50,7 +50,7 @@
     <string name="vpn_off">VPN off</string>
     <string name="home_settings">Choose default home</string>
     <string name="home_settings_help">Select your original home to stop using CleanYourTV as Home, or CleanYourTV to switch back. The original launcher must be enabled and your TV must provide a home picker; use the restore script first if it was disabled.</string>
-    <string name="launcher_settings">Launcher settings</string>
+    <string name="launcher_settings">Home screen settings</string>
     <string name="native_settings">Native settings</string>
     <string name="columns_label">Apps per row</string>
     <string name="rows_below_dock_label">Rows below dock</string>
@@ -154,7 +154,9 @@
     <string name="race_countdown_days">%1$dd %2$dh</string>
     <!-- Cinematic top shelf (cinematic_home): the line under the focused dock app's name; %1$s is when it was
          last opened, e.g. "5 minutes ago" or "yesterday, 9:40 pm". -->
-    <string name="watch" translatable="false">Watch on YouTube</string>
+    <!-- %1$s is YouTube, or the name of the app that has the film. -->
+    <string name="watch_on">Watch on %1$s</string>
+    <string name="all_episodes">All episodes</string>
     <string name="last_opened">Last opened %1$s</string>
     <!-- game_day: a game on now, in the race panel. -->
     <string name="game_live">Live now</string>

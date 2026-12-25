@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YouTube. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M5,5.25H19A2.5,2.5 0,0 1,21.5 7.75V16.25A2.5,2.5 0,0 1,19 18.75H5A2.5,2.5 0,0 1,2.5 16.25V7.75A2.5,2.5 0,0 1,5 5.25ZM10.25,9.1V14.9L15,12Z" />
+</vector>

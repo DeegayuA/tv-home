@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The screensaver "Lofi" (LofiDream): calm pictures with a small clock and quiet sounds. -->
+<resources>
+    <string name="lofi_name">Lofi</string>
+    <!-- Above the same choices in the launcher settings. -->
+    <string name="lofi_settings">Lofi screen saver</string>
+
+    <!-- The scenes. -->
+    <string name="lofi_rain">Rainy city</string>
+    <string name="lofi_sea">Moonlit sea</string>
+    <string name="lofi_lanterns">Paper lanterns</string>
+    <string name="lofi_fire">Fireplace</string>
+    <string name="lofi_all">All in turn</string>
+
+    <!-- What there is to hear. -->
+    <string name="lofi_off">Sound off</string>
+    <string name="lofi_nature">Nature sounds</string>
+    <string name="lofi_music">Soft music</string>
+
+    <!-- Which button of the remote does what; the bar at the bottom shows them for a few seconds. -->
+    <string name="lofi_help_scene">Left or right: other scene</string>
+    <string name="lofi_help_sound">OK: other sound</string>
+    <string name="lofi_help_end">Back: close</string>
+</resources>

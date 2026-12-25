@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Set up this TV" (SetUpActivity): at the left how far it is, at the right the steps. A step that this TV does not have
+     stays away, and the numbers are given then. The look of the lines is in strings_setup.xml. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="#FF000000"
+    android:clipChildren="false">
+
+    <RelativeLayout
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="56dp"
+        android:paddingTop="28dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:id="@+id/setUpTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/set_up_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="40sp"
+            android:fontFamily="@string/font_light"
+            android:letterSpacing="-0.02"
+            android:includeFontPadding="false" />
+
+        <!-- Turned, so that the ring begins at the top. -->
+        <ProgressBar
+            android:id="@+id/setUpRing"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="164dp"
+            android:layout_height="164dp"
+            android:layout_below="@id/setUpTitle"
+            android:layout_marginStart="2dp"
+            android:layout_marginTop="36dp"
+            android:progressDrawable="@drawable/setup_ring"
+            android:rotation="-90"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/setUpCount"
+            android:layout_width="164dp"
+            android:layout_height="164dp"
+            android:layout_alignStart="@id/setUpRing"
+            android:layout_alignTop="@id/setUpRing"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:gravity="center"
+            android:textColor="#FFFFFFFF"
+            android:textSize="22sp"
+            android:fontFamily="@string/font_regular" />
+
+        <TextView
+            android:id="@+id/setUpHow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/setUpRing"
+            android:layout_marginTop="32dp"
+            android:accessibilityLiveRegion="polite"
+            android:lineSpacingExtra="3dp"
+            android:textColor="#E6FFFFFF"
+            android:textSize="20sp"
+            android:fontFamily="@string/font_regular" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:text="@string/set_up_note"
+            android:textColor="#99FFFFFF"
+            android:textSize="17sp"
+            android:fontFamily="@string/font_regular" />
+    </RelativeLayout>
+
+    <!-- It only scrolls when the TV is set to large letters. -->
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="40dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:clipToPadding="false"
+        android:clipChildren="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="32dp"
+            android:paddingBottom="32dp"
+            android:clipToPadding="false"
+            android:clipChildren="false">
+
+            <LinearLayout android:id="@+id/setUpHome" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_home" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_home_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpButton" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_button" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_button_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpLists" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_lists" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_lists_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpPlaying" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_playing" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_playing_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpFilms" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_films" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_films_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpSaver" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_saver" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_saver_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/setUpLights" style="@style/SetUpRow">
+                <TextView style="@style/SetUpNumber" />
+                <LinearLayout style="@style/SetUpWords">
+                    <TextView style="@style/SetUpName" android:text="@string/set_up_lights" />
+                    <TextView style="@style/SetUpWhy" android:text="@string/set_up_lights_why" />
+                </LinearLayout>
+                <TextView style="@style/SetUpState" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

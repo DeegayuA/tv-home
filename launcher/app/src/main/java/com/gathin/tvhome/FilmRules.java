@@ -1,0 +1,195 @@
+package com.gathin.tvhome;
+
+import android.content.Context;
+import android.os.AsyncTask;
+import android.os.Environment;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * What becomes of the films that were sent to this TV: each one stays until somebody deletes it, or goes by itself, one
+ * day after it was watched or some days after somebody said so. That is one line per film in a small file of the app.
+ *
+ * The TV's player does not tell how much of a film it has shown. So this counts how long a player was in front, and the
+ * day in between leaves time to see the note on the film's card and to keep it.
+ */
+final class FilmRules {
+    /** Stays; goes after watching; shows as the screen saver (and stays). Every other rule is a number of days. */
+    static final String KEEP = "keep", WATCHED = "watched", SAVER = "saver";
+    static final List<String> ALL = Arrays.asList(KEEP, WATCHED, "7", "30", SAVER);
+    /** In place of a film's name: the rule for films that are still to come. */
+    static final String NEW = "";
+    private static final long DAY = 24 * 3_600_000L, LONGEST_PAUSE = 2 * 3_600_000L;
+    /** So much of a film counts as all of it: few people watch the names at the end. */
+    private static final double ENOUGH = 0.85;
+
+    private static final class Film {
+        String rule = KEEP;
+        /** When its days began, or when it had been watched (0: not yet). */
+        long from;
+        /** How much of it was watched, 1 is all. */
+        double share;
+    }
+
+    private static FilmRules instance;
+
+    private final File file;
+    private final Map<String, Film> films = new TreeMap<>();
+    /** The film that was opened last, its length, its player, and since when that is in front (0: something else is). */
+    private String playing;
+    private long length, since;
+    private String player;
+
+    static synchronized FilmRules of(Context ctx) {
+        if (instance == null) instance = new FilmRules(new File(ctx.getFilesDir(), "films"));
+        return instance;
+    }
+
+    FilmRules(File file) {
+        this.file = file;
+        try {
+            for (String line : Files.readAllLines(file.toPath())) {
+                String[] f = line.split("\t", 4);
+                Film film = new Film();
+                film.rule = f[0];
+                film.from = Long.parseLong(f[1]);
+                film.share = Double.parseDouble(f[2]);
+                if (ALL.contains(film.rule)) films.put(f[3], film);
+            }
+        } catch (IOException | RuntimeException ignored) {   // no rules yet, or a file that a power cut damaged: films stay
+        }
+    }
+
+    /** The folder for films that a phone sent. The app may write there without a permission. */
+    static File folder() {
+        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TV Home");
+    }
+
+    synchronized String rule(String name) {
+        Film film = films.get(name);
+        return film == null ? KEEP : film.rule;
+    }
+
+    synchronized void set(String name, String rule, long now) {
+        if (!ALL.contains(rule)) throw new IllegalArgumentException(rule);
+        Film film = films.computeIfAbsent(name, n -> new Film());
+        film.rule = rule;
+        film.from = rule.equals(WATCHED) && film.share < ENOUGH ? 0 : now;
+        save();
+    }
+
+    /** A film came in. Another one may have had its name before. */
+    synchronized void arrived(String name, long now) {
+        films.remove(name);
+        set(name, rule(NEW), now);
+    }
+
+    synchronized void renamed(String name, String to) {
+        Film film = films.remove(name);
+        if (film != null) films.put(to, film);
+        if (name.equals(playing)) playing = to;
+        save();
+    }
+
+    synchronized void gone(String name) {
+        if (films.remove(name) != null) save();
+    }
+
+    /** When it goes by itself, or 0. */
+    synchronized long goes(String name) {
+        Film film = films.get(name);
+        if (film == null || film.from == 0 || film.rule.equals(KEEP) || film.rule.equals(SAVER)) return 0;
+        return film.from + DAY * (film.rule.equals(WATCHED) ? 1 : Integer.parseInt(film.rule));
+    }
+
+    /** The names with this rule. */
+    synchronized List<String> with(String rule) {
+        List<String> names = new ArrayList<>();
+        films.forEach((name, film) -> {
+            if (film.rule.equals(rule) && !name.equals(NEW)) names.add(name);
+        });
+        return names;
+    }
+
+    synchronized List<String> due(long now) {
+        List<String> names = new ArrayList<>();
+        for (String name : films.keySet()) {
+            boolean shown = name.equals(playing) && since != 0;
+            if (!name.equals(NEW) && !shown && goes(name) != 0 && goes(name) <= now) names.add(name);
+        }
+        return names;
+    }
+
+    /** Deletes what is due, with its subtitles. Not for the main thread. */
+    static void clean(Context ctx) {
+        FilmRules rules = of(ctx);
+        File folder = folder();
+        for (String name : rules.due(System.currentTimeMillis())) {
+            for (String part : with(name, folder.list())) new File(folder, part).delete();
+            if (!new File(folder, name).exists()) rules.gone(name);
+        }
+    }
+
+    /** A film and its subtitles: "Film.mkv", "Film.srt" and "Film.en.srt", out of these names. */
+    static List<String> with(String film, String[] names) {
+        List<String> out = new ArrayList<>();
+        String base = film.substring(0, film.lastIndexOf('.') + 1);
+        if (names != null) for (String name : names) {
+            if (name.equals(film) || name.startsWith(base) && name.toLowerCase().endsWith(".srt")) out.add(name);
+        }
+        return out;
+    }
+
+    // ---- watching --------------------------------------------------------------------------------
+
+    /** A player gets this film now. @param length in milliseconds, 0 when it is not known */
+    synchronized void opened(String name, long length, long now) {
+        playing = name;
+        this.length = length;
+        player = null;
+        since = now;
+        Film film = films.get(name);
+        if (film != null && film.rule.equals(WATCHED)) film.from = 0;   // somebody watches it once more
+    }
+
+    /** This app is in front now, or none ("") because the screen is off. @param home our own name */
+    synchronized void front(String app, String home, long now) {
+        if (playing == null) return;
+        if (player == null && !app.equals(home) && !app.isEmpty()) player = app;   // the first one after opened()
+        boolean shown = app.equals(player);
+        if (shown && since == 0) since = now;
+        if (shown || since == 0) return;
+        long time = now - since;
+        since = 0;
+        // Much longer than the film: the TV did other things meanwhile, and nobody told this class.
+        if (length <= 0 || time < 0 || time > length + LONGEST_PAUSE) return;
+        Film film = films.computeIfAbsent(playing, n -> new Film());
+        film.share += (double) time / length;
+        if (film.rule.equals(WATCHED) && film.share >= ENOUGH) film.from = now;
+        save();
+    }
+
+    /** front(), from the main thread. */
+    static void front(Context ctx, String app) {
+        long now = System.currentTimeMillis();
+        AsyncTask.SERIAL_EXECUTOR.execute(() -> of(ctx).front(app, ctx.getPackageName(), now));
+    }
+
+    private void save() {
+        StringBuilder out = new StringBuilder();
+        films.forEach((name, f) -> out.append(f.rule).append('\t').append(f.from).append('\t').append(f.share).append('\t')
+                .append(name).append('\n'));
+        try {
+            Shelf.write(file, out.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {   // no space left: the films stay
+        }
+    }
+}

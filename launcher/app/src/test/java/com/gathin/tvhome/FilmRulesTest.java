@@ -1,0 +1,121 @@
+package com.gathin.tvhome;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import static org.junit.Assert.*;
+
+public class FilmRulesTest {
+    private static final long HOUR = 3_600_000L, DAY = 24 * HOUR, NOW = 1_767_000_000_000L;
+    private static final String HOME = "home", PLAYER = "player", A = "A film.mkv", B = "B.mkv";
+
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private FilmRules rules;
+
+    @Before public void start() {
+        rules = read();
+    }
+
+    private FilmRules read() {
+        return new FilmRules(new File(folder.getRoot(), "films"));
+    }
+
+    /** Two hours of film; the player was in front for so many hours. */
+    private void watch(long at, double hours) {
+        rules.opened(A, 2 * HOUR, at);
+        rules.front(PLAYER, HOME, at + 1000);
+        rules.front(HOME, HOME, at + (long) (hours * HOUR));
+    }
+
+    @Test public void staysUntilSomebodySaysOtherwise() {
+        rules.arrived(A, NOW);
+        watch(NOW, 2);
+        assertEquals(FilmRules.KEEP, rules.rule(A));
+        assertEquals(0, rules.goes(A));
+        assertTrue(rules.due(NOW + 1000 * DAY).isEmpty());
+        assertEquals(FilmRules.KEEP, rules.rule("never heard of"));
+    }
+
+    @Test public void goesAfterSomeDays() {
+        rules.set(A, "7", NOW);
+        assertEquals(NOW + 7 * DAY, rules.goes(A));
+        assertTrue(rules.due(NOW + 7 * DAY - 1).isEmpty());
+        assertEquals(Collections.singletonList(A), read().due(NOW + 7 * DAY));   // also after a restart
+        rules.set(A, FilmRules.KEEP, NOW + 6 * DAY);
+        assertTrue(rules.due(NOW + 7 * DAY).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> rules.set(A, "0", NOW));
+    }
+
+    @Test public void goesOneDayAfterItWasWatched() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        watch(NOW, 1);
+        assertEquals("half of it", 0, rules.goes(A));
+        rules = read();
+        watch(NOW + DAY, 0.8);   // the other half, without the names at the end
+        long end = NOW + DAY + (long) (0.8 * HOUR);
+        assertEquals(end + DAY, rules.goes(A));
+        assertTrue(rules.due(end + DAY - 1).isEmpty());
+        assertEquals(Collections.singletonList(A), rules.due(end + DAY));
+
+        rules.opened(A, 2 * HOUR, end + DAY);   // somebody watches it again: not now
+        rules.front(PLAYER, HOME, end + DAY + 1);
+        assertTrue(rules.due(end + 2 * DAY).isEmpty());
+        rules.front(HOME, HOME, end + DAY + HOUR);
+        assertEquals(end + 2 * DAY + HOUR, rules.goes(A));
+    }
+
+    @Test public void saidAfterWatchingItHasOneDayLeft() {
+        watch(NOW, 2);
+        rules.set(A, FilmRules.WATCHED, NOW + 5 * DAY);
+        assertEquals(NOW + 6 * DAY, rules.goes(A));
+    }
+
+    @Test public void countsOnlyWhileThePlayerIsInFront() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        rules.opened(A, 2 * HOUR, NOW);
+        rules.front(HOME, HOME, NOW + 1);           // a panel of Home closes while the player starts
+        rules.front(PLAYER, HOME, NOW + 1000);
+        rules.front("news", HOME, NOW + HOUR);      // straight to another app, for a long time
+        rules.front("other", HOME, NOW + 6 * HOUR);
+        assertEquals(0, rules.goes(A));
+        rules.front(PLAYER, HOME, NOW + 7 * HOUR);
+        rules.front("", HOME, NOW + 8 * HOUR);      // the TV is switched off
+        assertEquals(NOW + 8 * HOUR + DAY, rules.goes(A));
+    }
+
+    @Test public void doubtMeansItStays() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        rules.opened(A, 0, NOW);                    // the length is not known
+        rules.front(HOME, HOME, NOW + 3 * HOUR);
+        rules.opened(A, 2 * HOUR, NOW);
+        rules.front(HOME, HOME, NOW + 9 * HOUR);    // too long to be true
+        rules.opened(A, 2 * HOUR, NOW);
+        rules.front(HOME, HOME, NOW - DAY);         // the clock was set
+        assertEquals(0, rules.goes(A));
+    }
+
+    @Test public void newFilmsGetTheirRuleAndOldOnesTakeItWithThem() {
+        rules.set(FilmRules.NEW, "30", NOW);
+        assertTrue(rules.due(NOW + 100 * DAY).isEmpty());
+        rules.arrived(A, NOW);
+        assertEquals("30", rules.rule(A));
+        rules.renamed(A, B);
+        assertEquals(FilmRules.KEEP, rules.rule(A));
+        assertEquals(NOW + 30 * DAY, read().goes(B));
+        rules.gone(B);
+        assertEquals(0, read().goes(B));
+        rules.set(A, FilmRules.SAVER, NOW);
+        assertEquals(Collections.singletonList(A), read().with(FilmRules.SAVER));
+        assertEquals(0, rules.goes(A));
+    }
+
+    @Test public void aFilmAndItsSubtitles() {
+        String[] names = {"Film.mkv", "Film.srt", "Film.en.SRT", "Film.2.mkv", "Films.srt", "Film 2.srt"};
+        assertEquals(Arrays.asList("Film.mkv", "Film.srt", "Film.en.SRT"), FilmRules.with("Film.mkv", names));
+        assertEquals(Collections.emptyList(), FilmRules.with("Film.mkv", null));
+    }
+}

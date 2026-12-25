@@ -3,6 +3,7 @@ package com.gathin.tvhome;
 import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -46,8 +47,11 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -63,6 +67,8 @@ import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.animation.AnimationUtils;
 import android.view.animation.LayoutAnimationController;
+import android.view.animation.PathInterpolator;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -80,6 +86,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -172,7 +179,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private float heroArtAlpha = 0.5f;
     /** The trailers and episodes behind the first row (Shelf), and the button that plays the one showing. */
     private Shelf shelf;
-    private TextView heroWatch;
+    /** Plays the video whose picture is up, and opens the page with all episodes of its series. */
+    private TextView heroWatch, heroEpisodes;
     /** The tile the pictures belong to, its videos (empty when it has none) and which of them is showing. */
     private String shelfTile;
     private List<Shelf.Item> shelfItems = Collections.emptyList();
@@ -357,6 +365,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private PopupWindow openPopup;
     /** Reorder mode is on (top-bar button). */
     private boolean reordering;
+    /** Edit mode (the gear's menu): OK on a tile changes the tile instead of opening it. */
+    private boolean editing;
+    private View topButtons, editHint;
+    /** The bulb: the lights behind the TV, once they were set up. */
+    private View btnLights;
+    /** The TV went to standby with Home in front. */
+    private boolean slept;
     /** Key of the tile being carried in reorder mode, or null. */
     private String movingKey;
     /** Tile order when reorder mode started, to save only when something moved. */
@@ -416,11 +431,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         @Override
         public void onInputAdded(String inputId) {
             updateInputsButton();
+            updateSockets();
         }
 
         @Override
         public void onInputRemoved(String inputId) {
             updateInputsButton();
+            updateSockets();
+        }
+
+        /** Something was plugged in, or its name was changed in the TV's settings. */
+        @Override
+        public void onInputStateChanged(String inputId, int state) {
+            updateSockets();
+        }
+
+        @Override
+        public void onInputUpdated(String inputId) {
+            updateSockets();
         }
     };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
@@ -565,7 +593,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cinematicWhiteFocus = cfg.cinematicWhiteFocus;
         heroArtAlpha = cfg.cinematicArt / 100f;
         if (cinematic) setUpCinematicShelf(cfg.cinematicScrim);
-        setUpShelf();
+        setUpShelf(cfg.dockApps);
         // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
         // still follows the dock.
         if (!cfg.dockTitle) hero.setVisibility(View.GONE);
@@ -878,7 +906,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST);
             // settings_button_panel: the on-screen button opens the same quick panel as settings_key_panel's keys.
             else if (buttonPanel) open(new Intent(this, QuickSettingsActivity.class));
-            else open(systemIntent(Settings.ACTION_SETTINGS));
+            else showSettingsMenu();
+        });
+        topButtons = findViewById(R.id.topButtons);
+        editHint = findViewById(R.id.editHint);
+        btnLights = findViewById(R.id.btnLights);
+        btnLights.setOnClickListener(v -> openLights());
+        btnLights.setOnLongClickListener(v -> {
+            Lights lights = Lights.of(this);
+            lights.setOn(!lights.on());
+            updateLightsButton();
+            return true;
         });
         btnReorder = findViewById(R.id.btnReorder);
         btnReorder.setOnClickListener(v -> toggleReorder());
@@ -962,9 +1000,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
+        btnLights.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnLights, btnSettings));
             pills.addAll(topAppButtons);
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
@@ -1135,6 +1174,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
+        if (slept) {
+            slept = false;
+            comeIn();
+        }
     }
 
     @Override
@@ -1173,6 +1216,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLiveTvAfterBoot()) return;
         updateGreeting();
         updatePanel();
+        updateLightsButton();
         shelf.refresh();
         loadShelfPicture();   // the picture that belongs to the title, then they go on where they stopped
         // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
@@ -1207,8 +1251,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /**
-     * Only "Reorder tiles" in Launcher settings still answers with a result: Home rebuilds (the saved choices are
-     * reloaded) and then enters reorder mode. Every other change is picked up in onResume through the change count.
+     * Only "Edit home screen" in Launcher settings still answers with a result: Home rebuilds (the saved choices are
+     * reloaded) and then enters edit mode. Every other change is picked up in onResume through the change count.
      */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -1227,7 +1271,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (settingsRecreationPending || !tilesReady || !hasWindowFocus() || isFinishing()
                 || !getIntent().getBooleanExtra(LauncherSettingsActivity.EXTRA_REORDER, false)) return;
         getIntent().removeExtra(LauncherSettingsActivity.EXTRA_REORDER);
-        toggleReorder();
+        startEditing();
     }
 
     /** Rebuilds the tiles (and the module cards), then puts focus back where it was. */
@@ -1360,6 +1404,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         root.removeCallbacks(showIdleClock);
         handler.removeCallbacks(shelfLoad);
         handler.removeCallbacks(shelfNext);
+        endEditing();
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
         stopAmbientAnimation();
@@ -1393,6 +1438,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
+        slept = !getSystemService(PowerManager.class).isInteractive();
         tileRefresh.onStop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
@@ -1536,6 +1582,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 return true;
             }
         }
+        if (editing && !reordering && editKey(event)) return true;
         if (!reordering) return super.dispatchKeyEvent(event);
         if (dockEditing) return dispatchDockEdit(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
@@ -1553,7 +1600,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     return true;
                 default:
                     if (ok || back) {
-                        if (!down) drop();
+                        if (!down && editing) endReorder();   // back to choosing what to change
+                        else if (!down) drop();
                         return true;
                     }
                     return super.dispatchKeyEvent(event);
@@ -1598,6 +1646,72 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!beginReorder()) return;
         focusTile(Math.max(0, Math.min(lastFocused, adapter.movableCount() - 1)));
         Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
+    }
+
+    /** Edit mode: a menu on every tile to move, rename or remove it, until Back. The top bar makes room for a hint. */
+    private void startEditing() {
+        if (reordering) endReorder();
+        editing = true;
+        editHint.setVisibility(View.VISIBLE);
+        topButtons.setVisibility(View.INVISIBLE);
+        glass.setAccent(REORDER_ACCENT);
+        focusTile(lastFocused);
+    }
+
+    private void endEditing() {
+        if (!editing) return;
+        editing = false;
+        endReorder();
+        editHint.setVisibility(View.GONE);
+        topButtons.setVisibility(View.VISIBLE);
+        glass.setAccent(festive ? festival.accentColor() : 0);
+    }
+
+    /** True for a key that edit mode takes: OK opens the tile's menu, Back ends the mode. */
+    private boolean editKey(KeyEvent event) {
+        boolean up = event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled();
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
+            if (up) endEditing();
+            return true;
+        }
+        int position = focusedTilePosition();
+        if (position < 0 || !isOkKey(event.getKeyCode())) return false;
+        if (up) onTileLongPress(position, getCurrentFocus());
+        return true;
+    }
+
+    /** The name the owner wants under this tile; an empty one gives the old name back. */
+    private void rename(String key, String now) {
+        EditText name = new EditText(this);
+        name.setSingleLine();
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
+        name.setText(now);
+        name.selectAll();
+        AlertDialog ask = new AlertDialog.Builder(this)
+                .setTitle(R.string.tile_rename)
+                .setView(name)
+                .setPositiveButton(R.string.tile_save_name, (dialog, which) -> setName(key, name.getText().toString()))
+                .setNeutralButton(R.string.tile_old_name, (dialog, which) -> setName(key, ""))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        name.setOnEditorActionListener((v, action, event) -> {   // the tick on the on-screen keyboard
+            setName(key, name.getText().toString());
+            ask.dismiss();
+            return true;
+        });
+    }
+
+    private void setName(String key, String name) {
+        HdmiTiles.rename(this, key, name);
+        reloadApps(false);
+    }
+
+    /** Tiles that were taken off Home and are no apps (HDMI sockets, the films): the app library does not list them. */
+    private List<String> removedPages() {
+        List<String> out = new ArrayList<>(LibraryApps.loadRemoved(this));
+        out.removeIf(key -> key.contains("."));   // a package
+        return out;
     }
 
     /** The start shared by reorder and edit-dock mode. False when there is nothing to move. */
@@ -1757,7 +1871,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         reordering = false;
         dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
         adapter.setReordering(false);
-        glass.setAccent(festive ? festival.accentColor() : 0);
+        glass.setAccent(editing ? REORDER_ACCENT : festive ? festival.accentColor() : 0);
         btnReorder.setActivated(false);
         List<String> keys = adapter.movableKeys();
         List<String> before = orderAtStart;
@@ -1862,12 +1976,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     public void onLibraryRequested() {
+        openLibrary(appLibrarySelection);
+    }
+
+    /** @param selection OK puts an app on Home or takes it off, instead of opening it */
+    private void openLibrary(boolean selection) {
         if (appLibrary != null) appLibrary.close();
         if (openPopup != null) openPopup.dismiss();
         libraryFocusPending = false;
         libraryFromTopBar = false;
         libraryFromVpnPill = false;
-        appLibrary = new AppLibraryDialog(this, animations, reducedMotion, appLibrarySelection, libraryOkOpens, adapter::containsPackage, () -> reloadApps(false), () -> {
+        appLibrary = new AppLibraryDialog(this, animations, reducedMotion, selection, libraryOkOpens, adapter::containsPackage, () -> reloadApps(false), () -> {
             appLibrary = null;
             openPopup = null;
             if (libraryFromTopBar) {
@@ -1880,6 +1999,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // The VPN pill can hide while the library is open (its VPN dropped): then focus goes as from the grid.
             if (fromVpnPill && btnVpn.getVisibility() == View.VISIBLE) {
                 btnVpn.requestFocus();
+                return;
+            }
+            if (!adapter.isLibraryAt(adapter.appCount())) {   // opened from edit mode, without a pill to go back to
+                focusTile(lastFocused);
                 return;
             }
             libraryFocusPending = true;
@@ -2071,11 +2194,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The shelf's text: the video that is showing, or just the tile's name when it has none. */
     private void fillHero(int position, String label) {
-        boolean video = !shelfItems.isEmpty();
-        heroName.setText(video ? shelfItems.get(shelfIndex).name : label);
-        heroWatch.setVisibility(video ? View.VISIBLE : View.INVISIBLE);
-        if (video) {
-            heroMeta.setText(shelfItems.get(shelfIndex).note);
+        Shelf.Item item = shelfItems.isEmpty() ? null : shelfItems.get(shelfIndex);
+        boolean episode = item != null && Shelf.isEpisode(item);
+        if (!episode && heroEpisodes.isFocused()) heroWatch.requestFocus();
+        heroEpisodes.setVisibility(episode ? View.VISIBLE : View.GONE);
+        heroWatch.setVisibility(item != null ? View.VISIBLE : View.INVISIBLE);
+        heroName.setText(item != null ? item.name : label);
+        if (item != null) {
+            heroWatch.setText(getString(R.string.watch_on, item.link.isEmpty() ? "YouTube" : label));
+            heroMeta.setText(shelf.isLiked(item) ? getString(R.string.shelf_for_you, note(item)) : note(item));
             heroMeta.setVisibility(View.VISIBLE);
         } else {
             updateHeroMeta(position);
@@ -2083,23 +2210,42 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateHeroDots();
     }
 
+    /** What the video is, and for an episode the day it was shown: "Episode 19  ·  TV Derana  ·  Yesterday". */
+    private String note(Shelf.Item item) {
+        return item.note;
+    }
+
     // ---- pictures above the first row (Shelf) ----------------------------------------------------
 
-    private void setUpShelf() {
-        shelf = new Shelf(this, this::shelfChanged);
+    private void setUpShelf(List<String> dock) {
+        shelf = new Shelf(this, dock, this::shelfChanged);
         heroWatch = findViewById(R.id.heroWatch);
-        heroWatch.setOnClickListener(v -> {
+        heroEpisodes = findViewById(R.id.heroEpisodes);
+        heroWatch.setOnClickListener(v -> watch());
+        heroEpisodes.setOnClickListener(v -> {
             if (shelfItems.isEmpty()) return;
-            open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + shelfItems.get(shelfIndex).id))
-                    .setPackage("com.google.android.youtube.tv"));
+            Shelf.Item item = shelfItems.get(shelfIndex);
+            open(EpisodesActivity.intent(this, item, shelf.channelId(item)));
         });
         heroWatch.setOnFocusChangeListener((v, focused) -> scheduleShelf());
-        heroWatch.setOnKeyListener((v, code, event) -> {
+        heroEpisodes.setOnFocusChangeListener((v, focused) -> scheduleShelf());
+        // Right goes from button to button and then on to the next video, as in the first row of an Apple TV.
+        View.OnKeyListener keys = (v, code, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
+                    if (v == heroEpisodes) heroWatch.requestFocus();
+                    else if (event.getRepeatCount() == 0) stepShelf(-1);
+                    return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (event.getRepeatCount() == 0) stepShelf(code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    if (event.getRepeatCount() > 0) return true;
+                    if (v == heroWatch && heroEpisodes.getVisibility() == View.VISIBLE) {
+                        heroEpisodes.requestFocus();
+                        return true;
+                    }
+                    heroWatch.requestFocus();
+                    if (shelfItems.size() > 1) shelf.learn(shelfItems.get(shelfIndex), false);
+                    stepShelf(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_UP:
                     if (event.getRepeatCount() == 0) firstTopButton().requestFocus();   // a held Up stops here
@@ -2110,12 +2256,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 default:
                     return false;
             }
-        });
+        };
+        heroWatch.setOnKeyListener(keys);
+        heroEpisodes.setOnKeyListener(keys);
+    }
+
+    /** Plays the video that is up, or opens the film in its own app. */
+    private void watch() {
+        if (shelfItems.isEmpty()) return;
+        Shelf.Item item = shelfItems.get(shelfIndex);
+        shelf.learn(item, true);
+        if (item.link.isEmpty()) {
+            open(Shelf.play(this, item.id, item.title));
+            return;
+        }
+        try {
+            open(OwnLists.open(item.link, shelfTile));
+        } catch (URISyntaxException e) {
+            Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Turns to this tile's pictures; false when they are already up. */
     private boolean selectShelf(int position) {
-        String tile = adapter.packageAt(position);
+        String tile = adapter.placeAt(position);
         boolean changed = !Objects.equals(tile, shelfTile);
         if (changed) {
             shelfTile = tile;
@@ -2128,10 +2292,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return changed;
     }
 
-    /** The next picture in a while. Not while the button is selected: OK plays what the eye saw. */
+    /** The next picture in a while. Not while a button is selected: OK plays what the eye saw. */
     private void scheduleShelf() {
         handler.removeCallbacks(shelfNext);
-        if (resumed && heroShown && !heroWatch.isFocused()) handler.postDelayed(shelfNext, SHELF_STAY_MS);
+        if (resumed && heroShown && !heroWatch.isFocused() && !heroEpisodes.isFocused()) handler.postDelayed(shelfNext, SHELF_STAY_MS);
     }
 
     private void loadShelfPicture() {
@@ -2139,6 +2303,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (shelfItems.isEmpty()) {
             shelfUp = null;
             fadeHeroArt(0f);
+            int colour = adapter.ambientColorAt(lastFocused);
+            Lights.of(this).home(LightColors.rich(new int[]{colour, colour, colour}, 3));   // and its neighbours
             return;
         }
         Shelf.Item item = shelfItems.get(shelfIndex);
@@ -2147,7 +2313,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             scheduleShelf();
             return;
         }
-        shelf.picture(item, bitmap -> {
+        shelf.picture(item, (bitmap, colours) -> {
             // The arrow keys may have moved on while the picture was read.
             if (isDestroyed() || !heroShown || shelfItems.isEmpty() || !item.equals(shelfItems.get(shelfIndex))) {
                 if (bitmap != null) bitmap.recycle();
@@ -2156,6 +2322,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (bitmap != null) {
                 shelfUp = item;
                 showShelfPicture(new BitmapDrawable(getResources(), bitmap));
+                if (resumed) Lights.of(this).home(colours);   // else an app is in front by now, with its own colours
             } else {
                 fadeHeroArt(0f);   // better none than the picture of another video
             }
@@ -2688,6 +2855,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             // The first row: up to the button that plays the video, or to the top bar when the tile has none.
             if (position < COLUMNS) {
+                if (editing) return true;   // only the tiles are changed
                 if (heroWatch.getVisibility() != View.VISIBLE || !heroWatch.requestFocus()) return false;
                 grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
                 return true;
@@ -3154,6 +3322,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         racePanel.setVisibility(View.VISIBLE);
     }
 
+    /** An HDMI socket was connected or renamed: its tile comes, or gets its new name. */
+    private void updateSockets() {
+        if (!tilesReady || reordering || openPopup != null) return;   // the next return to Home sees it
+        if (!HdmiTiles.find(this, inputSources).toString().equals(adapter.sockets())) reloadApps(false);
+    }
+
+    private void updateLightsButton() {
+        Lights lights = Lights.of(this);
+        btnLights.setVisibility(lights.known() ? View.VISIBLE : View.GONE);
+        btnLights.setActivated(lights.on());
+    }
+
+    private void openLights() {
+        startActivity(LightsActivity.intent(this, Lights.of(this).colours()));
+    }
+
+    /** The TV was switched on with Home in front: everything settles into its place while the lights open behind it. */
+    private void comeIn() {
+        if (!animations || reducedMotion) return;
+        root.setAlpha(0f);
+        root.setScaleX(1.05f);
+        root.setScaleY(1.05f);
+        root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).withLayer()
+                .setInterpolator(new PathInterpolator(0.16f, 1f, 0.3f, 1f)).start();
+    }
+
     private void refreshPillsAfterNextDraw() {
         root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
@@ -3165,6 +3359,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     if (isDestroyed()) return;
                     updateWifiLabel();
                     updateInputsButton();
+                    updateSockets();
                 });
                 return true;
             }
@@ -3623,6 +3818,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } catch (RuntimeException ignored) {
             }
         }
+        Watching.input(adapter.placeOf(sourceId));
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {
@@ -3982,28 +4178,34 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         rows.getChildAt(0).requestFocus();
     }
 
-    /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
+    /** The gear: the TV's own settings first, then everything about this home screen. */
     private void showSettingsMenu() {
         View anchor = findViewById(R.id.btnSettings);
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (200 * density));
-        if (!launcherSettingsButton) addSettingsMenuRow(rows, popup, R.string.launcher_settings, () -> startActivityForResult(
-                new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
+        addSettingsMenuRow(rows, popup, R.drawable.ic_settings, R.string.tv_settings,
+                () -> open(systemIntent(Settings.ACTION_SETTINGS)));
+        if (!launcherSettingsButton) addSettingsMenuRow(rows, popup, R.drawable.ic_home_settings, R.string.launcher_settings,
+                () -> startActivityForResult(new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
+        addSettingsMenuRow(rows, popup, R.drawable.ic_swap_vert, R.string.edit_home, this::startEditing);
+        addSettingsMenuRow(rows, popup, R.drawable.ic_lights, R.string.lights_title, this::openLights);
+        addSettingsMenuRow(rows, popup, R.drawable.ic_picture, R.string.saver_start, () -> open(new Intent(this, SaverActivity.class)));
         // Firmware that ships its own settings app next to the AOSP one (Xiaomi China is one): the
         // vendor app holds pages the AOSP settings has no row for, such as Account & Security with
         // the ADB switch. Offered here only while one of them is installed.
         if (SystemSettings.vendorIntent(this) != null) {
-            addSettingsMenuRow(rows, popup, R.string.native_settings, () -> {
+            addSettingsMenuRow(rows, popup, R.drawable.ic_settings, R.string.native_settings, () -> {
                 Intent vendor = SystemSettings.vendorIntent(this);
                 if (vendor != null) open(vendor);
             });
         }
-        if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
-        if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
-        addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);
+        if (moduleCards) addSettingsMenuRow(rows, popup, R.drawable.ic_apps, R.string.module_cards, this::showModuleCards);
+        if (tileMenuEnabled && dockRow) addSettingsMenuRow(rows, popup, R.drawable.ic_apps, R.string.dock_edit, this::startDockEdit);
         // A launcher may not restart the TV itself; the Home key helper can open the system power menu instead.
-        if (HomeKeyService.canOpenPowerMenu()) addSettingsMenuRow(rows, popup, R.string.power_menu, HomeKeyService::openPowerMenu);
+        if (HomeKeyService.canOpenPowerMenu()) {
+            addSettingsMenuRow(rows, popup, R.drawable.ic_power, R.string.power_menu, HomeKeyService::openPowerMenu);
+        }
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         // Hebrew puts Settings at the left of the header: grow the menu inward from it.
@@ -4116,26 +4318,35 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (200 * density));
-        if (dockRow && position < adapter.movableCount()) {
+        if (dockRow && !editing && position < adapter.movableCount()) {
             boolean inDock = position < COLUMNS;
-            addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
+            addSettingsMenuRow(rows, popup, 0, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
                     () -> startDockEditFor(key, inDock));
         }
-        if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
+        if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, 0, R.string.tile_move, () -> {
             if (!beginReorder()) return;
             int at = adapter.positionOf(key);   // beginReorder can rebuild the tiles
             if (at < 0) return;
             focusTile(at);
             pickUp(at);
-            Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, editing ? R.string.edit_move_hint : R.string.reorder_hint, Toast.LENGTH_LONG).show();
         });
-        if (appLibraryEnabled) addSettingsMenuRow(rows, popup, R.string.library_remove_shortcut, () -> {
+        if (editing) addSettingsMenuRow(rows, popup, 0, R.string.tile_rename, () -> rename(pkg, adapter.labelAt(position)));
+        if (appLibraryEnabled || editing) addSettingsMenuRow(rows, popup, 0, R.string.library_remove_shortcut, () -> {
             if (LibraryApps.save(this, pkg, false)) reloadApps(false);
             else Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
         });
+        if (editing) {
+            addSettingsMenuRow(rows, popup, 0, R.string.edit_add_app, () -> openLibrary(true));
+            List<String> removed = removedPages();
+            if (!removed.isEmpty()) addSettingsMenuRow(rows, popup, 0, R.string.edit_bring_back, () -> {
+                for (String tile : removed) LibraryApps.save(this, tile, true);
+                reloadApps(false);
+            });
+        }
         // Some firmware has no App info page at all; a row that only toasts "can't open" helps nobody.
-        Intent info = SystemSettings.appInfo(this, pkg);
-        if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
+        Intent info = adapter.isAppAt(position) ? SystemSettings.appInfo(this, pkg) : null;
+        if (info != null) addSettingsMenuRow(rows, popup, 0, R.string.library_app_info, () -> open(info));
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
@@ -4156,9 +4367,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         rows.getChildAt(0).requestFocus();
     }
 
-    private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int title, Runnable action) {
+    /** @param icon a drawable, or 0 for a row without one */
+    private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int icon, int title, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
-        row.findViewById(R.id.icon).setVisibility(View.GONE);
+        if (icon == 0) row.findViewById(R.id.icon).setVisibility(View.GONE);
+        else ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         ((TextView) row.findViewById(R.id.title)).setText(title);

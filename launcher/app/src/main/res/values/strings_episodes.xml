@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "All episodes" (EpisodesActivity): every episode of one teledrama, by month. Home shows the days of new ones with
+     episode_days too. -->
+<resources>
+    <string name="episodes_all">All episodes</string>
+    <!-- When an episode was on TV: two words, then how a day of this year and a day of another year are written
+         (letters of java.time.format.DateTimeFormatter: "Thursday 24 December", "Wed 24 December 2025"). -->
+    <string-array name="episode_days">
+        <item>Today</item>
+        <item>Yesterday</item>
+        <item>EEEE d MMMM</item>
+        <item>EEE d MMMM yyyy</item>
+    </string-array>
+    <!-- A month on the left, written with the same letters: "December 2026". -->
+    <string name="episodes_month">MMMM yyyy</string>
+    <!-- %1$s is a number, or two numbers when one video holds two episodes: "97 &amp; 98". -->
+    <string name="episodes_number">Episode %1$s</string>
+    <plurals name="episodes_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <!-- For the screen reader: the tick on an episode that was opened from here before. -->
+    <string name="episodes_opened">Opened before</string>
+
+    <string name="episodes_loading">Loading older episodes…</string>
+    <string name="episodes_offline">No internet. New episodes appear here when the TV is online again.</string>
+    <string name="episodes_no_answer">YouTube did not answer. Please try again later.</string>
+    <string name="episodes_only">No other episodes found</string>
+    <string name="episodes_none">YouTube has no episodes of this programme.</string>
+    <string name="episodes_not_opened">This episode could not be opened. Is the YouTube app on this TV?</string>
+</resources>

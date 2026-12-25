@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page "Lights": a dark wall with a trace of light around the drawn TV, so that it can be seen with its lights off. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle" android:dither="true">
+    <gradient android:type="radial" android:centerX="0.258" android:centerY="0.451" android:gradientRadius="330dp"
+        android:startColor="#FF14161A" android:endColor="#FF000000" />
+</shape>

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.AsyncTask;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -26,6 +27,7 @@ public final class LauncherSettingsActivity extends Activity {
         super.attachBaseContext(LauncherLocale.wrap(base));   // locale
     }
 
+    /** In the result: Home goes into edit mode. */
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
     private SharedPreferences choices;
     private final TextView[] columnChoices = new TextView[4];
@@ -52,11 +54,16 @@ public final class LauncherSettingsActivity extends Activity {
         setContentView(R.layout.activity_launcher_settings);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
-        View reorderChoice = findViewById(R.id.reorderChoice);
-        reorderChoice.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
-        reorderChoice.setOnClickListener(v -> {
+        View editChoice = findViewById(R.id.editChoice);
+        editChoice.setOnClickListener(v -> {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
             finish();
+        });
+        findViewById(R.id.lightsChoice).setOnClickListener(v -> open(LightsActivity.intent(this, null)));
+        findViewById(R.id.setUpChoice).setOnClickListener(v -> open(new Intent(this, SetUpActivity.class)));
+        findViewById(R.id.forgetChoice).setOnClickListener(v -> {
+            AsyncTask.SERIAL_EXECUTOR.execute(() -> Taste.of(this).forget());   // a file
+            Toast.makeText(this, R.string.forget_taste_done, Toast.LENGTH_SHORT).show();
         });
         columns = config.columns;
         rowsBelowDock = config.rowsBelowDock;
@@ -173,8 +180,7 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
         refresh();
-        if (config.launcherSettingsButton) reorderChoice.requestFocus();
-        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+        editChoice.requestFocus();
     }
 
     private void reverseRow(TextView[] views) {

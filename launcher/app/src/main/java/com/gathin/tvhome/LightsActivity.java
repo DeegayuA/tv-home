@@ -1,0 +1,486 @@
+package com.gathin.tvhome;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * "Lights": the page for the LED strip behind the TV (Lights). On the left a drawn TV whose wall shows at once what is
+ * chosen, on the right the choices. A choice is saved at once; the strip follows when the remote rests for a moment.
+ */
+public final class LightsActivity extends Activity {
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
+    }
+
+    private static final String COLOURS = "com.gathin.tvhome.extra.COLOURS";
+    private static final String BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
+    private static final String[] WLED_APPS = {"com.ymp.wled.tv", "ca.cgagnier.wlednativeandroid"};
+    /** Holding a button is one message to the strip, not ten. */
+    private static final long REST_MS = 250L;
+    /** Lights that were not found: somebody may be plugging them in right now. */
+    private static final long SEARCH_AGAIN_MS = 5_000L;
+    private static final int MOVE_MS = 160;
+
+    /** What the lights can do. In the settings it is the name in small letters. */
+    enum Look {
+        PICTURE(R.string.lightspage_picture, R.string.lightspage_picture_says),
+        SOUND(R.string.lightspage_sound, R.string.lightspage_sound_says),
+        CALM(R.string.lightspage_calm, R.string.lightspage_calm_says, 0x2A8CFF, 0x7A4DFF, 0x18B8A6),
+        WHITE(R.string.lightspage_white, R.string.lightspage_white_says, 0xFFE6CC, 0xFFE6CC, 0xFFE6CC),
+        OFF(R.string.off, R.string.lightspage_dark_says, 0, 0, 0);
+
+        final String key = name().toLowerCase(Locale.ROOT);
+        final int title, says;
+        /** On the wall of the drawn TV: left, middle, right. None: the colours of the picture on Home. */
+        final int[] colours;
+
+        Look(int title, int says, int... colours) {
+            this.title = title;
+            this.says = says;
+            this.colours = colours;
+        }
+    }
+
+    /** One line of the page. */
+    private final class Row {
+        final ViewGroup view;
+        /** What is chosen, at the right. (The app's row has only its name.) */
+        final TextView value;
+        final int icon, about;
+        /** The setting of a row that chooses a look. The first of its looks counts until somebody chooses. */
+        final String key;
+        final Look[] looks;
+
+        Row(int id, int icon, int about, String key, Look... looks) {
+            view = findViewById(id);
+            value = (TextView) view.getChildAt(view.getChildCount() - 1);
+            this.icon = icon;
+            this.about = about;
+            this.key = key;
+            this.looks = looks;
+            view.forceHasOverlappingRendering(false);   // a dimmed row costs no extra layer
+            view.setOnFocusChangeListener((v, focused) -> { if (focused) select(this); });
+            view.setOnClickListener(v -> change(this, 1, true));
+            rows.add(this);
+        }
+
+        Look look() {
+            return next(looks, settings.getString(key, null), 0);
+        }
+    }
+
+    private final Interpolator ease = new DecelerateInterpolator(1.6f);
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable rested = () -> Lights.of(this).changed();
+    private final Runnable search = this::search;
+    private final List<Row> rows = new ArrayList<>();
+    private Lights lights;
+    private SharedPreferences settings;
+    private Row on, brightness, darkOnly, app, selected;
+    private Intent wled;
+    private int[] home;
+    /** How long a movement takes. 0 until the page stands: nothing moves while it opens. */
+    private int motion;
+    private boolean visible;
+    private Glow glow;
+    private ImageView picture, icon;
+    private TextView found, says, about;
+    private ProgressBar level;
+    private View frame, less, more;
+
+    /** @param colours of the picture on Home (left, middle, right, 0xRRGGBB), or null. */
+    static Intent intent(Context ctx, int[] colours) {
+        return new Intent(ctx, LightsActivity.class).putExtra(COLOURS, colours);
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.activity_lights);
+        lights = Lights.of(this);
+        settings = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        glow = findViewById(R.id.lightsGlow);
+        picture = findViewById(R.id.lightsPicture);
+        icon = findViewById(R.id.lightsIcon);
+        found = findViewById(R.id.lightsFound);
+        says = findViewById(R.id.lightsSays);
+        about = findViewById(R.id.lightsAbout);
+        level = findViewById(R.id.lightsLevel);
+        frame = findViewById(R.id.lightsFrame);
+        less = findViewById(R.id.lightsLess);
+        more = findViewById(R.id.lightsMore);
+
+        on = new Row(R.id.lightsOn, R.drawable.lights_bulb, 0, null);
+        brightness = new Row(R.id.lightsBrightness, R.drawable.lights_sun, R.string.lightspage_brightness_about, null);
+        new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, "lights_home",
+                Look.PICTURE, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, "lights_tv",
+                Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, "lights_games",
+                Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsYoutube, R.drawable.lights_video, R.string.lightspage_youtube_about, "lights_youtube",
+                Look.PICTURE, Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsMusic, R.drawable.lights_music, R.string.lightspage_music_about, "lights_music",
+                Look.SOUND, Look.PICTURE, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, "lights_films",
+                Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
+        app = new Row(R.id.lightsApp, R.drawable.lights_bulb, 0, null);
+        for (String name : WLED_APPS) {
+            if (wled == null) wled = getPackageManager().getLeanbackLaunchIntentForPackage(name);
+            if (wled == null) wled = getPackageManager().getLaunchIntentForPackage(name);
+        }
+        app.view.setVisibility(wled != null ? View.VISIBLE : View.GONE);
+
+        int[] colours = getIntent().getIntArrayExtra(COLOURS);
+        home = full(colours != null ? colours : LightColors.rich(new int[3], 3));   // else a warm light, like Lights
+        GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xD9000000 | home[0], 0xD9000000 | home[1], 0xD9000000 | home[2]});
+        sky.setCornerRadius(px(4));
+        sky.setDither(true);
+        picture.setBackground(sky);
+        picture.setClipToOutline(true);   // the hills get the corners of the sky
+        View tv = findViewById(R.id.lightsScreen);
+        glow.post(() -> glow.around(tv, () -> show(0)));
+
+        select(on);
+        on.view.requestFocus();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        show(0);
+        Config config = Config.load(this);
+        motion = !config.animations || !ValueAnimator.areAnimatorsEnabled() ? 0
+                : config.reducedMotion ? Motion.REDUCED_MS : MOVE_MS;
+        search();
+    }
+
+    @Override
+    protected void onStop() {
+        visible = false;
+        handler.removeCallbacks(search);   // but not "rested": the last choice still reaches the strip
+        glow.stop();
+        super.onStop();
+    }
+
+    /** A choice changes when the button goes down. Android's own click waits until it comes up again. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        int by = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        boolean ok = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
+        if (by == 0 && !ok) return super.dispatchKeyEvent(event);
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        boolean first = event.getRepeatCount() == 0;
+        if (ok) {
+            if (first) selected.view.performClick();
+        } else if (selected != app && (first || selected == brightness)) {   // the looks would fly past
+            selected.view.playSoundEffect(
+                    by < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
+            change(selected, by, false);
+        }
+        return true;
+    }
+
+    private void search() {
+        lights.status(text -> {
+            if (!visible) return;
+            text(found, text != null ? text : getString(R.string.lightspage_none), 0);
+            handler.removeCallbacks(search);
+            if (text == null) handler.postDelayed(search, SEARCH_AGAIN_MS);
+        });
+    }
+
+    private void select(Row row) {
+        selected = row;
+        // Not before the row has its place: Android selects it earlier when it brings this page back.
+        row.view.post(() -> frame.animate().translationY(row.view.getTop()).setDuration(motion).setInterpolator(ease));
+        icon.setImageResource(row.icon);
+        rise(icon, 0);
+        show(0);
+    }
+
+    /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */
+    private void change(Row row, int by, boolean ok) {
+        if (row == app) {
+            try {
+                startActivity(wled);
+            } catch (ActivityNotFoundException | SecurityException e) {   // removed in the meantime
+                Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (row == on) {
+            lights.setOn(!lights.on());
+        } else {
+            SharedPreferences.Editor edit = settings.edit();
+            if (row == brightness) edit.putInt(BRIGHTNESS_KEY, percent(settings.getInt(BRIGHTNESS_KEY, 50), by, ok));
+            else if (row == darkOnly) edit.putBoolean(DARK_ONLY_KEY, !settings.getBoolean(DARK_ONLY_KEY, true));
+            else edit.putString(row.key, next(row.looks, row.look().key, by).key);
+            edit.apply();
+            handler.removeCallbacks(rested);
+            handler.postDelayed(rested, REST_MS);
+        }
+        show(by);
+    }
+
+    /** Everything as it is in the settings now. by: the arrow that was pressed; the new choice comes from its side. */
+    private void show(int by) {
+        if (!visible) return;
+        boolean shine = lights.on(), dark = settings.getBoolean(DARK_ONLY_KEY, true);
+        int percent = settings.getInt(BRIGHTNESS_KEY, 50);
+        Look look = Look.OFF;
+        for (Row row : rows) {
+            if (row.key != null) {
+                text(row.value, getString(row.look().title), by);
+                // The drawn TV shows the selected row; while that one has no look, the first that is not dark.
+                if (row == selected || selected.key == null && look == Look.OFF) look = row.look();
+            }
+            if (row != on && row != app) fade(row.view, shine ? 1 : row == selected ? 0.75f : 0.4f);
+        }
+        text(on.value, getString(shine ? R.string.on : R.string.off), by);
+        text(darkOnly.value, getString(dark ? R.string.on : R.string.off), by);
+        brightness.value.setText(getString(R.string.lightspage_percent, percent));
+        level.setProgress(percent, motion > 0);
+        less.setAlpha(selected == app ? 0 : selected == brightness && percent <= 10 ? 0.3f : 1);
+        more.setAlpha(selected == brightness && percent >= 100 ? 0.3f : 1);
+
+        text(says, getString(says(look, shine, dark)), 0);
+        int quiet = selected == on && shine && dark ? R.string.lightspage_on_about
+                : selected == darkOnly && dark ? R.string.lightspage_dark_only_about : selected.about;
+        text(about, quiet == 0 ? "" : getString(quiet), 0);
+
+        fade(picture, shine && look == Look.PICTURE ? 1 : 0);
+        icon.setImageAlpha(shine || selected == on || selected == app ? 235 : 128);
+        // The eye sees half of the light as three quarters.
+        glow.show(look.colours.length > 0 ? look.colours : home, shine ? (float) Math.pow(percent / 100f, 1 / 2.2) : 0,
+                motion, look == Look.SOUND && motion == MOVE_MS);
+    }
+
+    /** What the selected row does, in one short line. */
+    private int says(Look look, boolean shine, boolean dark) {
+        if (selected == on) return shine ? R.string.lightspage_on_says : R.string.lightspage_off_says;
+        if (selected == brightness) return R.string.lightspage_brightness_says;
+        if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
+        if (selected == app) return R.string.lightspage_app_says;
+        // Where the picture is not among the choices, the page says why.
+        boolean hidden = look == Look.SOUND && !Arrays.asList(selected.looks).contains(Look.PICTURE);
+        return hidden ? R.string.lightspage_sound_only_says : look.says;
+    }
+
+    private void text(TextView view, String text, int by) {
+        if (TextUtils.equals(view.getText(), text)) return;
+        view.setText(text);
+        rise(view, by);
+    }
+
+    /** Something new comes up softly, from the right (by 1), the left (-1) or in its place (0). */
+    private void rise(View view, int by) {
+        if (motion == 0) return;
+        view.setAlpha(0);
+        view.setTranslationX(by * px(14));
+        view.animate().alpha(1).translationX(0).setDuration(motion).setInterpolator(ease);
+    }
+
+    private void fade(View view, float alpha) {
+        if (((Float) alpha).equals(view.getTag())) return;
+        view.setTag(alpha);
+        if (motion == 0) view.setAlpha(alpha);
+        else view.animate().alpha(alpha).setDuration(motion);
+    }
+
+    private float px(float dp) {
+        return dp * getResources().getDisplayMetrics().density;
+    }
+
+    /**
+     * The light on the wall around the drawn TV. A small picture holds how much of the left, the middle and the right
+     * colour reaches each place; a colour matrix turns it into the light of this moment. So other colours, another
+     * brightness and the breathing cost one rectangle for each picture on the screen, and at most 30 of them a second.
+     */
+    public static final class Glow extends View {
+        private static final long FRAME_MS = 33L, BREATH_MS = 3_800L;
+        /** The size of a cell of the small picture, and how far the strip sits inside the edges of the TV. */
+        private static final float CELL_DP = 3, INSIDE_DP = 6, GAP_DP = 14;
+
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Runnable step = this::step;
+        /** Red, green and blue of the three colours: on the wall now, where they came from and where they go. */
+        private final float[] now = new float[9];
+        private float[] from = new float[9], to = new float[9];
+        private long since;
+        private int duration;
+        private boolean breathes;
+
+        public Glow(Context ctx, AttributeSet attrs) {
+            super(ctx, attrs);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));   // light on the dark wall
+        }
+
+        /** Works out where the light goes. Takes a moment, so not on the main thread; then calls ready. */
+        void around(View tv, Runnable ready) {
+            float cell = CELL_DP * getResources().getDisplayMetrics().density, in = INSIDE_DP / CELL_DP;
+            int width = (int) Math.ceil(getWidth() / cell), height = (int) Math.ceil(getHeight() / cell);
+            float left = (tv.getLeft() - getLeft()) / cell + in, right = (tv.getRight() - getLeft()) / cell - in;
+            float top = (tv.getTop() - getTop()) / cell + in, bottom = (tv.getBottom() - getTop()) / cell - in;
+            Matrix scale = new Matrix();
+            scale.setScale(cell, cell);
+            new Thread(() -> {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                Bitmap wall = Bitmap.createBitmap(wall(width, height, left, top, right, bottom, GAP_DP / CELL_DP),
+                        width, height, Bitmap.Config.ARGB_8888);
+                BitmapShader light = new BitmapShader(wall, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                light.setLocalMatrix(scale);
+                post(() -> {
+                    paint.setShader(light);
+                    ready.run();
+                });
+            }, "lights page").start();
+        }
+
+        /** The light turns into this one within some milliseconds, and then breathes slowly or stands still. */
+        void show(int[] colours, float strength, int duration, boolean breathes) {
+            if (paint.getShader() == null) return;   // not ready yet
+            float[] light = new float[9];
+            for (int i = 0; i < 9; i++) light[i] = (colours[i / 3] >> 16 - i % 3 * 8 & 255) / 255f * strength;
+            if (!Arrays.equals(light, to) || breathes != this.breathes) {
+                from = now.clone();
+                to = light;
+                since = SystemClock.uptimeMillis();
+                this.duration = duration;
+                this.breathes = breathes;
+            }
+            stop();
+            step();
+        }
+
+        void stop() {
+            removeCallbacks(step);
+        }
+
+        private void step() {
+            long passed = SystemClock.uptimeMillis() - since;
+            float done = passed < duration ? (float) passed / duration : 1;
+            float breath = breathes ? 0.86f + 0.14f * (float) Math.cos(2 * Math.PI * passed / BREATH_MS) : 1;
+            float[] matrix = new float[20];
+            matrix[18] = 1;
+            for (int i = 0; i < 9; i++) {
+                matrix[i % 3 * 5 + i / 3] = now[i] = (from[i] + (to[i] - from[i]) * done) * breath;
+            }
+            paint.setColorFilter(new ColorMatrixColorFilter(matrix));
+            invalidate();
+            if (done < 1 || breathes) postDelayed(step, FRAME_MS);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (paint.getShader() != null) canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        }
+    }
+
+    // ---- plain functions (LightsPageTest) ---------------------------------------------------------
+
+    /** The look before (-1) or after (1) this one, round and round. A name that is not among them counts as the first. */
+    static Look next(Look[] looks, String now, int by) {
+        int at = 0;
+        for (int i = 0; i < looks.length; i++) if (looks[i].key.equals(now)) at = i;
+        return looks[(at + by + looks.length) % looks.length];
+    }
+
+    /** Ten more or ten less, from 10 to 100. round: after 100 comes 10. */
+    static int percent(int now, int by, boolean round) {
+        int next = (now / 10 + by) * 10;
+        return round && next > 100 ? 10 : Math.max(10, Math.min(100, next));
+    }
+
+    /** The same colours, the strongest one as bright as it can be: how bright the lights are is another row. */
+    static int[] full(int[] colours) {
+        int most = 1;
+        for (int c : colours) most = Math.max(most, Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)));
+        int[] out = new int[3];
+        for (int i = 0; i < 9; i++) out[i / 3] = out[i / 3] << 8 | (colours[i / 3] >> 16 - i % 3 * 8 & 255) * 255 / most;
+        return out;
+    }
+
+    /**
+     * The light of a strip along the four edges of a TV, on a wall behind it (gap away): for each cell how much of the
+     * left colour (as red), of the middle one (green) and of the right one (blue). Along the top and the bottom one
+     * colour runs into the next.
+     */
+    static int[] wall(int width, int height, float left, float top, float right, float bottom, float gap) {
+        int[] out = new int[width * height];
+        double middle = (left + right) / 2, near = gap * gap;
+        for (int i = 0; i < out.length; i++) {
+            double x = i % width + 0.5, y = i / width + 0.5;
+            double l = lamps(near + (x - left) * (x - left), top - y, bottom - y), m = 0;
+            double r = lamps(near + (x - right) * (x - right), top - y, bottom - y);
+            for (int edge = 0; edge < 2; edge++) {
+                double far = edge == 0 ? y - top : y - bottom, s = near + far * far;
+                double half = lamps(s, left - x, middle - x), towards = rising(s, left - x, middle - x, half);
+                l += half - towards;
+                m += towards;
+                half = lamps(s, middle - x, right - x);
+                towards = rising(s, middle - x, right - x, half);
+                m += half - towards;
+                r += towards;
+            }
+            // 1 at the strip itself. Then as the eye sees it: near the strip even more light makes little difference. The
+            // choices at the right stay in the dark.
+            double all = l + m + r, light = near / 2 * all;
+            light = Math.min(1, 6 * light / (1 + 5 * light)) * (1 - Math.pow(x / width, 6)) * 255 / all;
+            out[i] = 0xFF000000 | (int) (l * light + 0.5) << 16 | (int) (m * light + 0.5) << 8 | (int) (r * light + 0.5);
+        }
+        return out;
+    }
+
+    /** The light of a row of lamps from a to b, seen from 0. Each one gives 1 / distance³; s: the square of how far
+     *  away the row passes. */
+    private static double lamps(double s, double a, double b) {
+        return (b / Math.sqrt(s + b * b) - a / Math.sqrt(s + a * a)) / s;
+    }
+
+    /** The same when the lamps get brighter from a (dark) to b (full). all: lamps(s, a, b). */
+    private static double rising(double s, double a, double b, double all) {
+        return (1 / Math.sqrt(s + a * a) - 1 / Math.sqrt(s + b * b) - a * all) / (b - a);
+    }
+}

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Lights" (LightsActivity): the page for the lights behind the TV. -->
+<resources>
+    <string name="lightspage_title">Lights</string>
+    <string name="lightspage_searching">Looking for the lights…</string>
+    <string name="lightspage_none">No lights found. Check that they have power and use the same Wi-Fi as the TV.</string>
+
+    <!-- The rows: a name, and for some of them a quiet line that says more about it. -->
+    <string name="lightspage_on">Lights</string>
+    <string name="lightspage_on_about">By day they stay dark until you switch them off and on again.</string>
+    <string name="lightspage_brightness">Brightness</string>
+    <string name="lightspage_brightness_about">Less is easier on the eyes at night.</string>
+    <string name="lightspage_home">Home screen</string>
+    <string name="lightspage_home_about">Home screen and screen saver</string>
+    <string name="lightspage_tv">Normal TV</string>
+    <string name="lightspage_tv_about">Television over HDMI</string>
+    <string name="lightspage_games">Games</string>
+    <string name="lightspage_games_about">The game console</string>
+    <string name="lightspage_youtube">YouTube</string>
+    <string name="lightspage_youtube_about">Videos on YouTube</string>
+    <string name="lightspage_music">Music</string>
+    <string name="lightspage_music_about">Songs and radio</string>
+    <string name="lightspage_films">Films</string>
+    <string name="lightspage_films_about">Netflix, Prime Video, Apple TV, HBO Max and your own films</string>
+    <string name="lightspage_dark_only">Only after dark</string>
+    <string name="lightspage_dark_only_about">Switched on by hand here, they shine until the TV goes to sleep.</string>
+    <string name="lightspage_app">Open the WLED app</string>
+
+    <!-- What the lights can do. -->
+    <string name="lightspage_picture">Colours of the picture</string>
+    <string name="lightspage_sound">Moves with the sound</string>
+    <string name="lightspage_calm">Calm colours</string>
+    <string name="lightspage_white">Soft white</string>
+    <!-- %1$d is the brightness, 10 to 100. -->
+    <string name="lightspage_percent">%1$d%%</string>
+
+    <!-- What the selected row does, in one short line. -->
+    <string name="lightspage_on_says">The lights go off by themselves when the TV goes to sleep.</string>
+    <string name="lightspage_off_says">The lights are off. OK switches them on.</string>
+    <string name="lightspage_brightness_says">How bright the lights shine.</string>
+    <string name="lightspage_picture_says">The lights take the colours of the picture.</string>
+    <string name="lightspage_sound_says">The lights move with the sound. They have a microphone.</string>
+    <!-- Normal TV, games and films. -->
+    <string name="lightspage_sound_only_says">No app can see this picture, so the lights follow the sound. They have a microphone.</string>
+    <string name="lightspage_calm_says">Soft colours that change slowly.</string>
+    <string name="lightspage_white_says">A soft white light that stands still.</string>
+    <string name="lightspage_dark_says">The lights stay dark.</string>
+    <string name="lightspage_dark_only_says">The lights shine from 17:30 to 6:30.</string>
+    <string name="lightspage_always_says">The lights shine at any time of the day.</string>
+    <string name="lightspage_app_says">The app of the lights, with all their settings.</string>
+
+    <!-- A row of the page: the frame that shows the selected one glides behind them, so they have no background. -->
+    <style name="LightsRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+    <style name="LightsLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">@string/font_regular</item>
+    </style>
+    <!-- Between the two arrows of the frame. -->
+    <style name="LightsValue" parent="LightsLabel">
+        <item name="android:layout_width">256dp</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@drawable/lights_text</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+    </style>
+</resources>

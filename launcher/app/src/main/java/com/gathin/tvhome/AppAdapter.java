@@ -81,12 +81,23 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         int ambient;
         /** uniform_tiles card fill, top and bottom colour; null until sampled from the icon. */
         int[] backdrop;
+        /** What dock_apps and shelf_feeds call it: its package, or the kind of thing on an HDMI socket (HdmiTiles). */
+        final String place;
+        /** The HDMI socket it opens, or null for an app. */
+        final String inputId;
 
         Entry(String label, ComponentName component, Drawable banner, Drawable icon) {
             this(APP, label, component, banner, icon, null, 0);
         }
 
         Entry(int kind, String label, ComponentName component, Drawable banner, Drawable icon, String caption, int accent) {
+            this(kind, label, component, banner, icon, caption, accent, component.getPackageName(), null);
+        }
+
+        private Entry(int kind, String label, ComponentName component, Drawable banner, Drawable icon, String caption, int accent,
+                      String place, String inputId) {
+            this.place = place;
+            this.inputId = inputId;
             this.kind = kind;
             this.label = label;
             this.component = component;
@@ -191,6 +202,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final float restNameAlpha;
     /** cinematic_home: only then does a launch record the last-opened app the shelf uses. */
     private final boolean cinematic;
+    /** The tile of the owner's own films (VideosActivity) in dock_apps and shelf_feeds. */
+    static final String FILMS = "films";
+    /** config.xml input_sources: inputs that are never offered. */
+    private final List<String> inputSources;
+    private String sockets = "";
     /** Dock order (config.xml dock_apps, or a theme's config.json). */
     private final List<String> favourites;
     /** Grid apps fill the dock slots dock_apps leaves free (config.xml, fill_dock). */
@@ -228,6 +244,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.listener = listener;
         this.dockSize = dockSize;
         this.favourites = cfg.dockApps;
+        this.inputSources = cfg.inputSources;
         this.fillDock = cfg.fillDock;
         this.hidden = new HashSet<>(cfg.hiddenApps);
         this.libraryPreload = new HashSet<>(cfg.libraryApps);
@@ -296,8 +313,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (card != null && !card.component.equals(component)) continue;   // the card stands in for this tile
             // Same cleaner as the card prompt: an app label with a bidi override or line separator must not
             // redraw the tile name as something else (#117).
-            String label = card != null ? card.label : Cards.cleanLabel(
-                    appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm)), pkg);
+            String label = card != null ? card.label : Cards.cleanLabel(HdmiTiles.name(ctx, pkg,
+                    appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm))), pkg);
             if (!seen.add(pkg + '\n' + label)) continue;
             Drawable banner = null;
             // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
@@ -314,17 +331,22 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 fresh.add(new Entry(label, component, banner, icon));
             }
         }
-        // A dock_apps name that is no app but opens an input (launch_actions, "ps5=input:...") is a tile of its own.
-        for (String name : favourites) {
-            if (LaunchActions.inputId(launchActions.get(name)) == null || tvPackages.contains(name)) continue;
-            fresh.add(new Entry(appLabels.getOrDefault(name, name), new ComponentName(name, "input"),
-                    bundledBanner(appBanners.get(name)), null));
+        List<HdmiTiles.Socket> plugs = HdmiTiles.find(ctx, inputSources);
+        sockets = plugs.toString();
+        for (HdmiTiles.Socket s : plugs) {
+            Drawable banner = bundledBanner(HdmiTiles.banner(s.name));
+            fresh.add(new Entry(Entry.APP, s.name, new ComponentName(s.key, "input"), banner,
+                    banner == null ? ctx.getDrawable(R.drawable.ic_input) : null, null, 0, s.place, s.id));
+        }
+        if (!removed.contains(FILMS)) {
+            fresh.add(new Entry(HdmiTiles.name(ctx, FILMS, ctx.getString(R.string.films_tile)), new ComponentName(FILMS, "page"),
+                    null, ctx.getDrawable(R.drawable.ic_films)));
         }
         Collections.sort(fresh, (a, b) -> {
             // The owner's own order first; tiles it does not know (new installs) follow by the rule below.
             int saved = Order.compare(savedRanks, a.component.flattenToShortString(), b.component.flattenToShortString());
             if (saved != 0) return saved;
-            int fa = favourites.indexOf(a.pkg), fb = favourites.indexOf(b.pkg);
+            int fa = favourites.indexOf(a.place), fb = favourites.indexOf(b.place);
             if (fa >= 0 || fb >= 0) {
                 if (fa < 0) return 1;
                 if (fb < 0) return -1;
@@ -536,6 +558,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
+        if (e.inputId != null) {
+            listener.onOpenInput(e.inputId);
+            return;
+        }
+        if (e.pkg.equals(FILMS)) {
+            ctx.startActivity(new Intent(ctx, VideosActivity.class));
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_MAIN)
                 .setComponent(e.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -598,7 +628,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * the owner moved into the dock stays there (#499); else a dock_apps entry.
      */
     private boolean isDocked(Entry e) {
-        if (savedDocked < 0) return favourites.contains(e.pkg);
+        if (savedDocked < 0) return favourites.contains(e.place);
         Integer rank = savedRanks.get(e.component.flattenToShortString());
         return rank != null && rank < savedDocked;
     }
@@ -670,6 +700,28 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     String packageAt(int position) {
         return position >= 0 && position < items.size() ? items.get(position).pkg : null;
+    }
+
+    /** The HDMI sockets that have a tile, with their names: another text means that the tiles are out of date. */
+    String sockets() {
+        return sockets;
+    }
+
+    /** What hangs on this input (HdmiTiles.TELEVISION, GAMES or the socket's own key), or null when it has no tile. */
+    String placeOf(String inputId) {
+        for (Entry e : items) if (inputId.equals(e.inputId)) return e.place;
+        return null;
+    }
+
+    /** What the shelf calls this tile (shelf_feeds). */
+    String placeAt(int position) {
+        return position >= 0 && position < items.size() ? items.get(position).place : null;
+    }
+
+    /** An installed app, and not an HDMI socket or a page of this launcher. */
+    boolean isAppAt(int position) {
+        Entry e = position >= 0 && position < items.size() ? items.get(position) : null;
+        return e != null && e.inputId == null && !e.pkg.equals(FILMS) && !e.pkg.equals(ctx.getPackageName());
     }
 
     float focusScale() {

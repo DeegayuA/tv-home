@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "My videos" (VideosActivity): the films in the TV's own memory, and the screen that shows how to add some. -->
+<resources>
+    <string name="videos_title">My videos</string>
+    <string name="videos_hint">Press OK to play. Hold OK for more choices, such as Delete.</string>
+    <!-- %1$s is a size, "15 GB". -->
+    <string name="videos_free">%1$s free</string>
+    <string name="videos_add">Add videos</string>
+    <string name="videos_add_note">From a phone or a computer</string>
+    <string name="videos_empty">No videos here yet</string>
+    <string name="videos_empty_help">Press OK on “Add videos”. The next screen shows how to send a video from your phone or computer to this TV.</string>
+    <string name="videos_hours">%1$d h %2$d min</string>
+    <string name="videos_minutes">%1$d min</string>
+    <string name="videos_seconds">%1$d s</string>
+
+    <!-- The small panel of one video. -->
+    <string name="videos_play">Play</string>
+    <string name="videos_play_vlc">Play with VLC</string>
+    <string name="videos_delete">Delete</string>
+    <!-- %1$s is the video, %2$s its size, "4.2 GB". -->
+    <string name="videos_delete_ask">Delete “%1$s”? This frees %2$s.</string>
+    <string name="videos_not_deleted">This video could not be deleted</string>
+    <string name="videos_no_player">No app on this TV can play this video</string>
+
+    <!-- The screen that shows how to add videos. The address of the TV stands below step 2. -->
+    <string name="videos_add_hint">Press Back when you are done.</string>
+    <string name="videos_code_picture">Code for the phone\'s camera</string>
+    <string name="videos_step_1">Connect your phone or computer to your home Wi-Fi.</string>
+    <string name="videos_step_2">Point your phone\'s camera at the code, or open this address in Chrome or Safari:</string>
+    <string name="videos_step_3">Choose your videos. Keep this screen open until it says Done.</string>
+    <string name="videos_waiting">Waiting for videos…</string>
+    <!-- %1$s is the video, %2$s how much of it has arrived, "1.2 GB". -->
+    <string name="videos_arriving">%1$s: %2$s so far</string>
+    <string name="videos_done">%1$s: Done</string>
+    <string name="videos_no_network">This TV is not connected to your home network. Turn on the Wi-Fi or plug in the network cable. The address then appears here by itself.</string>
+    <string name="videos_add_failed">Adding videos does not work at the moment. Press Back and try again.</string>
+</resources>

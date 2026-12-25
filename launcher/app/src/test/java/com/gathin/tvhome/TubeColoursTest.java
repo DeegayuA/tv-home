@@ -1,0 +1,150 @@
+package com.gathin.tvhome;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Map;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class TubeColoursTest {
+    /** As two pages said it in December 2026: a trailer of 31 seconds and an episode of 17 minutes. */
+    private static final String TRAILER = "https://i.ytimg.com/sb/P3ZLKSosBAI/storyboard3_L$L/$N.jpg"
+            + "?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjlvavZBg=="
+            + "|48#27#100#10#10#0#default#rs$AOn4CLB6U-U4hUKhMv2GFL378IPmDX_mBQ"
+            + "|80#45#32#10#10#1000#M$M#rs$AOn4CLDZwxtYTCOc8xPEF5HpXp0Gjr7BVg"
+            + "|160#90#32#5#5#1000#M$M#rs$AOn4CLBaKkyh-lZrvcPH2haO6gzc-mw6rQ"
+            + "|320#180#32#3#3#1000#M$M#rs$AOn4CLD4DATV2sKNGfNPlUf5lxX9zaX4Pg";
+    private static final String EPISODE = "https://i.ytimg.com/sb/hPEGoea31Lc/storyboard3_L$L/$N.jpg"
+            + "?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgi1wbTZBg=="
+            + "|48#27#100#10#10#0#default#rs$AOn4CLCuTk-CNgXUX-ZGabDji_ppHT1xXw"
+            + "|80#45#105#10#10#10000#M$M#rs$AOn4CLBoxiUjWsH4C0QbWFgb4-36CtQZOw"
+            + "|160#90#105#5#5#10000#M$M#rs$AOn4CLDQTYIIzEIoU8mPv1dyXHtIHBVN0w"
+            + "|320#180#105#3#3#10000#M$M#rs$AOn4CLAm_Y2T0NFTsvtN3ODPnktSarP_zA";
+
+    @Test public void findsTheSheetsOfAVideo() {
+        TubeColours.Story trailer = TubeColours.Story.of(TRAILER), episode = TubeColours.Story.of(EPISODE);
+        assertEquals("https://i.ytimg.com/sb/P3ZLKSosBAI/storyboard3_L1/M0.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjlvavZBg=="
+                + "&sigh=rs$AOn4CLDZwxtYTCOc8xPEF5HpXp0Gjr7BVg", trailer.address(0));
+        assertEquals("https://i.ytimg.com/sb/hPEGoea31Lc/storyboard3_L1/M1.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgi1wbTZBg=="
+                + "&sigh=rs$AOn4CLBoxiUjWsH4C0QbWFgb4-36CtQZOw", episode.address(1));
+        assertEquals(32, trailer.count);
+        assertEquals(105, episode.count);
+        assertEquals(0, episode.sheet(99));   // ten rows of ten
+        assertEquals(1, episode.sheet(100));
+    }
+
+    /** Picture n was taken after n times 1 or 10 seconds, so in the middle between two of them the next one is nearer. */
+    @Test public void theNearestPicture() {
+        TubeColours.Story trailer = TubeColours.Story.of(TRAILER), episode = TubeColours.Story.of(EPISODE);
+        assertEquals(0, trailer.at(0));
+        assertEquals(0, trailer.at(499));
+        assertEquals(1, trailer.at(500));
+        assertEquals(31, trailer.at(30_882));
+        assertEquals(31, trailer.at(99_999));
+        assertEquals(0, episode.at(4_999));
+        assertEquals(1, episode.at(5_000));
+        assertEquals(12, episode.at(124_999));
+        assertEquals(104, episode.at(1_037_142));
+        for (int i = 1; i < episode.count; i++) {
+            assertEquals(i, episode.at(episode.from(i)));
+            assertEquals(i - 1, episode.at(episode.from(i) - 1));
+        }
+    }
+
+    @Test public void anAdvertisementUnderTheSameTitleDoesNotFit() {
+        TubeColours.Story episode = TubeColours.Story.of(EPISODE);
+        assertTrue(episode.fits(1_037_142));
+        assertFalse(episode.fits(15_000));
+        assertTrue(episode.fits(0));   // the app does not say how long it is
+        assertTrue(TubeColours.Story.of(TRAILER).fits(30_882));
+    }
+
+    /** Live, an old video, or a page that has changed: nothing to find in it, and no crash. */
+    @Test public void aPageWithoutSuchPictures() {
+        for (String spec : new String[]{null, "", "|", "https://x/$L/$N", "https://x/$L/$N|48#27#100#10#10#0#default#s",
+                "https://x/$L|80#45#32#10#10", "https://x/$L|80#45#many#10#10#1000#M$M#s", "https://x/$L|80#45#32#0#10#1000#M$M#s"}) {
+            TubeColours.Story story = TubeColours.Story.of(spec);
+            assertEquals(1, story.count);
+            assertEquals(0, story.at(500_000));
+            assertFalse(story.fits(500_000));   // so the cover is taken
+            assertNull(story.colours(0));
+        }
+    }
+
+    @Test public void theSameTitle() {
+        assertEquals(TubeColours.key("Werwulf Featurette - Journey Through Hell (2026)"),
+                TubeColours.key(" werwulf  Featurette\u00A0-\nJourney through HELL (2026)\u200B"));
+        assertEquals(TubeColours.key("\u0DC1\u0DCA\u200D\u0DBB\u0DD3 | Episode 45"), TubeColours.key("\u0DC1\u0DCA\u0DBB\u0DD3 | episode 45"));
+        assertNotEquals(TubeColours.key("Jahuta | Episode 255"), TubeColours.key("Jahuta | Episode 256"));
+        assertNotEquals(TubeColours.key("Part 1/2"), TubeColours.key("Part 12"));
+    }
+
+    /** Videos in the answer to a search, in the three forms that YouTube has used (shortened). */
+    private static final String ANSWER = "{\"contents\":["
+            + "{\"videoWithContextRenderer\":{\"headline\":{\"runs\":[{\"text\":\"The \\\"Big\\\" One \\u0026 Co | Trailer 2\"}]},"
+            + "\"lengthText\":{\"runs\":[{\"text\":\"2:31\"}]},\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"aaaaaaaaaa1\"}}}},"
+            + "{\"compactPlaylistRenderer\":{\"title\":{\"runs\":[{\"text\":\"The \\\"Big\\\" One \\u0026 Co | Trailer\"}]}}},"
+            + "{\"compactVideoRenderer\":{\"videoId\":\"aaaaaaaaaa2\",\"title\":{\"runs\":[{\"text\":\"The \\\"Big\\\" One \\u0026 Co | Trailer\"}]},"
+            + "\"lengthText\":{\"runs\":[{\"text\":\"1:02:31\"}]}}},"
+            + "{\"lockupViewModel\":{\"contentImage\":{\"badge\":{\"text\":\"2:31\"}},\"metadata\":{\"lockupMetadataViewModel\":"
+            + "{\"title\":{\"content\":\"The \\\"BIG\\\" One \\u0026 Co  | Trailer\"}}},\"contentId\":\"aaaaaaaaaa3\"}},"
+            + "{\"videoWithContextRenderer\":{\"headline\":{\"runs\":[{\"text\":\"The \\\"Big\\\" One \\u0026 Co | Trailer\"}]},"
+            + "\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"aaaaaaaaaa4\"}}}}]}";   // live: no length
+
+    @Test public void theVideoWithTheSameTitleAndLength() {
+        Map<String, Long> found = TubeColours.found(ANSWER, "The \"Big\" One & Co | Trailer");
+        assertEquals(Arrays.asList("aaaaaaaaaa2", "aaaaaaaaaa3"), new ArrayList<>(found.keySet()));
+        assertEquals("aaaaaaaaaa3", TubeColours.choose(found, 151_480));
+        assertEquals("aaaaaaaaaa3", TubeColours.choose(found, 154_000));
+        assertEquals("aaaaaaaaaa2", TubeColours.choose(found, 3_750_900));
+        assertNull(TubeColours.choose(found, 154_001));
+        assertNull(TubeColours.choose(found, 0));
+        assertEquals("aaaaaaaaaa1", TubeColours.choose(TubeColours.found(ANSWER, "The \"Big\" One & Co | Trailer 2"), 151_000));
+    }
+
+    @Test public void neverGuesses() {
+        assertTrue(TubeColours.found(ANSWER, "The Big One").isEmpty());
+        for (String answer : new String[]{"", "{}", "<html>503</html>", "\"lockupViewModel\":{\"title\":", "\"lockupViewModel\":"}) {
+            assertTrue(TubeColours.found(answer, "").isEmpty());
+        }
+        assertNull(TubeColours.choose(Collections.emptyMap(), 151_000));
+    }
+
+    /** A line that delivers only a few bytes at a time. */
+    private static InputStream slow(String text, int atOnce) {
+        return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)) {
+            @Override public synchronized int read(byte[] to, int off, int len) {
+                return super.read(to, off, Math.min(len, atOnce));
+            }
+        };
+    }
+
+    @Test public void findsThePartWhereverThePageIsCut() throws IOException {
+        String mark = "\"part\":{\"spec\":\"", wanted = "https://i/$L|80#45", rest = "\",\"end\":\"\"}";
+        String page = "\u0DC1 \"part\",\"part\":{\"spec\":0},\"par" + mark + wanted + rest + mark + "another" + rest;
+        for (int atOnce = 1; atOnce <= page.length(); atOnce++) {
+            assertEquals("pieces of " + atOnce, wanted, TubeColours.between(slow(page, atOnce), mark, "\""));
+            assertNull(TubeColours.between(slow(page.replace(mark, "\"part\":{\"other\":\""), atOnce), mark, "\""));
+            assertNull(TubeColours.between(slow(mark + wanted, atOnce), mark, "\""));   // the line broke off
+        }
+    }
+
+    @Test public void readsNoFurtherThanItHasTo() throws IOException {
+        InputStream page = slow("[from]it[to]" + String.join("", Collections.nCopies(1000, "0123456789")), 100);
+        assertEquals("it", TubeColours.between(page, "[from]", "[to]"));
+        assertEquals(12 + 10_000 - 100, page.available());
+    }
+
+    @Test public void leavesOutWhatNobodySees() {
+        int[] a = {0x804020, 0x000000, 0xFFFFFF};
+        assertFalse(TubeColours.differ(a, a));
+        assertFalse(TubeColours.differ(a, new int[]{0x903010, 0x101010, 0xEFEFEF}));
+        assertTrue(TubeColours.differ(a, new int[]{0x804020, 0x000000, 0xFFFFEE}));
+        assertTrue(TubeColours.differ(a, new int[]{0x914020, 0x000000, 0xFFFFFF}));
+    }
+}

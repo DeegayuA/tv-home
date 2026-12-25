@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All episodes of one teledrama (EpisodesActivity): its name and the months on the left, the episodes on the right. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <!-- The rows of the months stand out by 14dp on both sides of the texts, so that the selected one has a border. -->
+    <LinearLayout
+        android:layout_width="224dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="42dp"
+        android:orientation="vertical"
+        android:paddingTop="26dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:id="@+id/episodesName"
+            android:layout_width="210dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="0.94"
+            android:textColor="#FFFFFFFF"
+            android:textSize="34sp"
+            android:fontFamily="@string/font_light"
+            android:letterSpacing="-0.02"
+            android:includeFontPadding="false" />
+
+        <!-- The same name in Sinhala, when the titles have it. -->
+        <TextView
+            android:id="@+id/episodesLocalName"
+            android:layout_width="210dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_marginTop="6dp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textColor="#CCFFFFFF"
+            android:textSize="17sp"
+            android:fontFamily="@string/font_regular"
+            android:includeFontPadding="false" />
+
+        <!-- The channel, and how many episodes there are. -->
+        <TextView
+            android:id="@+id/episodesAbout"
+            android:layout_width="210dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_marginTop="8dp"
+            android:maxLines="3"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#B3FFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_regular"
+            android:includeFontPadding="false" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="16dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/episodesMonths"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingBottom="16dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:scrollbars="none" />
+
+            <!-- More months below: they fade out. The last one stands above this. -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:layout_gravity="bottom"
+                android:rotation="180"
+                android:background="@drawable/video_fade" />
+        </FrameLayout>
+
+        <!-- "Loading older episodes…", or why some are missing. Its line is always kept free, so nothing jumps. -->
+        <TextView
+            android:id="@+id/episodesNote"
+            android:layout_width="210dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:maxLines="4"
+            android:textColor="#99FFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_regular"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <!-- As wide as three cards (item_episode). It must not clip, so that the selected card can grow. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/episodesGrid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="280dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="48dp"
+        android:paddingTop="36dp"
+        android:paddingBottom="28dp"
+        android:clipToPadding="false"
+        android:clipChildren="false"
+        android:overScrollMode="never"
+        android:scrollbars="none" />
+
+    <!-- The rows fade out as they leave at the top. Lower than the empty space above the first row. -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginStart="280dp"
+        android:background="@drawable/video_fade" />
+
+    <!-- No episode to show: why. -->
+    <TextView
+        android:id="@+id/episodesEmpty"
+        android:layout_width="560dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="296dp"
+        android:layout_marginTop="36dp"
+        android:lineSpacingExtra="6dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="24sp"
+        android:fontFamily="@string/font_regular"
+        android:includeFontPadding="false"
+        android:visibility="gone" />
+</FrameLayout>

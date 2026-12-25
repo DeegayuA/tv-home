@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M9,17.25V6.25L19,4.25V15.25M9,17.25A2.5,2.5 0,1 1,4 17.25A2.5,2.5 0,1 1,9 17.25ZM19,15.25A2.5,2.5 0,1 1,14 15.25A2.5,2.5 0,1 1,19 15.25Z" />
+</vector>

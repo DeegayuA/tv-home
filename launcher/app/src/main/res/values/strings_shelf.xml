@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The line under the title above the first row (Shelf). -->
+    <!-- %1$s is a country, or shelf_the_world. %%d stays: the place in the list comes later. -->
+    <string name="shelf_film">Film  ·  No. %%d in %1$s</string>
+    <string name="shelf_series">Series  ·  No. %%d in %1$s</string>
+    <string name="shelf_the_world">the world</string>
+    <!-- %1$s is a YouTube channel that is watched often. -->
+    <string name="shelf_new_from">New from %1$s</string>
+    <string name="shelf_continue">Continue watching</string>
+    <!-- %1$s is the line that would stand there otherwise. -->
+    <string name="shelf_for_you">For you  ·  %1$s</string>
+</resources>

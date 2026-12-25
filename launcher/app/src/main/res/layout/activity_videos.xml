@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "My videos" (VideosActivity). Below the title either the films or the screen that shows how to add some. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FF000000">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="56dp"
+        android:paddingEnd="56dp"
+        android:paddingTop="28dp">
+
+        <TextView
+            android:id="@+id/videosTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/videos_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="40sp"
+            android:fontFamily="@string/font_light"
+            android:letterSpacing="-0.02"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/videosFree"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignBaseline="@id/videosTitle"
+            android:textColor="#E6FFFFFF"
+            android:textSize="18sp"
+            android:fontFamily="@string/font_regular" />
+
+        <TextView
+            android:id="@+id/videosHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/videosTitle"
+            android:layout_marginStart="2dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/videos_hint"
+            android:textColor="#B3FFFFFF"
+            android:textSize="17sp"
+            android:fontFamily="@string/font_regular" />
+    </RelativeLayout>
+
+    <!-- The wrapper clips under the title; the grid itself must not clip, so that the selected card can grow. -->
+    <FrameLayout
+        android:id="@+id/videosList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/videosGrid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="48dp"
+            android:paddingEnd="48dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="28dp"
+            android:clipToPadding="false"
+            android:clipChildren="false"
+            android:overScrollMode="never"
+            android:scrollbars="none" />
+
+        <!-- Not as high as the empty space above the first row, so it never lies on the selected card. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:background="@drawable/video_fade" />
+
+        <!-- Beside the first card, "Add videos". -->
+        <LinearLayout
+            android:id="@+id/videosEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="296dp"
+            android:layout_marginEnd="160dp"
+            android:layout_marginTop="30dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/videos_empty"
+                android:textColor="#FFFFFFFF"
+                android:textSize="26sp"
+                android:fontFamily="@string/font_regular" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/videos_empty_help"
+                android:textColor="#CCFFFFFF"
+                android:textSize="19sp"
+                android:fontFamily="@string/font_regular" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- How to add videos. keepScreenOn: a film can take longer to arrive than the TV waits with its screensaver. -->
+    <FrameLayout
+        android:id="@+id/videosAdd"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginStart="56dp"
+        android:layout_marginEnd="56dp"
+        android:keepScreenOn="true"
+        android:visibility="gone">
+
+        <!-- No network, or no server: said here instead of the steps. -->
+        <TextView
+            android:id="@+id/videosProblem"
+            android:layout_width="620dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:lineSpacingExtra="6dp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="24sp"
+            android:fontFamily="@string/font_regular"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/videosHow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:paddingTop="36dp"
+            android:paddingBottom="28dp"
+            android:visibility="invisible">
+
+            <ImageView
+                android:id="@+id/videosCode"
+                android:layout_width="312dp"
+                android:layout_height="312dp"
+                android:background="@drawable/tile_bg"
+                android:backgroundTint="#FFFFFFFF"
+                android:contentDescription="@string/videos_code_picture"
+                android:scaleType="center" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="44dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/pill_bg"
+                        android:gravity="center"
+                        android:text="1"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="17sp"
+                        android:fontFamily="@string/font_medium" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/videos_step_1"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="19sp"
+                        android:fontFamily="@string/font_regular" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/pill_bg"
+                        android:gravity="center"
+                        android:text="2"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="17sp"
+                        android:fontFamily="@string/font_medium" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/videos_step_2"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="19sp"
+                        android:fontFamily="@string/font_regular" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/videosAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="48dp"
+                    android:layout_marginTop="6dp"
+                    android:singleLine="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="28sp"
+                    android:fontFamily="@string/font_medium" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/pill_bg"
+                        android:gravity="center"
+                        android:text="3"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="17sp"
+                        android:fontFamily="@string/font_medium" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/videos_step_3"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="19sp"
+                        android:fontFamily="@string/font_regular" />
+                </LinearLayout>
+
+                <!-- One line per film that is arriving or has arrived; written anew every second. -->
+                <TextView
+                    android:id="@+id/videosArrivals"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginStart="48dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_weight="1"
+                    android:lineSpacingExtra="4dp"
+                    android:textColor="#FF7BE09A"
+                    android:textSize="19sp"
+                    android:fontFamily="@string/font_medium" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

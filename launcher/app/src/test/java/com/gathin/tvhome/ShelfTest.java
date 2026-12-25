@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -105,5 +107,32 @@ public class ShelfTest {
         assertEquals(Shelf.MAX, got.size());
         assertEquals("v30", got.get(0).id);
         assertTrue(Shelf.newest(Collections.emptyList()).isEmpty());
+    }
+
+    /** A tile with a list for these people and two channels. */
+    @Test public void everySeriesOnceWithItsNewestEpisode() {
+        Shelf.Item own = new Shelf.Item("own", "", "app", "Blue Hill", "link", "picture", "note", "");
+        Shelf.Item old = new Shelf.Item("e1", "2026-12-23", "ITN", "Meesha | Episode 113 | ITN");
+        Shelf.Item fresh = new Shelf.Item("e2", "2026-12-24", "ITN", "Meesha | Episode 114 | ITN");
+        Shelf.Item other = new Shelf.Item("e3", "2026-12-25", "TV Derana", "Red River | Episode 7");
+        Map<String, List<Shelf.Item>> lists = new LinkedHashMap<>();
+        lists.put("UULFone", Arrays.asList(old, fresh));
+        lists.put("own", Arrays.asList(own, own));
+        lists.put("UULFtwo", Collections.singletonList(other));
+        assertEquals(Arrays.asList(own, other, fresh), Shelf.row(lists));
+        assertTrue(Shelf.isEpisode(fresh));
+        assertFalse(Shelf.isEpisode(own));
+        assertFalse(Shelf.isEpisode(new Shelf.Item("t", "", "Netflix", "Episodes of a life | Official Trailer")));
+    }
+
+    @Test public void aLineOfTheFileGivesTheSameItemBack() {
+        Shelf.Item film = new Shelf.Item("nf1", "", "Netflix films", "Red River", "https://a.example/1", "https://a.example/1.jpg", "No. 1", "A river, red");
+        Shelf.Item back = Shelf.Item.of(film.line().trim());
+        assertEquals(film, back);
+        assertEquals(film.line(), back.line());
+        Shelf.Item video = Shelf.Item.of("5D3dPrhEoxs\t2026-12-24T16:00:00Z\tITN\tMeesha | Episode 114 | ITN");   // from an older version
+        assertEquals("Meesha", video.name);
+        assertEquals("Episode 114  \u00B7  ITN", video.note);
+        assertNull(Shelf.Item.of("half a li"));
     }
 }

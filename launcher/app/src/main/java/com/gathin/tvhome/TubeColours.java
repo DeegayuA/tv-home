@@ -1,0 +1,459 @@
+package com.gathin.tvhome;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Process;
+import android.os.SystemClock;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The colours of the YouTube video that plays, moment by moment, for the lights behind the TV. No app can see the
+ * picture of a film on this TV. But the public page of every video names small pictures of it, the ones that show up
+ * over the seek bar: a hundred on a sheet of 10 to 70 KB, one for every 1 to 10 seconds. With the play position
+ * (NowPlaying) they tell what is on the screen now. Of a sheet only the colours are kept.
+ *
+ * A video without such pictures, and any other app, gives the colours of its cover. Only titles that YouTube itself
+ * plays are ever sent to YouTube.
+ *
+ * All methods are for the main thread and return at once. One background thread asks and reckons; after stop() there
+ * is none, and no timer.
+ */
+final class TubeColours {
+    private static final String YOUTUBE = "com.google.android.youtube.tv";
+    /** The questions of YouTube's own page for phones: its answers are half as large as those of the big page. */
+    private static final String SEARCH = "https://m.youtube.com/youtubei/v1/search?prettyPrint=false";
+    private static final String QUESTION = "{\"context\":{\"client\":{\"clientName\":\"MWEB\","
+            + "\"clientVersion\":\"2.20261201.00.00\",\"hl\":\"en\"}},\"query\":%s}";
+    private static final String PAGE = "https://m.youtube.com/watch?hl=en&v=";
+    private static final String PICTURES = "\"playerStoryboardSpecRenderer\":{\"spec\":\"";
+    private static final int MAX_BYTES = 1024 * 1024;
+
+    /** A video that has just begun has the TV and the network to itself, and one that is skipped is never asked for. */
+    private static final long SETTLE_MS = 1_000L;
+    /** The lights blend into the next colours, so they start a little before the picture. */
+    private static final long EARLY_MS = 300L;
+    /** The next sheet is there before it is needed. */
+    private static final long AHEAD_MS = 20_000L;
+    /** One change a second at most. A timer is never quite on time, so a little less counts as a second too. */
+    private static final long SECOND_MS = 1_000L, NEARLY_MS = 950L;
+    /** After this time without a connection it is tried again. */
+    private static final long AGAIN_MS = 10_000L;
+    /** A smaller step than this, out of 255, nobody sees on a wall. */
+    private static final int SEEN = 16;
+
+    /** One video in the answer to a search. The page has changed the name of this part more than once. */
+    private static final Pattern RESULT = Pattern.compile(
+            "\"(?:videoWithContextRenderer|compactVideoRenderer|lockupViewModel)\":");
+    private static final Pattern ID = Pattern.compile("\"(?:videoId|contentId)\":\"([\\w-]{11})\""),
+            TITLE = Pattern.compile("\"(?:headline|title)\":\\{(?:\"runs\":\\[\\{)?\"(?:text|simpleText|content)\":"
+                    + "\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\""),
+            LENGTH = Pattern.compile("\"((?:\\d{1,3}:)?\\d{1,3}:\\d\\d)\""),
+            ESCAPE = Pattern.compile("\\\\(?:u([0-9a-fA-F]{4})|(.))"),
+            NOT_SEEN = Pattern.compile("[\\s\\p{Z}\\p{C}]+");
+
+    /** Title and id of the videos that Home has opened. */
+    private static final Map<String, String> OPENED = newest(50);
+
+    /** The small pictures of one video, or only its cover. */
+    static final class Story {
+        /** The address of a sheet, $M is its number. null: there is only the cover, or not even that. */
+        private final String address;
+        private final Bitmap art;
+        private final int width, height, onSheet;
+        final int count;
+        /** Picture n shows the video after n times this, in ms. */
+        private final long interval;
+        /** For each sheet the three colours of every picture on it. No pictures: the sheet was refused. */
+        private final Map<Integer, int[][]> colours = new HashMap<>();
+
+        /** Only a cover, or null for nothing at all. */
+        Story(Bitmap art) {
+            this.art = art;
+            address = null;
+            width = height = 0;
+            count = onSheet = 1;
+            interval = 1;
+        }
+
+        /** @param f width, height, count, columns, rows, ms from one to the next, name of a sheet, signature */
+        private Story(String address, String[] f) {
+            this.address = address;
+            art = null;
+            width = Integer.parseInt(f[0]);
+            height = Integer.parseInt(f[1]);
+            count = Integer.parseInt(f[2]);
+            onSheet = Integer.parseInt(f[3]) * Integer.parseInt(f[4]);
+            interval = Long.parseLong(f[5]);
+        }
+
+        /** From the text in the page: the address, then one part for each size, from small to large. */
+        static Story of(String spec) {
+            String[] parts = spec == null ? new String[0] : spec.split("\\|");
+            for (int i = 1; i < parts.length; i++) {
+                String[] f = parts[i].split("#");
+                try {   // the first part has a hundred pictures for the whole video, and does not say when
+                    Story story = new Story(parts[0].replace("$L", String.valueOf(i - 1)).replace("$N", f[6]) + "&sigh=" + f[7], f);
+                    if (story.width > 1 && story.height > 1 && story.count > 0 && story.onSheet > 0 && story.interval > 0) return story;
+                } catch (NumberFormatException | ArrayIndexOutOfBoundsException unknown) {   // the page has changed
+                }
+            }
+            return new Story(null);
+        }
+
+        int sheet(int picture) {
+            return picture / onSheet;
+        }
+
+        String address(int sheet) {
+            return address.replace("$M", String.valueOf(sheet));
+        }
+
+        /** The picture that was taken nearest to this moment. */
+        int at(long ms) {
+            return (int) Math.max(0, Math.min(count - 1, (ms + interval / 2) / interval));
+        }
+
+        /** From this moment on it is the nearest one. */
+        long from(int picture) {
+            return picture * interval - interval / 2;
+        }
+
+        /** Whether there are pictures, and of a video as long as this one: not for an advertisement under its title. */
+        boolean fits(long durationMs) {
+            return address != null && (durationMs <= 0
+                    || Math.abs((count - 1) * interval - durationMs) <= interval + durationMs / 10);
+        }
+
+        /** null when they are not there, or not yet. */
+        int[] colours(int picture) {
+            int[][] sheet = colours.get(sheet(picture));
+            return sheet != null && picture % onSheet < sheet.length ? sheet[picture % onSheet] : null;
+        }
+
+        /** The colours of a whole sheet. It is read at half its size: enough for colours, and a quarter of the work. */
+        private int[][] read(byte[] jpeg) {
+            BitmapFactory.Options half = new BitmapFactory.Options();
+            half.inSampleSize = 2;
+            Bitmap sheet = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, half);
+            List<int[]> out = new ArrayList<>();
+            int w = width / 2, h = height / 2;
+            int[] pixels = new int[w * h];
+            for (int top = 0; sheet != null && top / 2 + h <= sheet.getHeight(); top += height) {
+                for (int left = 0; left / 2 + w <= sheet.getWidth(); left += width) {
+                    sheet.getPixels(pixels, 0, w, left / 2, top / 2, w, h);
+                    out.add(LightColors.rich(pixels, w));
+                }
+            }
+            if (sheet != null) sheet.recycle();
+            return out.toArray(new int[0][]);
+        }
+    }
+
+    private final Consumer<int[]> lights;
+    private final Handler main;
+    private final Runnable show = this::show;
+    /** What was found out about the last videos, so that nothing is asked twice: not after an advertisement, and not when
+     *  somebody goes back to the video before. The videos with a title, and their small pictures. */
+    private final Map<String, Map<String, Long>> searched = newest(16);
+    private final Map<String, Story> stories = newest(16);
+    /** What the background thread is working on. */
+    private final Set<Object> busy = new HashSet<>();
+    private ExecutorService worker;   // null after stop()
+    private NowPlaying.Track playing;   // null: paused, or nothing at all
+    private String video = "";
+    /** Before this moment (uptime) nothing is asked about it. */
+    private long settled;
+    /** The cover of what plays. An app may tell a new title still with the cover of the song before. */
+    private Story cover = new Story(null);
+    private int[] shown;
+    private long shownAt = -SECOND_MS;
+
+    /** @param lights gets three colours, left, middle and right, as 0xRRGGBB on the main thread: when the picture has
+     *                changed enough to see it, and when a video goes on after a pause. */
+    TubeColours(Context ctx, Consumer<int[]> lights) {
+        this.lights = lights;
+        main = new Handler(ctx.getMainLooper());
+    }
+
+    /** Home opens this video itself, so it does not have to be searched for. */
+    static void opened(String id, String title) {
+        OPENED.put(key(title), id);
+    }
+
+    /** What plays now, also after every pause and every jump. null or paused: the last colours stay. */
+    void play(NowPlaying.Track track) {
+        main.removeCallbacks(show);
+        if (track == null || !track.playing) {
+            playing = null;
+            return;
+        }
+        if (playing == null) shown = null;   // meanwhile the lights may have had the colours of something else
+        playing = track;
+        if (worker == null) {
+            worker = Executors.newSingleThreadExecutor(work -> new Thread(() -> {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                work.run();
+            }, "colours"));
+        }
+        if (track.art != cover.art) cover = new Story(track.art);
+        String now = key(track.title) + '\n' + key(track.artist);
+        if (!now.equals(video)) settled = SystemClock.uptimeMillis() + SETTLE_MS;
+        video = now;
+        main.post(show);
+    }
+
+    void stop() {
+        main.removeCallbacks(show);
+        playing = null;
+        busy.clear();
+        if (worker != null) worker.shutdownNow();
+        worker = null;
+    }
+
+    /** Shows the colours of this moment and comes back for the next picture. What is missing is looked for. */
+    private void show() {
+        main.removeCallbacks(show);
+        if (playing == null) return;
+        long now = SystemClock.uptimeMillis();
+        if (now < settled) {   // here, as the answer about the video before leads here too
+            main.postAtTime(show, settled);
+            return;
+        }
+        Story story = story();
+        if (story == null) return;
+        long at = playing.positionMs() + EARLY_MS, rest = shownAt + NEARLY_MS - now;
+        int picture = story.at(at);
+        load(story, picture);
+        load(story, story.at(at + AHEAD_MS));
+        int[] colours = story.colours(picture);
+        boolean news = colours != null && (shown == null || differ(shown, colours)), due = news && rest <= 0;
+        if (due) {
+            shown = colours;
+            shownAt = now;
+            rest = NEARLY_MS;
+        }
+        if (news && !due) {
+            main.postDelayed(show, rest);
+        } else if (picture + 1 < story.count && playing.speed > 0) {
+            long wait = 1L + Math.round((story.from(picture + 1) - at) / playing.speed);
+            long step = Math.max(1, Math.min(SECOND_MS, Math.round(story.interval / playing.speed)));
+            while (wait < rest) wait += step;   // rather leaves one picture out than being late with every one
+            main.postDelayed(show, wait);
+        }
+        if (due) lights.accept(colours);
+    }
+
+    /** The small pictures of what plays, or its cover. null as long as they are looked for. */
+    private Story story() {
+        if (!playing.pkg.equals(YOUTUBE) || playing.title.isEmpty()) return cover;
+        String id = OPENED.get(key(playing.title));
+        if (id == null) {
+            String asked = video, title = playing.title, artist = playing.artist;
+            Map<String, Long> found = searched.get(asked);
+            if (found == null) {
+                look(asked, () -> {
+                    String question = String.format(QUESTION, JSONObject.quote(title + " " + artist));
+                    Map<String, Long> videos = found(new String(all(open(SEARCH, question)), StandardCharsets.UTF_8), title);
+                    return () -> searched.put(asked, videos);
+                });
+                return null;
+            }
+            id = choose(found, playing.durationMs);
+            if (id == null) return cover;   // the pictures of some other video would be worse than none
+        }
+        Story story = stories.get(id);
+        if (story == null) {
+            String page = id;
+            look(page, () -> {
+                try (InputStream in = open(PAGE + page, null)) {
+                    String spec = between(in, PICTURES, "\"");
+                    Story pictures = Story.of(spec == null ? null : plain(spec));
+                    return () -> stories.put(page, pictures);
+                }
+            });
+            return null;
+        }
+        return story.fits(playing.durationMs) ? story : cover;
+    }
+
+    /** Gets the colours of the sheet with this picture, or of the cover. */
+    private void load(Story story, int picture) {
+        int sheet = story.sheet(picture);
+        if (story.colours.containsKey(sheet) || story.address == null && story.art == null) return;
+        look(Arrays.asList(story, sheet), () -> {
+            int[][] colours = story.address == null ? new int[][]{LightColors.of(story.art)}
+                    : story.read(all(open(story.address(sheet), null)));
+            return () -> story.colours.put(sheet, colours);
+        });
+    }
+
+    /**
+     * Finds something out in the background, one thing after the other and each of them once at a time.
+     *
+     * @param work what it returns keeps the result; it runs on the main thread, and then the lights are looked at again
+     */
+    private void look(Object what, Callable<Runnable> work) {
+        if (!busy.add(what)) return;
+        ExecutorService mine = worker;
+        mine.execute(() -> {
+            Runnable keep;
+            try {
+                keep = work.call();
+            } catch (IOException noConnection) {
+                try {
+                    if (!mine.isShutdown()) Thread.sleep(AGAIN_MS);
+                } catch (InterruptedException stopped) {
+                    return;
+                }
+                keep = () -> { };
+            } catch (Exception unreadable) {   // it stays busy, so that it is not asked for again and again
+                return;
+            }
+            if (mine.isShutdown()) return;
+            Runnable answer = keep;
+            main.post(() -> {
+                busy.remove(what);
+                answer.run();
+                show();
+            });
+        });
+    }
+
+    // ---- network ----------------------------------------------------------------------------------
+
+    /**
+     * What is at this address. A refusal is an answer too, an empty one: it is not asked again.
+     *
+     * @param question sent along (JSON), or null for a plain address
+     */
+    private static InputStream open(String url, String question) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(8_000);
+        c.setReadTimeout(10_000);
+        if (question != null) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(question.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        if (c.getResponseCode() < 400) return c.getInputStream();
+        c.disconnect();
+        return new ByteArrayInputStream(new byte[0]);
+    }
+
+    private static byte[] all(InputStream from) throws IOException {
+        try (InputStream in = from) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(64 * 1024);
+            byte[] buffer = new byte[16 * 1024];
+            for (int n; out.size() < MAX_BYTES && (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    // ---- plain functions (TubeColoursTest) --------------------------------------------------------
+
+    /** What stands between two marks in a text that is far too long to keep; reading ends there. null: it is not in it. */
+    static String between(InputStream in, String from, String to) throws IOException {
+        StringBuilder text = new StringBuilder();
+        byte[] buffer = new byte[16 * 1024];
+        boolean inside = false;
+        for (int n; (n = in.read(buffer)) > 0; ) {
+            text.append(new String(buffer, 0, n, StandardCharsets.ISO_8859_1));   // both marks are plain ASCII
+            int start = inside ? 0 : text.indexOf(from);
+            if (start < 0) {   // the end stays: it may be the first half of the mark
+                text.delete(0, Math.max(0, text.length() - from.length()));
+                continue;
+            }
+            if (!inside) text.delete(0, start + from.length());
+            inside = true;
+            int end = text.indexOf(to);
+            if (end >= 0) return text.substring(0, end);
+        }
+        return null;
+    }
+
+    /** The videos with this title in the answer to a search, the best first: id and length in ms. */
+    static Map<String, Long> found(String json, String title) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        String[] results = RESULT.split(json);
+        for (int i = 1; i < results.length; i++) {
+            Matcher id = ID.matcher(results[i]), name = TITLE.matcher(results[i]), length = LENGTH.matcher(results[i]);
+            if (!id.find() || !name.find() || !length.find()) continue;   // live, or not out yet
+            long seconds = 0;
+            for (String part : length.group(1).split(":")) seconds = seconds * 60 + Integer.parseInt(part);
+            if (key(plain(name.group(1))).equals(key(title))) out.put(id.group(1), seconds * 1000);
+        }
+        return out;
+    }
+
+    /** The first of these videos that is as long as the one that plays, or null. */
+    static String choose(Map<String, Long> found, long durationMs) {
+        for (Map.Entry<String, Long> video : found.entrySet()) {
+            if (Math.abs(video.getValue() - durationMs) <= NowPlaying.SAME_LENGTH_MS) return video.getKey();
+        }
+        return null;
+    }
+
+    /** A title without spaces, capitals and signs that nobody sees: apps and pages differ in those. */
+    static String key(String title) {
+        return NOT_SEEN.matcher(title).replaceAll("").toLowerCase(Locale.ROOT);
+    }
+
+    /** The text of a JSON string. */
+    private static String plain(String json) {
+        Matcher m = ESCAPE.matcher(json);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String c = m.group(1) == null ? m.group(2) : String.valueOf((char) Integer.parseInt(m.group(1), 16));
+            m.appendReplacement(out, Matcher.quoteReplacement(c));
+        }
+        return m.appendTail(out).toString();
+    }
+
+    /** Whether anybody would see this change. */
+    static boolean differ(int[] a, int[] b) {
+        for (int i = 0; i < a.length; i++) {
+            for (int bits = 0; bits < 24; bits += 8) {
+                if (Math.abs((a[i] >> bits & 255) - (b[i] >> bits & 255)) > SEEN) return true;
+            }
+        }
+        return false;
+    }
+
+    /** A map that forgets what nobody has asked for the longest. */
+    private static <T> Map<String, T> newest(int most) {
+        return new LinkedHashMap<String, T>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<String, T> oldest) {
+                return size() > most;
+            }
+        };
+    }
+}
