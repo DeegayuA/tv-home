@@ -357,6 +357,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private List<Cards.Card> cards = Collections.emptyList();
     /** The grid has been laid out and focused since the last resume; the card prompt waits for this. */
     private boolean tilesReady;
+    /** The TV was switched on: normal television as soon as its tile is known (OpenOnStart.EXTRA_TV). */
+    private boolean openTelevision;
     private boolean settingsRecreationPending;
     private Dialog cardPrompt;
     /** Set when a decision could not be saved: no more prompts until the next resume, instead of asking in a loop. */
@@ -553,6 +555,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         focusOvershoot = cfg.focusOvershoot;
         festival = cfg.festival;
         festive = festival.active(LocalDate.now());
+        openTelevision = savedInstanceState == null && getIntent().getBooleanExtra(OpenOnStart.EXTRA_TV, false);
         season = Seasons.now(this);
         hangSeason();
         liveTvPkg = cfg.liveTvPackage;
@@ -1180,6 +1183,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // so only go back to the first one; rebuilding would replay the entrance animation for nothing.
             grid.post(() -> focusTile(0));
         }
+        openTelevision = intent.getBooleanExtra(OpenOnStart.EXTRA_TV, false);
+        openTelevision();
+    }
+
+    private void openTelevision() {
+        if (!openTelevision || !tilesReady) return;
+        openTelevision = false;
+        String input = adapter.inputOf(HdmiTiles.TELEVISION);
+        Intent app = input == null ? liveTvIntent() : null;
+        if (input != null) openInput(input);
+        else if (app != null) open(app);
     }
 
     @Override
@@ -1358,6 +1372,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (pos < 0) hideHero();
             // A newly installed app may have brought a card with it.
             tilesReady = true;
+            openTelevision();
             startPendingSettingsReorder();
             showCardPrompt();
         }
@@ -1409,6 +1424,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (returnToLibrary || libraryFocusPending) focusLibrary();
             else focusTile(pos >= 0 ? pos : returnSlot);
             tilesReady = true;
+            openTelevision();
             startPendingSettingsReorder();
             showCardPrompt();
         });

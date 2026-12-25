@@ -143,6 +143,8 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
                 LofiDream.SOUND_KEY, LofiDream.SOUNDS, LofiDream.SOUND_NAMES));
         findViewById(R.id.weatherChoice).setOnClickListener(v -> askPlace());
+        findViewById(R.id.powerOnChoice).setOnClickListener(v -> pickSaver(R.string.power_on_state,
+                OpenOnStart.POWER_KEY, OpenOnStart.POWER, OpenOnStart.POWER_NAMES));
         findViewById(R.id.houseChoice).setOnClickListener(v -> askHouse());
         findViewById(R.id.seasonChoice).setOnClickListener(v -> pickSaver(R.string.season_state,
                 Seasons.KEY, Seasons.KEYS, Seasons.NAMES));
@@ -380,6 +382,8 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void refresh() {
+        this.<TextView>findViewById(R.id.powerOnChoice).setText(getString(R.string.power_on_state,
+                getString(OpenOnStart.POWER_NAMES[saver(OpenOnStart.POWER_KEY, OpenOnStart.POWER)])));
         String house = HouseActivity.address(this);
         this.<TextView>findViewById(R.id.houseChoice).setText(getString(R.string.house_state,
                 house.isEmpty() ? getString(R.string.off) : house));

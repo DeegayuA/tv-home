@@ -30,6 +30,13 @@ public class OpenOnStartTest {
         assertFalse(OpenOnStart.due(12, 11, SELF, SELF));
     }
 
+    @Test public void televisionOnlyFromAHomeScreen() {
+        String stock = "com.google.android.apps.tv.launcherx";
+        for (String home : new String[]{"", SELF, stock}) assertTrue(OpenOnStart.toTelevision(home, SELF, stock));
+        assertFalse(OpenOnStart.toTelevision("com.tcl.tv", SELF, stock));   // the PS5 woke the TV
+        assertFalse(OpenOnStart.toTelevision("com.netflix.ninja", SELF, stock));
+    }
+
     @Test public void onlineTheAppOpensAtOnce() {
         assertTrue(OpenOnStart.opensNow(true, 1_000, 60_000));
     }

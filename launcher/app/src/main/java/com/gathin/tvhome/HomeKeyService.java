@@ -276,7 +276,13 @@ public class HomeKeyService extends AccessibilityService {
         }
         // home_key_service.xml subscribes to no events: ask for window changes, for Watching and the redirects.
         AccessibilityServiceInfo info = getServiceInfo();
-        if (watching == null) watching = new Watching(this, config.liveTvPackage);
+        if (watching == null) watching = new Watching(this, config.liveTvPackage, () -> televisionIn(TV_AFTER_WAKE_MS));
+        SharedPreferences boots = getSharedPreferences("boot", MODE_PRIVATE);
+        int boot = OpenOnStart.boot(this);
+        if (firstBindAfterBoot(boot, boots.getInt("tv_boot", -1), SystemClock.elapsedRealtime())) {
+            boots.edit().putInt("tv_boot", boot).apply();
+            televisionIn(TV_AFTER_BOOT_MS);
+        }
         if (info != null) {
             info.eventTypes |= AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
             // setServiceInfo() rewrites flags and drops the XML's flagRequestFilterKeyEvents, so a
@@ -312,6 +318,8 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() != KeyEvent.KEYCODE_POWER
+                && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) handler.removeCallbacks(television);   // somebody chooses
         if (watching != null && event.getAction() == KeyEvent.ACTION_DOWN) watching.key();
         if (event.getKeyCode() == KeyEvent.KEYCODE_INFO) info(event);   // and the app in front gets it too
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
@@ -523,6 +531,19 @@ public class HomeKeyService extends AccessibilityService {
     /** Again only while Home is not in front and nothing but the stock home or Home itself came up meanwhile. */
     static boolean redirectAgain(boolean homeInFront, boolean otherWindowSince, int rechecksLeft) {
         return !homeInFront && !otherWindowSince && rechecksLeft > 0;
+    }
+
+    /** Long enough for what woke the TV, such as a console, to come to the front. */
+    private static final long TV_AFTER_WAKE_MS = 1500, TV_AFTER_BOOT_MS = 5000;
+    private final Runnable television = () -> {
+        if (watching == null || !OpenOnStart.toTelevision(watching.front(), getPackageName(), stockHomePackage)) return;
+        startActivity(new Intent(this, MainActivity.class).addCategory(Intent.CATEGORY_HOME)
+                .putExtra(OpenOnStart.EXTRA_TV, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    };
+
+    private void televisionIn(long ms) {
+        handler.removeCallbacks(television);
+        if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
     }
 
     /** How long power_on_home stays armed after the screen turns on without a reboot. */

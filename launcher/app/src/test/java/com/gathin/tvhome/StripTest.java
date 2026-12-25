@@ -108,6 +108,17 @@ public class StripTest {
         assertEquals(0xFF0000, Strip.leds(places, bright, 100, true)[0]);
     }
 
+    @Test public void darkColoursKeepTheirTone() {
+        int[] around = new int[Strip.AROUND];
+        Arrays.fill(around, 0x503820);   // a dim orange, at a fifth of the brightness
+        int[] leds = Strip.leds(Strip.places(300, Strip.usual(300)), around, 20);
+        for (int bits = 16; bits >= 0; bits -= 8) {
+            double wanted = Math.pow((0x503820 >> bits & 255) / 255.0, 2.2) * Strip.EVEN[2 - bits / 8] / 100 * 0.2 * 255, sum = 0;
+            for (int led : leds) sum += led >> bits & 255;
+            assertEquals(wanted < 0.2 ? 0 : wanted, sum / leds.length, 0.01);
+        }
+    }
+
     @Test public void blackIsDark() {
         int[] pixels = new int[48 * 27];
         Arrays.fill(pixels, 0xFF080808);   // as black as a small JPEG gets

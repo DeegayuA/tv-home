@@ -347,6 +347,9 @@ final class Strip {
         return out;
     }
 
+    /** Less than this of 255 is off. */
+    private static final double BLACK = 0.2;
+
     static int[] leds(float[] places, int[] around, int percent) {
         return leds(places, around, percent, false);
     }
@@ -363,18 +366,24 @@ final class Strip {
     }
 
     /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
-     *  of it are darker on the wall, and bright ones shine half as bright again. */
+     *  of it are darker on the wall, and bright ones shine half as bright again.
+     *  A dark colour has only a few steps between it and black. What rounding takes from one LED the next one gets, so
+     *  the wall, where they mix, keeps the right colour. */
     static int[] leds(float[] places, int[] around, int percent, boolean strong) {
         int[] out = new int[places.length], even = Strip.even;
+        double[] left = new double[3];
         for (int i = 0; i < out.length; i++) {
             float at = places[i] - 0.5f + around.length;   // the first colour is the middle of its piece of the edge
-            int left = (int) at;
-            int c = mix(around[left % around.length], around[(left + 1) % around.length], at - left);
+            int before = (int) at;
+            int c = mix(around[before % around.length], around[(before + 1) % around.length], at - before);
             double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
             double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
             for (int k = 0; k < 3; k++) {
                 double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
-                out[i] = out[i] << 8 | (int) Math.round(part * 255);
+                double wanted = part * 255 < BLACK ? 0 : part * 255 + left[k];   // black stays black, without single dots
+                int step = (int) Math.max(0, Math.min(255, Math.round(wanted)));
+                left[k] = wanted - step;
+                out[i] = out[i] << 8 | step;
             }
         }
         return out;

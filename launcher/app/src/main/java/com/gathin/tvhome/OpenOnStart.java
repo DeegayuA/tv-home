@@ -16,6 +16,13 @@ final class OpenOnStart {
     static final String BOOT_PREFS = "boot";
     static final String BOOT_KEY = "live_tv_boot";
 
+    /** "tv": switched on, from standby too, the TV shows normal television. "home" or absent: this launcher. */
+    static final String POWER_KEY = "power_on";
+    static final String[] POWER = {"home", "tv"};
+    static final int[] POWER_NAMES = {R.string.power_on_home, R.string.power_on_tv};
+    /** On the intent for Home: go on to normal television. */
+    static final String EXTRA_TV = "power_on_tv";
+
     private OpenOnStart() {
     }
 
@@ -28,6 +35,16 @@ final class OpenOnStart {
     /** open_on_start_on_wake needs the Open on start row, which is where the app is picked. */
     static boolean onWake(boolean choice, boolean onWake) {
         return choice && onWake;
+    }
+
+    static boolean television(Context ctx) {
+        return "tv".equals(ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(POWER_KEY, ""));
+    }
+
+    /** Only from a home screen. A console that woke the TV, or the remote's Netflix button, has put its own picture up.
+     *  @param front the app in front, "" when none came up yet */
+    static boolean toTelevision(String front, String self, String stockHome) {
+        return front.isEmpty() || front.equals(self) || front.equals(stockHome);
     }
 
     static int boot(Context ctx) {

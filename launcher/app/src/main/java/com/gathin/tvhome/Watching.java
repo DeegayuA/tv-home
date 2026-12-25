@@ -62,13 +62,16 @@ final class Watching implements DisplayManager.DisplayListener {
         }
     };
     private final Played played = new Played();
+    private final Runnable switchedOn;
     private String front = "";
     private NowPlaying.Track track;
     private boolean dreaming, awake = true, listening;
 
-    /** @param tvApp config.xml live_tv_package: the app that shows HDMI when somebody uses the TV's own Source button */
-    Watching(AccessibilityService ctx, String tvApp) {
+    /** @param tvApp config.xml live_tv_package: the app that shows HDMI when somebody uses the TV's own Source button
+     *  @param switchedOn runs when the screen comes on again */
+    Watching(AccessibilityService ctx, String tvApp, Runnable switchedOn) {
         this.ctx = ctx;
+        this.switchedOn = switchedOn;
         if (inputApp.isEmpty()) inputApp = tvApp;
         lights = Lights.of(ctx);
         pictures = new TubeColours(ctx, lights::scene, this::update);
@@ -115,6 +118,10 @@ final class Watching implements DisplayManager.DisplayListener {
     static void input(String place) {
         input = place == null ? HdmiTiles.TELEVISION : place;
         inputAt = SystemClock.elapsedRealtime();
+    }
+
+    String front() {
+        return front;
     }
 
     /** Another app's screen came to the front. */
@@ -202,6 +209,7 @@ final class Watching implements DisplayManager.DisplayListener {
         lights.screen(on);
         FilmRules.front(ctx, on ? front : "");
         if (on) {
+            switchedOn.run();
             key();
             update();
             look();

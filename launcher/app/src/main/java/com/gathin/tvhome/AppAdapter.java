@@ -713,6 +713,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return null;
     }
 
+    /** The input behind the tile of {@code place}, or null. */
+    String inputOf(String place) {
+        for (Entry e : items) if (e.inputId != null && place.equals(e.place)) return e.inputId;
+        return null;
+    }
+
     /** What the shelf calls this tile (shelf_feeds). */
     String placeAt(int position) {
         return position >= 0 && position < items.size() ? items.get(position).place : null;

@@ -107,6 +107,7 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Suggestions that learn on the TV itself, and never leave it
 - All episodes of a programme in one list
 - Time, date and weather, garlands for eleven festivals, snow in December
+- Switched on, the TV can go straight to normal television, for people who want nothing else
 - Your own Home Assistant dashboard from a button
 - Brightness of the TV by the time of the day (TVs from TCL)
 - Themes, wallpapers, animations that can be reduced or switched off

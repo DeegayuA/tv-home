@@ -64,9 +64,14 @@
             android:layout_marginTop="10dp" />
 
         <TextView
-            android:id="@+id/weatherChoice"
+            android:id="@+id/powerOnChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="28dp" />
+
+        <TextView
+            android:id="@+id/weatherChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp" />
 
         <TextView
             android:id="@+id/seasonChoice"
