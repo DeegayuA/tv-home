@@ -23,6 +23,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -45,6 +46,10 @@ import java.util.regex.Matcher;
  */
 final class Lights {
     static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
+    /** The brightness goes up and down with the TV's (TvLight). */
+    static final String FOLLOW_KEY = "lights_follow_tv";
+    /** Which LED sits at which corner (Strip.places), and how many there are. */
+    private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
     /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". Home's is for
      *  the screen saver too. */
     static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
@@ -84,6 +89,11 @@ final class Lights {
     /** Switched on by hand: they shine by day too, until the TV goes to sleep. */
     private boolean always;
     private boolean resting;
+    private final Strip strip = new Strip();
+    /** Where every LED sits. null: nobody has set it up, so the controller spreads three colours over the strip. */
+    private float[] places;
+    /** The set-up shows single LEDs. */
+    private boolean setUp;
     private volatile boolean asleep;
     /** The newest message that is not delivered yet; an older one is forgotten. */
     private final AtomicReference<String> wanted = new AtomicReference<>();
@@ -97,6 +107,7 @@ final class Lights {
         this.application = application;
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         // The app may have been restarted while they shone: their timer still needs renewing.
+        places();
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
     }
 
@@ -185,6 +196,48 @@ final class Lights {
         send(OFF);
     }
 
+    /** The TV may have another brightness now. The same message is not sent twice. */
+    void follow() {
+        if (settings.getBoolean(FOLLOW_KEY, true) && !setUp) show(false);
+    }
+
+    /** How bright the lights are: as chosen, and beside a dark picture less. */
+    int percent() {
+        int chosen = settings.getInt(BRIGHTNESS_KEY, 50);
+        return settings.getBoolean(FOLLOW_KEY, true) ? TvLight.percent(chosen, TvLight.now()) : chosen;
+    }
+
+    private void places() {
+        int[] corners = Strip.corners(settings.getString(CORNERS_KEY, null));
+        places = corners == null ? null : Strip.places(settings.getInt(COUNT_KEY, 0), corners);
+    }
+
+    boolean placed() {
+        return places != null;
+    }
+
+    int count() {
+        return settings.getInt(COUNT_KEY, 0);
+    }
+
+    /** The set-up lights single LEDs (0xRRGGBB, one for each). null: it is over. */
+    void setUp(int[] leds) {
+        String address = settings.getString(ADDRESS_KEY, null);
+        setUp = leds != null;
+        if (setUp && address != null) {
+            strip.show(address, leds, false);
+        } else {
+            strip.stop();
+            show(true);
+        }
+    }
+
+    /** @param corners the LED at the top left, top right, bottom right and bottom left. */
+    void place(int[] corners) {
+        settings.edit().putString(CORNERS_KEY, corners[0] + "," + corners[1] + "," + corners[2] + "," + corners[3]).apply();
+        places();
+    }
+
     boolean resting() {
         return resting;
     }
@@ -211,6 +264,7 @@ final class Lights {
             if (info != null) {
                 try {
                     JSONObject answer = new JSONObject(info);
+                    settings.edit().putInt(COUNT_KEY, answer.getJSONObject("leds").getInt("count")).apply();
                     text = LauncherLocale.wrap(application).getString(R.string.lights_found,
                             answer.getString("name"), answer.getJSONObject("leds").getInt("count"));
                 } catch (JSONException ignored) {   // another device has this address now
@@ -226,12 +280,19 @@ final class Lights {
         // Some TCL firmware does not tell an app that the screen is on again (see ClockRefresh): look at it.
         asleep = asleep && application.getSystemService(DisplayManager.class)
                 .getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_ON;
-        if (!on() || asleep || resting) return;
+        if (!on() || asleep || resting || setUp) return;
         if (!waiting) waiting = main.postDelayed(here, HERE_MS);
         String look = shines() ? choice(source) : "off";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
-        send(message(settings.getBoolean(DARK_KEY, false), settings.getInt(BRIGHTNESS_KEY, 50), look,
-                scene != null && !look.equals("calm") ? scene : home));
+        int percent = percent();
+        int[] colours = scene != null && !look.equals("calm") ? scene : home;
+        String address = settings.getString(ADDRESS_KEY, null);
+        if (places != null && address != null && look.equals("picture") && colours.length == 3 + Strip.AROUND) {
+            strip.show(address, Strip.leds(places, Arrays.copyOfRange(colours, 3, colours.length), percent), true);
+        } else {
+            strip.stop();
+        }
+        send(message(settings.getBoolean(DARK_KEY, false), percent, look, colours));
     }
 
     /** The TV is still on. Also the moment to see whether the evening has begun, or is over. */
@@ -260,6 +321,7 @@ final class Lights {
     }
 
     private void send(String message) {
+        if (message.equals(OFF) || message.equals(BACK)) strip.stop();
         wanted.set(message);
         network.execute(() -> deliver(message));
     }

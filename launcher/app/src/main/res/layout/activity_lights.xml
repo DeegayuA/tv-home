@@ -92,11 +92,21 @@
             android:fontFamily="@string/font_regular" />
     </LinearLayout>
 
-    <FrameLayout
+    <ScrollView
         android:layout_width="444dp"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end|center_vertical"
-        android:layout_marginEnd="56dp">
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="56dp"
+        android:clipToPadding="false"
+        android:fadingEdgeLength="48dp"
+        android:overScrollMode="never"
+        android:paddingVertical="40dp"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
 
         <!-- Glides to the selected row, and the arrows with it. -->
         <FrameLayout
@@ -153,6 +163,16 @@
                     android:gravity="end" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsFollow" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_follow" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsByTime" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_by_time" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsHome" style="@style/LightsRow" android:layout_marginTop="14dp">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_home" />
                 <TextView style="@style/LightsValue" />
@@ -188,10 +208,16 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsLeds" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_leds" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <!-- Only when the app is on this TV. -->
             <LinearLayout android:id="@+id/lightsApp" style="@style/LightsRow" android:visibility="gone">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_app" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+    </ScrollView>
 </FrameLayout>

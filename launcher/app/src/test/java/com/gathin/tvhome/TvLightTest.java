@@ -1,0 +1,31 @@
+package com.gathin.tvhome;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+import java.time.LocalTime;
+
+/** The TV's brightness by the time of the day, and the lights that follow it. */
+public class TvLightTest {
+    @Test public void partsOfTheDay() {
+        assertEquals(TvLight.DAY, TvLight.part(LocalTime.of(12, 0)));
+        assertEquals(TvLight.EVENING, TvLight.part(LocalTime.of(20, 0)));
+        assertEquals(TvLight.NIGHT, TvLight.part(LocalTime.of(23, 0)));
+        assertEquals(TvLight.NIGHT, TvLight.part(LocalTime.of(3, 0)));
+    }
+
+    @Test public void theChosenLevelWins() {
+        assertEquals(33, TvLight.level(TvLight.NIGHT, 33, 10));
+        assertEquals(10, TvLight.level(TvLight.NIGHT, -1, 10));
+        assertEquals(80, TvLight.level(TvLight.DAY, -1, 10));
+        assertEquals(45, TvLight.level(TvLight.EVENING, -1, 90));
+    }
+
+    @Test public void theLightsFollow() {
+        assertEquals(60, TvLight.percent(60, 100));
+        assertEquals(15, TvLight.percent(60, 0));
+        assertEquals(60, TvLight.percent(60, -1));
+        assertEquals(5, TvLight.percent(10, 0));
+    }
+}

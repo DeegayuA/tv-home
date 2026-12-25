@@ -32,7 +32,9 @@ final class Watching implements DisplayManager.DisplayListener {
     private static final long INPUT_MS = 10_000L;
     /** Home without a key for this long, and without a screen saver: nobody needs the lights. */
     private static final long IDLE_MS = 15 * 60_000L;
-    private static final String YOUTUBE = "com.google.android.youtube.tv";
+    /** So often the TV's brightness is looked at: always, and while somebody is in the TV's settings. */
+    private static final long LOOK_MS = 60_000L, LOOK_CLOSELY_MS = 1_000L;
+    private static final String TV_SETTINGS = "com.android.tv.settings", YOUTUBE = "com.google.android.youtube.tv";
     private static final Set<String> MUSIC = new HashSet<>(Arrays.asList("com.google.android.youtube.tvmusic",
             "com.google.android.apps.youtube.music", "com.spotify.tv.android", "com.apple.android.music", "tunein.player",
             "com.amazon.mp3", "deezer.android.tv", "com.tidal.android"));
@@ -49,7 +51,7 @@ final class Watching implements DisplayManager.DisplayListener {
     private final NowPlaying player;
     private final TubeColours pictures;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable watched = this::watched, idle = this::idle;
+    private final Runnable watched = this::watched, idle = this::idle, look = this::look;
     private final BroadcastReceiver dreams = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
@@ -79,6 +81,16 @@ final class Watching implements DisplayManager.DisplayListener {
         // Not the broadcasts for the screen: some TCL firmware keeps them from the app in front (ClockRefresh).
         ctx.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
         listen();
+        main.postDelayed(look, LOOK_MS);
+    }
+
+    /** The picture's brightness goes by the time of the day, and the lights go with it. Not while the screen is off. */
+    private void look() {
+        main.removeCallbacks(look);
+        if (!awake) return;
+        TvLight.look(ctx, front.equals(ctx.getPackageName()) && !dreaming);
+        lights.follow();
+        main.postDelayed(look, front.equals(TV_SETTINGS) ? LOOK_CLOSELY_MS : LOOK_MS);
     }
 
     /** Asks again with every new window until it is allowed: somebody may do that in the TV's settings at any time. */
@@ -113,6 +125,7 @@ final class Watching implements DisplayManager.DisplayListener {
         key();
         if (awake) FilmRules.front(ctx, pkg);
         update();
+        look();
     }
 
     /** Somebody pressed a button, or is there anyway: lights that rest go on again, and the time until they rest begins
@@ -184,6 +197,7 @@ final class Watching implements DisplayManager.DisplayListener {
         if (on) {
             key();
             update();
+            look();
         } else {
             pictures.stop();
             count("", false);

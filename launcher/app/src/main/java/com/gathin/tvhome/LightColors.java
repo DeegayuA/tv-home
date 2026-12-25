@@ -2,6 +2,8 @@ package com.gathin.tvhome;
 
 import android.graphics.Bitmap;
 
+import java.util.Arrays;
+
 /**
  * Three colours for the lights behind the TV: the main colour in the left, middle and right third of a picture. Not
  * the average, which is grey or brown for almost every picture, but its strongest group of similar hues. LEDs show a
@@ -21,15 +23,75 @@ final class LightColors {
     private LightColors() {
     }
 
-    /** {left, middle, right} as 0xRRGGBB. Takes a few milliseconds: not for the main thread. */
+    /** {left, middle, right} as 0xRRGGBB, and then the colours around its edges. Takes a few milliseconds: not for the main thread. */
     static int[] of(Bitmap picture) {
         Bitmap tiny = Bitmap.createScaledBitmap(picture, WIDTH, HEIGHT, true);
         int[] pixels = new int[WIDTH * HEIGHT];
         tiny.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT);
-        return rich(pixels, WIDTH);
+        return all(pixels, WIDTH);
     }
 
     // ---- plain functions (LightColorsTest) --------------------------------------------------------
+
+    /** The three colours, and after them the ones along the edges for a strip whose place is known (Strip). */
+    static int[] all(int[] pixels, int width) {
+        int[] three = rich(pixels, width), around = edges(pixels, width), out = Arrays.copyOf(three, 3 + around.length);
+        for (int i = 0; i < around.length; i++) {   // a dark edge still glows a little: a wall is never a black hole
+            int near = three[i < Strip.WIDE ? i * 3 / Strip.WIDE : i < Strip.WIDE + Strip.HIGH ? 2
+                    : i < 2 * Strip.WIDE + Strip.HIGH ? 2 - (i - Strip.WIDE - Strip.HIGH) * 3 / Strip.WIDE : 0];
+            for (int bits = 16; bits >= 0; bits -= 8) {
+                out[3 + i] = out[3 + i] << 8 | Math.max(around[i] >> bits & 255, (near >> bits & 255) / 4);
+            }
+        }
+        return out;
+    }
+
+    /** What the picture shows along its edges, clockwise from the top left corner. Black bars do not count. */
+    static int[] edges(int[] pixels, int width) {
+        int height = pixels.length / width, left = width, top = height, right = 0, bottom = 0;
+        for (int i = 0; i < pixels.length; i++) {
+            if ((pixels[i] >> 16 & 255) + (pixels[i] >> 8 & 255) + (pixels[i] & 255) < 60) continue;
+            left = Math.min(left, i % width);
+            right = Math.max(right, i % width + 1);
+            top = Math.min(top, i / width);
+            bottom = Math.max(bottom, i / width + 1);
+        }
+        if (right - left < width / 2 || bottom - top < height / 2) {   // a dark scene, not a film with bars
+            left = top = 0;
+            right = width;
+            bottom = height;
+        }
+        float w = right - left, h = bottom - top;
+        int[] out = new int[Strip.AROUND];
+        for (int i = 0; i < Strip.WIDE; i++) {
+            float x = left + w * i / Strip.WIDE, next = left + w * (i + 1) / Strip.WIDE;
+            out[i] = average(pixels, width, x, top, next, top + h / 5);
+            out[2 * Strip.WIDE + Strip.HIGH - 1 - i] = average(pixels, width, x, bottom - h / 5, next, bottom);
+        }
+        for (int i = 0; i < Strip.HIGH; i++) {
+            float y = top + h * i / Strip.HIGH, next = top + h * (i + 1) / Strip.HIGH;
+            out[Strip.WIDE + i] = average(pixels, width, right - w / 6, y, right, next);
+            out[Strip.AROUND - 1 - i] = average(pixels, width, left, y, left + w / 6, next);
+        }
+        return out;
+    }
+
+    /** The average of a piece of the picture, with half as much colour again: a wall makes everything paler. */
+    private static int average(int[] pixels, int width, float left, float top, float right, float bottom) {
+        int height = pixels.length / width;
+        int x0 = Math.min(width - 1, (int) left), x1 = Math.max(x0 + 1, Math.min(width, Math.round(right)));
+        int y0 = Math.min(height - 1, (int) top), y1 = Math.max(y0 + 1, Math.min(height, Math.round(bottom)));
+        float[] sum = new float[3];
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                for (int k = 0; k < 3; k++) sum[k] += pixels[y * width + x] >> 16 - 8 * k & 255;
+            }
+        }
+        int count = (x1 - x0) * (y1 - y0), out = 0;
+        float grey = (sum[0] + sum[1] + sum[2]) / 3 / count;
+        for (float s : sum) out = out << 8 | Math.max(0, Math.min(255, Math.round(grey + (s / count - grey) * 1.5f)));
+        return out;
+    }
 
     /** The three colours for a picture's pixels, row by row. */
     static int[] rich(int[] pixels, int width) {

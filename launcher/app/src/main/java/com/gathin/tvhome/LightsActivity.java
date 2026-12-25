@@ -113,7 +113,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, darkOnly, app, selected;
+    private Row on, brightness, follow, byTime, darkOnly, leds, app, selected;
     /** The row whose look the drawn TV and the strip show. */
     private String shown = Lights.HOME;
     private Intent wled;
@@ -151,6 +151,12 @@ public final class LightsActivity extends Activity {
 
         on = new Row(R.id.lightsOn, R.drawable.lights_bulb, 0, null);
         brightness = new Row(R.id.lightsBrightness, R.drawable.lights_sun, R.string.lightspage_brightness_about, null);
+        follow = new Row(R.id.lightsFollow, R.drawable.lights_tv, R.string.lightspage_follow_about, null);
+        byTime = new Row(R.id.lightsByTime, R.drawable.lights_moon, R.string.lightspage_by_time_about, null);
+        if (TvLight.now() < 0) {   // another make of TV does not say it
+            follow.view.setVisibility(View.GONE);
+            byTime.view.setVisibility(View.GONE);
+        }
         new Row(R.id.lightsHome, R.drawable.lights_home, R.string.lightspage_home_about, Lights.HOME,
                 Look.PICTURE, Look.WHITE, Look.OFF);
         new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
@@ -164,6 +170,7 @@ public final class LightsActivity extends Activity {
         new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
+        leds = new Row(R.id.lightsLeds, R.drawable.lights_bulb, R.string.lightspage_leds_about, null);
         app = new Row(R.id.lightsApp, R.drawable.lights_bulb, 0, null);
         for (String name : WLED_APPS) {
             if (wled == null) wled = getPackageManager().getLeanbackLaunchIntentForPackage(name);
@@ -224,7 +231,7 @@ public final class LightsActivity extends Activity {
         boolean first = event.getRepeatCount() == 0;
         if (ok) {
             if (first) selected.view.performClick();
-        } else if (selected != app && (first || selected == brightness)) {   // the looks would fly past
+        } else if (!opens(selected) && (first || selected == brightness)) {   // the looks would fly past
             selected.view.playSoundEffect(
                     by < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
             change(selected, by, false);
@@ -244,8 +251,8 @@ public final class LightsActivity extends Activity {
     private void select(Row row) {
         selected = row;
         // Not before the row has its place: Android selects it earlier when it brings this page back.
-        less.setVisibility(row == app ? View.INVISIBLE : View.VISIBLE);   // nothing to choose there
-        more.setVisibility(row == app ? View.INVISIBLE : View.VISIBLE);
+        less.setVisibility(opens(row) ? View.INVISIBLE : View.VISIBLE);   // nothing to choose there
+        more.setVisibility(opens(row) ? View.INVISIBLE : View.VISIBLE);
         row.view.post(() -> frame.animate().translationY(row.view.getTop()).setDuration(motion).setInterpolator(ease));
         icon.setImageResource(row.icon);
         rise(icon, 0);
@@ -255,12 +262,21 @@ public final class LightsActivity extends Activity {
         tell();
     }
 
+    /** OK opens another page: nothing to choose with the arrows. */
+    private boolean opens(Row row) {
+        return row == app || row == leds;
+    }
+
     private void tell() {
         lights.app(shown);
     }
 
     /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */
     private void change(Row row, int by, boolean ok) {
+        if (row == leds) {
+            startActivity(new Intent(this, StripActivity.class));
+            return;
+        }
         if (row == app) {
             try {
                 startActivity(wled);
@@ -274,6 +290,8 @@ public final class LightsActivity extends Activity {
         } else {
             SharedPreferences.Editor edit = settings.edit();
             if (row == brightness) edit.putInt(Lights.BRIGHTNESS_KEY, percent(settings.getInt(Lights.BRIGHTNESS_KEY, 50), by, ok));
+            else if (row == follow) edit.putBoolean(Lights.FOLLOW_KEY, !settings.getBoolean(Lights.FOLLOW_KEY, true));
+            else if (row == byTime) TvLight.byTime(settings, !settings.getBoolean(TvLight.BY_TIME_KEY, false));
             else if (row == darkOnly) edit.putBoolean(Lights.DARK_ONLY_KEY, !settings.getBoolean(Lights.DARK_ONLY_KEY, true));
             else edit.putString(row.key, next(row.looks, row.look().key, by).key);
             edit.apply();
@@ -303,9 +321,12 @@ public final class LightsActivity extends Activity {
         }
         text(on.value, getString(shine ? R.string.on : R.string.off), by);
         text(darkOnly.value, getString(dark ? R.string.on : R.string.off), by);
+        text(follow.value, getString(settings.getBoolean(Lights.FOLLOW_KEY, true) ? R.string.on : R.string.off), by);
+        text(byTime.value, getString(settings.getBoolean(TvLight.BY_TIME_KEY, false) ? R.string.on : R.string.off), by);
+        text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
-        less.setAlpha(selected == app ? 0 : selected == brightness && percent <= 10 ? 0.3f : 1);
+        less.setAlpha(opens(selected) ? 0 : selected == brightness && percent <= 10 ? 0.3f : 1);
         more.setAlpha(selected == brightness && percent >= 100 ? 0.3f : 1);
 
         text(says, getString(says(look, shine, dark)), 0);
@@ -314,9 +335,9 @@ public final class LightsActivity extends Activity {
         text(about, quiet == 0 ? "" : getString(quiet), 0);
 
         fade(picture, shine && look == Look.PICTURE ? 1 : 0);
-        icon.setImageAlpha(shine || selected == on || selected == app ? 235 : 128);
+        icon.setImageAlpha(shine || selected == on || opens(selected) ? 235 : 128);
         // The eye sees half of the light as three quarters.
-        glow.show(look.colours.length > 0 ? look.colours : home, shine ? (float) Math.pow(percent / 100f, 1 / 2.2) : 0,
+        glow.show(look.colours.length > 0 ? look.colours : home, shine ? (float) Math.pow(lights.percent() / 100f, 1 / 2.2) : 0,
                 motion, look == Look.SOUND && motion == MOVE_MS);
     }
 
@@ -326,6 +347,9 @@ public final class LightsActivity extends Activity {
         if (selected == brightness) return R.string.lightspage_brightness_says;
         if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
         if (selected == app) return R.string.lightspage_app_says;
+        if (selected == leds) return R.string.lightspage_leds_says;
+        if (selected == follow) return R.string.lightspage_follow_says;
+        if (selected == byTime) return R.string.lightspage_by_time_says;
         // Where the picture is not among the choices, the page says why.
         boolean hidden = look == Look.SOUND && !Arrays.asList(selected.looks).contains(Look.PICTURE);
         return hidden ? R.string.lightspage_sound_only_says : look.says;

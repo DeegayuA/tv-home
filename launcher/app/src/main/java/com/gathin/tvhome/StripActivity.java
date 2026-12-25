@@ -1,0 +1,178 @@
+package com.gathin.tvhome;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.TextView;
+
+import java.util.Arrays;
+
+/**
+ * "Set up the LEDs": finds the lights, and asks for every corner of the TV which LED sits there. One LED shines, the
+ * arrows move it along the strip, OK is the answer. At the end every edge of the TV gets its own colour, on the wall
+ * and on the screen, so that anybody sees whether it is right.
+ */
+public final class StripActivity extends Activity {
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
+    }
+
+    private static final long SEARCH_AGAIN_MS = 5_000L;
+    private static final int SEARCH = -1, CHECK = 4;
+    private static final int[] SAYS = {R.string.strip_top_left, R.string.strip_top_right, R.string.strip_bottom_right,
+            R.string.strip_bottom_left, R.string.strip_check};
+    /** Top, right, bottom, left. */
+    private static final int[] SIDES = {0xFF2020, 0x20FF20, 0x2040FF, 0xFFC000};
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable search = this::search;
+    private final int[] corners = new int[4];
+    private Lights lights;
+    private int step = SEARCH, count, at;
+    private boolean visible;
+    private TextView found, says, about;
+    private Tv tv;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.activity_strip);
+        lights = Lights.of(this);
+        found = findViewById(R.id.stripFound);
+        says = findViewById(R.id.stripSays);
+        about = findViewById(R.id.stripAbout);
+        tv = findViewById(R.id.stripTv);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        step = SEARCH;
+        search();
+    }
+
+    @Override
+    protected void onStop() {
+        visible = false;
+        handler.removeCallbacks(search);
+        if (step != SEARCH) lights.setUp(null);
+        super.onStop();
+    }
+
+    private void search() {
+        says.setText(R.string.lightspage_searching);
+        about.setText("");
+        tv.show(SEARCH);
+        lights.status(text -> {
+            if (!visible) return;
+            handler.removeCallbacks(search);
+            if (text == null || lights.count() < 4) {
+                says.setText(R.string.lightspage_none);
+                handler.postDelayed(search, SEARCH_AGAIN_MS);
+                return;
+            }
+            found.setText(text);
+            count = lights.count();
+            if (!lights.on()) lights.setOn(true);
+            at = 0;
+            go(0);
+        });
+    }
+
+    private void go(int next) {
+        step = next;
+        says.setText(SAYS[step]);
+        about.setText(step == CHECK ? R.string.strip_check_about : R.string.strip_about);
+        tv.show(step);
+        light();
+    }
+
+    private void light() {
+        if (step == CHECK) {
+            int[] around = new int[Strip.AROUND];
+            for (int i = 0; i < around.length; i++) {
+                around[i] = SIDES[i < Strip.WIDE ? 0 : i < Strip.WIDE + Strip.HIGH ? 1 : i < 2 * Strip.WIDE + Strip.HIGH ? 2 : 3];
+            }
+            lights.setUp(Strip.leds(Strip.places(count, corners), around, 60));
+            return;
+        }
+        int[] leds = new int[count];
+        leds[(at + 1) % count] = leds[(at + count - 1) % count] = 0x000030;
+        leds[at] = 0xC0C0C0;
+        lights.setUp(leds);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        boolean ok = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
+        int by = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        if (step == SEARCH || by == 0 && !ok) return super.dispatchKeyEvent(event);
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (by != 0 && step < CHECK) {
+            at = Math.floorMod(at + by * (event.getRepeatCount() > 8 ? 4 : 1), count);
+            light();
+        } else if (ok && event.getRepeatCount() == 0) {
+            if (step == CHECK) {
+                lights.place(corners);
+                finish();
+                return true;
+            }
+            corners[step] = at;
+            if (step == 3 && Strip.places(count, corners) == null) {
+                go(0);
+                about.setText(R.string.strip_again);
+            } else {
+                go(step + 1);
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (step <= 0) super.onBackPressed();
+        else go(step == CHECK ? 0 : step - 1);
+    }
+
+    /** A drawn TV with the corner that is asked for, or at the end the colours of its edges. */
+    public static final class Tv extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int step = SEARCH;
+
+        public Tv(Context ctx, AttributeSet attrs) {
+            super(ctx, attrs);
+        }
+
+        void show(int step) {
+            this.step = step;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density, in = 24 * dp, w = getWidth() - in, h = getHeight() - in;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            float[] x = {in, w, w, in}, y = {in, in, h, h};
+            for (int i = 0; i < 4; i++) {
+                paint.setStrokeWidth((step == CHECK ? 10 : 3) * dp);
+                paint.setColor(step == CHECK ? 0xFF000000 | SIDES[i] : 0x80FFFFFF);
+                canvas.drawLine(x[i], y[i], x[(i + 1) % 4], y[(i + 1) % 4], paint);
+            }
+            if (step < 0 || step > 3) return;
+            paint.setColor(0x40FFFFFF);
+            canvas.drawCircle(x[step], y[step], 22 * dp, paint);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawCircle(x[step], y[step], 11 * dp, paint);
+        }
+    }
+}

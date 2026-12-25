@@ -183,7 +183,7 @@ final class TubeColours {
             for (int top = 0; sheet != null && top / 2 + h <= sheet.getHeight(); top += height) {
                 for (int left = 0; left / 2 + w <= sheet.getWidth(); left += width) {
                     sheet.getPixels(pixels, 0, w, left / 2, top / 2, w, h);
-                    out.add(LightColors.rich(pixels, w));
+                    out.add(LightColors.all(pixels, w));
                 }
             }
             if (sheet != null) sheet.recycle();
@@ -214,7 +214,7 @@ final class TubeColours {
     private int[] shown;
     private long shownAt = -SECOND_MS;
 
-    /** @param lights gets three colours, left, middle and right, as 0xRRGGBB on the main thread: when the picture has
+    /** @param lights gets the colours of LightColors.all(), as 0xRRGGBB on the main thread: when the picture has
      *                changed enough to see it, and when a video goes on after a pause.
      * @param known  runs on the main thread when YouTube has answered: song(), channel() and video() may be new. It may
      *               call play() again. */

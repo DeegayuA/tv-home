@@ -106,6 +106,9 @@
         android:localeConfig="@xml/locales_config"
         android:process="${launcherProcessName}">
 
+        <!-- The brightness of a TCL TV (TvLight). Other TVs do not have it. -->
+        <uses-library android:name="com.tcl.tv.display" android:required="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -150,6 +153,12 @@
             android:screenOrientation="landscape" />
         <activity
             android:name=".VideosActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:screenOrientation="landscape" />
+        <activity
+            android:name=".StripActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"

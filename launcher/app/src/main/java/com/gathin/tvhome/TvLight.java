@@ -1,0 +1,111 @@
+package com.gathin.tvhome;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Process;
+import android.os.SystemClock;
+import android.util.Log;
+
+import java.time.LocalTime;
+
+/**
+ * How bright the TV's own picture is (the slider "Brightness" in its picture settings). TCL's TVs have a library for
+ * it that every app may use (com.tcl.tv.display); on any other TV nothing here does anything.
+ *
+ * These TVs cannot measure the light in the room, so the time stands in for it: one brightness by day, one in the
+ * evening, one late at night. Each of them is what somebody has chosen at that time of the day.
+ */
+final class TvLight {
+    /** The TV changes its brightness by the time of the day. */
+    static final String BY_TIME_KEY = "tv_light_by_time";
+    private static final String PART_KEY = "tv_light_part", LEVEL_KEY = "tv_light_level_";
+    static final int DAY = 0, EVENING = 1, NIGHT = 2;
+    /** Until somebody chooses another one. */
+    private static final int[] FIRST = {80, 45, 25};
+    private static final LocalTime LATE = LocalTime.of(22, 30);
+    private static final long STEP_MS = 100L;
+
+    private static boolean failed;
+
+    private TvLight() {
+    }
+
+    /** 0 to 100, or -1 when this TV does not say it. A short call to a service of the TV. */
+    static synchronized int now() {
+        if (failed) return -1;
+        try {
+            Class<?> type = Class.forName("com.tcl.tv.pq.TvBacklightManager");
+            int now = (Integer) type.getMethod("getBacklight").invoke(type.getMethod("getInstance").invoke(null));
+            return now < 0 || now > 100 ? -1 : now;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError otherTv) {
+            Log.i("TvLight", "no brightness from this TV: " + otherTv);
+            failed = true;
+            return -1;
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void set(int level, boolean keep) {
+        try {
+            Class<?> type = Class.forName("com.tcl.tv.pq.TvBacklightManager");
+            Class apply = Class.forName("com.tcl.tv.pq.EnApplyType"), act = Class.forName("com.tcl.tv.pq.EnTclActType");
+            type.getMethod("setBacklight", apply, int.class, act).invoke(type.getMethod("getInstance").invoke(null),
+                    Enum.valueOf(apply, "EN_APPLY_ALL_PICMODE"), level,
+                    Enum.valueOf(act, keep ? "EN_TCL_ACT_EXEC_SAVE" : "EN_TCL_ACT_EXEC"));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError otherTv) {
+            Log.i("TvLight", "the brightness stays: " + otherTv);
+        }
+    }
+
+    /** On: what the TV has now is right for this time of the day. */
+    static void byTime(SharedPreferences settings, boolean on) {
+        SharedPreferences.Editor edit = settings.edit().putBoolean(BY_TIME_KEY, on);
+        int part = part(LocalTime.now()), now = now();
+        if (on) edit.putInt(PART_KEY, part);
+        if (on && now >= 0) edit.putInt(LEVEL_KEY + part, now);
+        edit.apply();
+    }
+
+    /** Once a minute while the TV is on. In another part of the day the brightness glides to the one for it.
+     *  @param plain Home is in front. A film with HDR has a brightness of its own, which says nothing about the room. */
+    static void look(Context ctx, boolean plain) {
+        SharedPreferences settings = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        if (!settings.getBoolean(BY_TIME_KEY, false)) return;
+        int part = part(LocalTime.now()), before = settings.getInt(PART_KEY, part), now = now();
+        if (now < 0) return;
+        if (part == before) {
+            if (plain && now != settings.getInt(LEVEL_KEY + part, -1)) settings.edit().putInt(LEVEL_KEY + part, now).apply();
+            return;
+        }
+        int level = level(part, settings.getInt(LEVEL_KEY + part, -1), settings.getInt(LEVEL_KEY + before, -1));
+        settings.edit().putInt(PART_KEY, part).putInt(LEVEL_KEY + part, level).apply();
+        new Thread(() -> {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+            for (int at = now; at != level; at += Integer.signum(level - at)) {
+                set(at, false);
+                SystemClock.sleep(STEP_MS);
+            }
+            set(level, true);
+        }, "tv light").start();
+    }
+
+    // ---- plain functions (TvLightTest) ------------------------------------------------------------
+
+    static int part(LocalTime now) {
+        return !Lights.evening(now) ? DAY : now.isBefore(LATE) && now.getHour() > 12 ? EVENING : NIGHT;
+    }
+
+    /** @param own what was chosen for this part of the day, @param before for the one that ends now; -1: nothing yet.
+     *  The first night is never brighter than the evening before it, and the first day never darker than the night. */
+    static int level(int part, int own, int before) {
+        if (own >= 0) return own;
+        if (before < 0) return FIRST[part];
+        return part == DAY ? Math.max(FIRST[part], before) : Math.min(FIRST[part], before);
+    }
+
+    /** The lights' brightness when it follows the TV's: all of what is chosen beside the brightest picture, a quarter of
+     *  it beside the darkest. */
+    static int percent(int chosen, int tv) {
+        return tv < 0 ? chosen : Math.max(5, chosen * (25 + 75 * tv / 100) / 100);
+    }
+}

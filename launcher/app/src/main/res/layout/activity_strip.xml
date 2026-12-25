@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Set up the LEDs" (StripActivity): what to do, and a drawn TV that shows where. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/lights_wall"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="28dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@string/font_light"
+        android:text="@string/strip_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="36sp" />
+
+    <TextView
+        android:id="@+id/stripFound"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@string/font_regular"
+        android:textColor="#B3FFFFFF"
+        android:textSize="20sp" />
+
+    <view
+        class="com.gathin.tvhome.StripActivity$Tv"
+        android:id="@+id/stripTv"
+        android:layout_width="416dp"
+        android:layout_height="246dp"
+        android:layout_marginTop="16dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/stripSays"
+        android:layout_width="720dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:accessibilityLiveRegion="polite"
+        android:fontFamily="@string/font_regular"
+        android:gravity="center"
+        android:textColor="#FFFFFFFF"
+        android:textSize="24sp" />
+
+    <TextView
+        android:id="@+id/stripAbout"
+        android:layout_width="720dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:accessibilityLiveRegion="polite"
+        android:fontFamily="@string/font_regular"
+        android:gravity="center"
+        android:textColor="#B3FFFFFF"
+        android:textSize="20sp" />
+</LinearLayout>
