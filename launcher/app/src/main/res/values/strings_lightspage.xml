@@ -44,6 +44,15 @@
     <string name="lightspage_tv_about">Television over HDMI</string>
     <string name="lightspage_games">Games</string>
     <string name="lightspage_games_about">The game console</string>
+    <string name="lightspage_game">Game colours</string>
+    <string name="lightspage_game_about">No app can see the game, so choose what fits it.</string>
+    <string name="lightspage_game_says">The colours for games. The sound of the game moves them.</string>
+    <string name="lightspage_game_home">As on Home</string>
+    <string name="lightspage_game_race">Racing</string>
+    <string name="lightspage_game_shooter">Shooter</string>
+    <string name="lightspage_game_police">Police</string>
+    <string name="lightspage_game_nature">Nature</string>
+    <string name="lightspage_game_night">Night</string>
     <string name="lightspage_youtube">YouTube</string>
     <string name="lightspage_youtube_about">Videos on YouTube</string>
     <string name="lightspage_music">Music</string>

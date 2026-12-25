@@ -203,6 +203,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsGame" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_game" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsYoutube" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_youtube" />
                 <TextView style="@style/LightsValue" />

@@ -53,6 +53,10 @@ final class Lights {
     static final String MOVE_KEY = "lights_move";
     /** So many changes of the LEDs a second; 0: as the TV can. And the range of their light, as HDR has it. */
     static final String SPEED_KEY = "lights_speed", STRONG_KEY = "lights_strong";
+    /** The colours for games, as nothing tells an app what a console shows: those of Home, or a pair for loud and quiet. */
+    static final String GAME_KEY = "lights_game";
+    static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
+            {0xFF0000, 0x0000FF, 0x0000FF}, {0x30FF20, 0x00A080, 0xFFD000}, {0x9020FF, 0x0030A0, 0x00C0FF}};
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
@@ -193,7 +197,7 @@ final class Lights {
 
     /** The colours of every scene are of use: else nobody has to look for them. */
     boolean wantsPictures(String source) {
-        return on() && shines() && source != null && choice(source).equals("picture");
+        return on() && shines() && source != null && choice(source).matches("picture|sound");
     }
 
     /** Nobody is in front of the TV: dark until home(null), app() or screen(true). */
@@ -343,6 +347,8 @@ final class Lights {
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
+        int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
+        if (source.equals(GAMES) && game != null) colours = game;
         String address = settings.getString(ADDRESS_KEY, null);
         if (places != null && address != null && look.equals("picture")) {
             strip.show(address, Strip.leds(places, Strip.around(colours), percent,
