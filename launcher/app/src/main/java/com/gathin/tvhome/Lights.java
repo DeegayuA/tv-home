@@ -61,6 +61,9 @@ final class Lights {
     /** The range of their light. 0: as the picture on the TV, 1: SDR, 2: HDR. */
     static final String RANGE_KEY = "lights_range";
     private static final int SDR = 1, HDR = 2;
+    /** Films: the lights cannot know their colours, so they may be weaker there. So much of the brightness, in percent. */
+    static final String DIM_KEY = "lights_films_dim";
+    static final int[] DIMS = {100, 50, 25, 10};
     /** The colours for games, as nothing tells an app what a console shows: those of Home, or a pair for loud and quiet. */
     static final String GAME_KEY = "lights_game";
     static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
@@ -498,6 +501,7 @@ final class Lights {
         String look = !shines() ? "off" : preview != null ? preview : choice(source);
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
+        if (source.equals(FILMS)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
         if (source.equals(GAMES) && game != null) colours = game;

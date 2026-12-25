@@ -136,7 +136,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, darkOnly, leds, app, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, dim, darkOnly, leds, app, selected;
     /** The row whose look the drawn TV and the strip show. */
     private String shown = Lights.HOME;
     private Intent wled;
@@ -205,6 +205,8 @@ public final class LightsActivity extends Activity {
                 .names(Lights.MUSIC_PATTERN_KEY, SOUNDS);
         new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        dim = new Row(R.id.lightsDim, R.drawable.lights_sun, R.string.lightspage_dim_about, null).names(Lights.DIM_KEY,
+                R.string.lightspage_dim_none, R.string.lightspage_dim_half, R.string.lightspage_dim_quarter, R.string.lightspage_dim_tenth);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
         leds = new Row(R.id.lightsLeds, R.drawable.lights_bulb, R.string.lightspage_leds_about, null);
         app = new Row(R.id.lightsApp, R.drawable.lights_bulb, 0, null);
@@ -370,6 +372,7 @@ public final class LightsActivity extends Activity {
             if (row.names != null) text(row.value, getString(row.names[row.chosen()]), by);
             if (row == selected && (row == game || row == sound)) shown = Lights.GAMES;
             if (row == selected && row == music) shown = Lights.MUSIC;
+            if (row == selected && row == dim) shown = Lights.FILMS;
             if (row != on && row != app) fade(row.view, shine ? 1 : row == selected ? 0.75f : 0.4f);
         }
         text(on.value, getString(shine ? R.string.on : R.string.off), by);
@@ -405,6 +408,7 @@ public final class LightsActivity extends Activity {
         if (selected == app) return R.string.lightspage_app_says;
         if (selected == leds) return R.string.lightspage_leds_says;
         if (selected == sound || selected == music) return R.string.lightspage_pattern_says;
+        if (selected == dim) return R.string.lightspage_dim_says;
         if (selected == full) return R.string.lightspage_full_says;
         if (selected == game) return R.string.lightspage_game_says;
         if (selected == speed) return R.string.lightspage_speed_says;

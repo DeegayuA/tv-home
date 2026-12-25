@@ -80,6 +80,13 @@
     <string name="lightspage_music_about">Songs and radio</string>
     <string name="lightspage_films">Netflix and films</string>
     <string name="lightspage_films_about">Also Prime Video, Apple TV, HBO Max and your own films. Off keeps the lights dark there.</string>
+    <string name="lightspage_dim">Brightness in films</string>
+    <string name="lightspage_dim_about">No app can see the colours of these films, and weaker light disturbs less.</string>
+    <string name="lightspage_dim_says">How bright the lights are in Netflix and films.</string>
+    <string name="lightspage_dim_none">As usual</string>
+    <string name="lightspage_dim_half">Half</string>
+    <string name="lightspage_dim_quarter">A quarter</string>
+    <string name="lightspage_dim_tenth">Very little</string>
     <string name="lightspage_dark_only">Only after dark</string>
     <string name="lightspage_dark_only_about">Switched on by hand here, they shine until the TV goes to sleep.</string>
     <string name="lightspage_app">Open the WLED app</string>
