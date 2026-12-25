@@ -51,6 +51,8 @@ Free and open source. For Android TV and Google TV. No account, no advertisement
 
 - **Large tiles with names.** Move, add, hide and rename them on the TV, also the HDMI sockets.
 - **The weather beside the clock.** For the city of your time zone, or a town that you choose.
+- **Dressed for the festivals.** Garlands for Christmas, New Year, Vesak, Deepavali, Eid and more, on the days of your country. The
+  light behind the TV takes their colours. One setting switches them off.
 - **Something to watch.** New episodes, trailers and videos above the tiles, with dates and age ratings, for your country and your
   taste. What it learns stays on the TV.
 - **Your own films.** Scan a code with the phone and send a film, without a cable. It can delete itself after you have watched it.

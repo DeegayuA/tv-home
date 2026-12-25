@@ -142,6 +142,8 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.saverSoundChoice).setOnClickListener(v -> pickSaver(R.string.lofi_sound_state,
                 LofiDream.SOUND_KEY, LofiDream.SOUNDS, LofiDream.SOUND_NAMES));
         findViewById(R.id.weatherChoice).setOnClickListener(v -> askPlace());
+        findViewById(R.id.seasonChoice).setOnClickListener(v -> pickSaver(R.string.season_state,
+                Seasons.KEY, Seasons.KEYS, Seasons.NAMES));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -310,7 +312,7 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
     }
 
-    /** The place of the screen saver's choice; the first one until somebody chooses. */
+    /** The place of a choice from a list; the first one until somebody chooses. */
     private int saver(String key, String[] values) {
         return Math.max(0, java.util.Arrays.asList(values).indexOf(choices.getString(key, null)));
     }
@@ -323,6 +325,7 @@ public final class LauncherSettingsActivity extends Activity {
                 .setSingleChoiceItems(labels, saver(key, values), (dialog, which) -> {
                     dialog.dismiss();
                     choices.edit().putString(key, values[which]).apply();
+                    changed();
                     refresh();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
@@ -352,6 +355,8 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void refresh() {
+        this.<TextView>findViewById(R.id.seasonChoice).setText(getString(R.string.season_state,
+                getString(Seasons.NAMES[saver(Seasons.KEY, Seasons.KEYS)])));
         String town = Weather.place(this);
         this.<TextView>findViewById(R.id.weatherChoice).setText(getString(R.string.weather_state,
                 town.isEmpty() ? getString(R.string.off) : town));

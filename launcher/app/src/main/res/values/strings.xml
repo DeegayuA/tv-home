@@ -167,4 +167,19 @@
     <string name="weather_state">Weather: %1$s</string>
     <string name="weather_town">Weather in which town?</string>
     <string name="weather_about">Until you choose one, it is the city of the TV\'s time zone. Only the name of the town is sent, to Open-Meteo.com, where the weather comes from.</string>
+    <!-- The festival looks of Home. -->
+    <string name="season_state">Festival look: %1$s</string>
+    <string name="season_auto">By date</string>
+    <string name="season_christmas">Christmas</string>
+    <string name="season_new_year">New Year</string>
+    <string name="season_pongal">Thai Pongal</string>
+    <string name="season_independence">Independence Day of Sri Lanka</string>
+    <string name="season_sivarathri">Maha Sivarathri</string>
+    <string name="season_avurudu">Sinhala and Tamil New Year</string>
+    <string name="season_vesak">Vesak</string>
+    <string name="season_poson">Poson</string>
+    <string name="season_eid">Eid</string>
+    <string name="season_esala">Kandy Esala Perahera</string>
+    <string name="season_deepavali">Deepavali</string>
+    <string name="lofi_weather">Weather outside</string>
 </resources>

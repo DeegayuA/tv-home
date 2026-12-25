@@ -294,6 +294,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Festive skin from the theme (see Festival); applied while it is active today. */
     private Festival festival = Festival.NONE;
     private boolean festive;
+    /** Today's festival look (Seasons) or "", and its drawing. */
+    private String season = "";
+    private ImageView seasonArt;
     /** The network pill's festive light: the diya, or the jack-o'-lantern for Halloween. */
     private FestiveLamp lamp;
     private BellDrawable bell;
@@ -544,6 +547,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         focusOvershoot = cfg.focusOvershoot;
         festival = cfg.festival;
         festive = festival.active(LocalDate.now());
+        season = Seasons.now(this);
+        hangSeason();
         liveTvPkg = cfg.liveTvPackage;
         homeIgnoreChannelKeys = cfg.homeIgnoreChannelKeys;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
@@ -1197,7 +1202,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         resumed = true;
         inFront = true;
         // A festival that started or ended while Home was in the background: rebuild with or without it.
-        if (festive != festival.active(LocalDate.now())) {
+        if (festive != festival.active(LocalDate.now()) || !season.equals(Seasons.now(this))) {
             recreate();
             return;
         }
@@ -1253,6 +1258,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 lastPetalShower = today;
                 handler.postDelayed(this::playPetalShower, 450);
             }
+        } else if (!season.isEmpty() && !reducedMotion && !LocalDate.now().equals(lastPetalShower)) {
+            lastPetalShower = LocalDate.now();
+            handler.postDelayed(this::playPetalShower, 450);
         }
     }
 
@@ -2141,6 +2149,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The shelf hangs from the bottom of the screen (activity_main.xml), so a longer title grows upwards.
         float y = dockTopInRoot - 40 * density - root.getHeight();
         boolean changed = selectShelf(position);
+        if (Seasons.stands(season)) seasonArt.setTranslationY(dockTopInRoot - 21 * density - seasonArt.getLayoutParams().height);
+        if (!heroShown || seasonArt.getAlpha() == 0f) showSeason(true);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
@@ -2629,6 +2639,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(shelfLoad);
         handler.removeCallbacks(shelfNext);
         fadeHeroArt(0f);
+        showSeason(false);
         heroWatch.setFocusable(false);
         heroEpisodes.setVisibility(View.INVISIBLE);
         heroShown = false;
@@ -2656,6 +2667,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void hideHero() {
         if (!heroShown) return;
+        showSeason(false);
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
@@ -3623,6 +3635,29 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
+    /** Puts up today's garland, still invisible: it comes and goes with the picture above the tiles. */
+    private void hangSeason() {
+        seasonArt = findViewById(R.id.seasonArt);
+        int picture = Seasons.picture(season);
+        if (picture == 0) return;
+        Drawable art = getDrawable(picture);
+        // Drawn for a screen that is 1920 pixels, or 960 dp, wide.
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) seasonArt.getLayoutParams();
+        lp.width = Math.round(((BitmapDrawable) art).getBitmap().getWidth() / 2f * density);
+        lp.height = Math.round(((BitmapDrawable) art).getBitmap().getHeight() / 2f * density);
+        if (Seasons.stands(season)) lp.rightMargin = Math.round(60 * density);
+        seasonArt.setLayoutParams(lp);
+        seasonArt.setImageDrawable(art);
+        seasonArt.setVisibility(View.VISIBLE);
+    }
+
+    private void showSeason(boolean show) {
+        if (seasonArt.getDrawable() == null) return;
+        seasonArt.animate().cancel();
+        if (animations && !reducedMotion) seasonArt.animate().alpha(show ? 1f : 0f).setDuration(300).start();
+        else seasonArt.setAlpha(show ? 1f : 0f);
+    }
+
     private void playPetalShower() {
         if (isFinishing() || isDestroyed()) return;
         if (festival.isHalloween()) {
@@ -3632,8 +3667,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             bats.play(16, 2800, () -> root.removeView(bats));
             return;
         }
-        if (festival.isWinter()) {
-            boolean newYear = festival.isNewYear();
+        boolean paper = !festive && season.matches("new-year|independence");
+        if (festival.isWinter() || paper || !festive && season.equals("christmas")) {
+            boolean newYear = festival.isNewYear() || paper;
             SnowfallView snow = new SnowfallView(this, newYear);
             root.addView(snow, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
