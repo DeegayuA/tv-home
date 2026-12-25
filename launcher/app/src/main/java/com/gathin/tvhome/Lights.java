@@ -78,7 +78,7 @@ final class Lights {
     /** What the TV shows, and the key of the choice for it: "picture", "beat" (its colours, moved by the
      *  music), "calm", "sound", "white" or "off". */
     static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
-            MUSIC = "lights_music", FILMS = "lights_films", SAVER = "lights_saver";
+            MUSIC = "lights_music", FILMS = "lights_films", OWN = "lights_own", SAVER = "lights_saver";
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
     static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
     /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
@@ -565,7 +565,8 @@ final class Lights {
 
     private String choice(String source) {
         if (source.equals(HOME) && saver) return settings.getString(SAVER, "picture");
-        String look = settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE) ? "picture"
+        String look = settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE)
+                || source.equals(OWN) ? "picture"
                 : source.equals(MUSIC) ? "beat" : "sound");
         return look.equals("beat") && !hears() ? "sound" : look;   // the controller has a microphone of its own
     }

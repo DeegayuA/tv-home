@@ -64,6 +64,7 @@ An app cannot see everything that a TV shows. This is what works:
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
+| Your own films, in the TV's player or VLC | the colours of every scene, read from the file |
 | Netflix, Prime Video and others | the colours of the home screen, moved by the sound |
 
 "Moved by the sound" needs a WLED controller with a microphone. For the real colours of a console you need extra hardware

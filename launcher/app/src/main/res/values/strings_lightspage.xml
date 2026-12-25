@@ -80,8 +80,10 @@
     <string name="lightspage_youtube_about">Videos on YouTube</string>
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
+    <string name="lightspage_own">Your own films</string>
+    <string name="lightspage_own_about">Films from the TV’s memory or a USB stick, in the TV’s player or VLC</string>
     <string name="lightspage_films">Netflix and films</string>
-    <string name="lightspage_films_about">Also Prime Video, Apple TV, HBO Max and your own films. Off keeps the lights dark there.</string>
+    <string name="lightspage_films_about">Also Prime Video, Apple TV and HBO Max. Off keeps the lights dark there.</string>
     <string name="lightspage_dim">Brightness in films</string>
     <string name="lightspage_dim_about">No app can see the colours of these films, and weaker light disturbs less.</string>
     <string name="lightspage_dim_says">How bright the lights are in Netflix and films.</string>

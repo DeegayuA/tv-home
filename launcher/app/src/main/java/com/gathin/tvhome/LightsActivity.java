@@ -209,6 +209,8 @@ public final class LightsActivity extends Activity {
                 .names(Lights.MUSIC_PATTERN_KEY, SOUNDS);
         new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
                 Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsOwn, R.drawable.lights_films, R.string.lightspage_own_about, Lights.OWN,
+                Look.PICTURE, Look.BEAT, Look.SOUND, Look.CALM, Look.WHITE, Look.OFF);
         dim = new Row(R.id.lightsDim, R.drawable.lights_sun, R.string.lightspage_dim_about, null).names(Lights.DIM_KEY,
                 R.string.lightspage_dim_none, R.string.lightspage_dim_half, R.string.lightspage_dim_quarter, R.string.lightspage_dim_tenth);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
