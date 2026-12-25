@@ -49,6 +49,8 @@ final class Strip {
     volatile List<Box> others = Collections.emptyList();
     /** The page Lights shows what "by turns" means: every movement for some seconds only. */
     volatile boolean quick;
+    /** The colours move with the sound of the TV (Beat) instead of by themselves. */
+    volatile boolean music;
     private Move move = Move.STILL;
     private int speed;
     private Thread sender;
@@ -91,6 +93,7 @@ final class Strip {
     private void send() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         Pace pace = new Pace();
+        Beat beat = null;
         try (DatagramSocket line = new DatagramSocket()) {
             InetAddress to = null;
             String known = null;
@@ -111,7 +114,14 @@ final class Strip {
                     moves = began - since < fade || move != Move.STILL;
                 }
                 if (!address.equals(known)) to = InetAddress.getByName(known = address);
-                leds = moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
+                if (music && beat == null) beat = new Beat();
+                if (!music && beat != null) {
+                    beat.close();
+                    beat = null;
+                }
+                boolean heard = beat != null && beat.hears();
+                moves |= heard;
+                leds = heard ? beat.show(leds, began) : moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
                 for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
                 for (Box box : others) {
                     int[] same = stretched(leds, box.count);
@@ -127,6 +137,8 @@ final class Strip {
             synchronized (this) {
                 sender = null;
             }
+        } finally {
+            if (beat != null) beat.close();
         }
     }
 
@@ -252,12 +264,12 @@ final class Strip {
     }
 
     /** White, as bright as the strongest part of this colour. */
-    private static int full(int c) {
+    static int full(int c) {
         int most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255));
         return most << 16 | most << 8 | most;
     }
 
-    private static int light(int c, double part) {
+    static int light(int c, double part) {
         int out = 0;
         for (int bits = 16; bits >= 0; bits -= 8) out = out << 8 | (int) Math.min(255, Math.round((c >> bits & 255) * part));
         return out;

@@ -45,7 +45,7 @@ An app cannot see everything that a TV shows. This is what works:
 | --- | --- |
 | Home screen, screen saver | the colours of the picture, for every LED |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
-| Songs on YouTube | the colours of the video, moved by the sound |
+| Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
 | Netflix, Prime Video and others | the colours of the home screen, moved by the sound |
 
@@ -71,6 +71,7 @@ stays on the TV.
 | Accessibility service | It takes the Home button of the remote, and knows which app is open. It does not read the screen. |
 | Notification access | Android tells the title that plays now only to apps with this access. The app does not read notifications. |
 | Files | For your own films in the TV's memory. |
+| Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
 
 The app talks to YouTube and Netflix for their public lists, and to the lights in your own network. When a YouTube video plays,
 it asks YouTube for the page of that video. There is no server of this project, and nothing is sent to its author.

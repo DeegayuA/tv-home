@@ -94,6 +94,12 @@
     <!-- What the lights can do. -->
     <string name="lightspage_picture">Colours of the picture</string>
     <string name="lightspage_sound">Moves with the sound</string>
+    <string name="lightspage_beat">Picture and music</string>
+    <string name="lightspage_beat_says">The colours of the picture, and every beat of the music runs through them.</string>
+    <string name="lightspage_rest">More settings</string>
+    <string name="lightspage_rest_more">Show</string>
+    <string name="lightspage_rest_less">Hide</string>
+    <string name="lightspage_rest_says">Colours, smoothness, light range, patterns and more.</string>
     <string name="lightspage_calm">Calm colours</string>
     <string name="lightspage_white">Soft white</string>
     <!-- %1$d is the brightness, 1 to 100. -->

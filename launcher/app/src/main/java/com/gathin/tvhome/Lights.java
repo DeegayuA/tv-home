@@ -1,7 +1,9 @@
 package com.gathin.tvhome;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.net.ConnectivityManager;
 import android.net.nsd.NsdManager;
@@ -71,7 +73,8 @@ final class Lights {
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
-    /** What the TV shows, and the key of the choice for it: "picture", "calm", "sound", "white" or "off". */
+    /** What the TV shows, and the key of the choice for it: "picture", "beat" (its colours, moved by the
+     *  music), "calm", "sound", "white" or "off". */
     static final String HOME = "lights_home", TV = "lights_tv", GAMES = "lights_games", YOUTUBE = "lights_youtube",
             MUSIC = "lights_music", FILMS = "lights_films", SAVER = "lights_saver";
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
@@ -230,12 +233,12 @@ final class Lights {
     void scene(int[] colours) {
         if (source.equals(HOME)) return;
         scene = colours;
-        if (choice(source).matches("picture|sound")) show(false);
+        if (choice(source).matches("picture|sound|beat")) show(false);
     }
 
     /** The colours of every scene are of use: else nobody has to look for them. */
     boolean wantsPictures(String source) {
-        return on() && shines() && source != null && choice(source).matches("picture|sound");
+        return on() && shines() && source != null && choice(source).matches("picture|sound|beat");
     }
 
     /** Nobody is in front of the TV: dark until home(null), app() or screen(true). */
@@ -508,7 +511,10 @@ final class Lights {
         boolean trying = look.equals("picture") && preview != null;
         if (trying) colours = Strip.rainbow();
         String address = settings.getString(ADDRESS_KEY, null);
-        if (places != null && address != null && look.equals("picture")) {
+        boolean beat = look.equals("beat");
+        strip.music = beat;
+        if (places != null && address != null && (beat || look.equals("picture"))) {
+            look = "picture";
             strip.show(address, Strip.leds(places, Strip.vivid(Strip.around(colours), FULL[Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length)]), percent,
                     wide()), !trying, trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
@@ -516,6 +522,7 @@ final class Lights {
         } else {
             under = null;
             strip.stop();
+            if (beat) look = "sound";
         }
         int pattern = settings.getInt(source.equals(MUSIC) ? MUSIC_PATTERN_KEY : SOUND_PATTERN_KEY, 0);
         int turn = pattern > 0 && pattern <= SOUNDS.length ? pattern - 1 : (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % TURNS);
@@ -536,7 +543,14 @@ final class Lights {
 
     private String choice(String source) {
         if (source.equals(HOME) && saver) return settings.getString(SAVER, "picture");
-        return settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE) ? "picture" : "sound");
+        String look = settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE) ? "picture"
+                : source.equals(MUSIC) ? "beat" : "sound");
+        return look.equals("beat") && !hears() ? "sound" : look;   // the controller has a microphone of its own
+    }
+
+    /** Somebody has allowed the app to hear the sound of the TV. */
+    boolean hears() {
+        return application.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
     private boolean shines() {
