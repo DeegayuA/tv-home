@@ -108,6 +108,19 @@ public class StripTest {
         assertEquals(0xFF0000, Strip.leds(places, bright, 100, true)[0]);
     }
 
+    @Test public void blackIsDark() {
+        int[] pixels = new int[48 * 27];
+        Arrays.fill(pixels, 0xFF080808);   // as black as a small JPEG gets
+        int[] around = Strip.around(LightColors.all(pixels, 48));
+        for (Strip.Move move : Strip.Move.values()) {
+            for (int led : Strip.moved(Strip.leds(Strip.places(300, Strip.usual(300)), around, 100), move, 7_000)) assertEquals(0, led);
+        }
+        for (int i = 0; i < pixels.length; i++) if (i % 48 > 23) pixels[i] = 0xFFFF0000;   // only the right half shows something
+        around = Strip.around(LightColors.all(pixels, 48));
+        assertEquals(0, around[Strip.AROUND - 3] >> 16 & 0xF0);
+        assertEquals(0xFF, around[Strip.WIDE + 3] >> 16);
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

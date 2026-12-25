@@ -33,16 +33,11 @@ final class LightColors {
 
     // ---- plain functions (LightColorsTest) --------------------------------------------------------
 
-    /** The three colours, and after them the ones along the edges for a strip whose place is known (Strip). */
+    /** The three colours, and after them the ones along the edges for a strip whose place is known (Strip). Where the
+     *  picture is black, those are black too. */
     static int[] all(int[] pixels, int width) {
         int[] three = rich(pixels, width), around = edges(pixels, width), out = Arrays.copyOf(three, 3 + around.length);
-        for (int i = 0; i < around.length; i++) {   // a black edge still has a trace of light
-            int near = three[i < Strip.WIDE ? i * 3 / Strip.WIDE : i < Strip.WIDE + Strip.HIGH ? 2
-                    : i < 2 * Strip.WIDE + Strip.HIGH ? 2 - (i - Strip.WIDE - Strip.HIGH) * 3 / Strip.WIDE : 0];
-            for (int bits = 16; bits >= 0; bits -= 8) {
-                out[3 + i] = out[3 + i] << 8 | Math.max(around[i] >> bits & 255, (near >> bits & 255) / 12);
-            }
-        }
+        System.arraycopy(around, 0, out, 3, around.length);
         return out;
     }
 
