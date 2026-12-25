@@ -77,6 +77,14 @@ public class StripTest {
         assertNull(Strip.places(0, Strip.usual(0)));
     }
 
+    @Test public void threeColoursGoAround() {
+        int[] around = Strip.around(new int[]{0xFF0000, 0x00FF00, 0x0000FF});
+        assertEquals(0xFF0000, around[0]);
+        assertEquals(0x0000FF, around[Strip.WIDE + 3]);
+        assertEquals(0x0000FF, around[Strip.WIDE + Strip.HIGH]);
+        assertEquals(0xFF0000, around[Strip.AROUND - 1]);
+    }
+
     @Test public void packets() {
         assertArrayEquals(new byte[]{4, 3, 0, 1, 4, 5, 6}, Strip.bytes(new int[]{0x010203, 0x040506}, 1));
         assertEquals(4 + 3 * 489, Strip.bytes(new int[600], 0).length);

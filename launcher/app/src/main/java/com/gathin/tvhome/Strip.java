@@ -190,6 +190,21 @@ final class Strip {
         return out;
     }
 
+    /** The colours around the picture. Of a drawn scene only the left, the middle and the right one are known. */
+    static int[] around(int[] colours) {
+        if (colours.length == 3 + AROUND) return Arrays.copyOfRange(colours, 3, colours.length);
+        int[] out = new int[AROUND];
+        for (int i = 0; i < WIDE; i++) {
+            float at = 2f * i / (WIDE - 1);
+            out[i] = out[2 * WIDE + HIGH - 1 - i] = at < 1 ? mix(colours[0], colours[1], at) : mix(colours[1], colours[2], at - 1);
+        }
+        for (int i = 0; i < HIGH; i++) {
+            out[WIDE + i] = colours[2];
+            out[AROUND - 1 - i] = colours[0];
+        }
+        return out;
+    }
+
     /** The colour of every LED, ready for the strip. percent: how bright. */
     static int[] leds(float[] places, int[] around, int percent) {
         int[] out = new int[places.length];

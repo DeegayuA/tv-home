@@ -305,8 +305,8 @@ final class Lights {
         int percent = percent();
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         String address = settings.getString(ADDRESS_KEY, null);
-        if (places != null && address != null && look.equals("picture") && colours.length == 3 + Strip.AROUND) {
-            strip.show(address, Strip.leds(places, Arrays.copyOfRange(colours, 3, colours.length), percent), true, move());
+        if (places != null && address != null && look.equals("picture")) {
+            strip.show(address, Strip.leds(places, Strip.around(colours), percent), true, move());
         } else {
             strip.stop();
         }

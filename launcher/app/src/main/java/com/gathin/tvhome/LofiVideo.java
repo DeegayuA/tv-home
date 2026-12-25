@@ -77,7 +77,7 @@ final class LofiVideo extends FrameLayout {
     /** The lights fade for up to three seconds: new colours before that would make them jump. */
     private static final long COLOURS_MS = 4_000L;
     /** How often the lights look at an own clip, and how long after its start for the first time. */
-    private static final long LOOK_AT_CLIP_MS = 10_000L, FIRST_LOOK_MS = 1_000L;
+    private static final long LOOK_AT_CLIP_MS = 2_000L, FIRST_LOOK_MS = 1_000L;
     private static final int SEEN_WIDTH = 160, SEEN_HEIGHT = 90;
     private static final long SHOW_MS = 250L;
     private static final int TIMEOUT_MS = 5_000;
