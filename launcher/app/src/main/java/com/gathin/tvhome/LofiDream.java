@@ -20,15 +20,18 @@ public class LofiDream extends DreamService {
     /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
     static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all";
     /** The drawn ones, the kinds of videos (VIDEOS), all videos, all drawn ones. */
-    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, "nature", "city", "drive", "ocean", "space",
+    static final String[] SCENES = {"rain", "sea", "lanterns", "fire", VIDEO, "colours", "calm", "oled", "nature", "city", "drive", "ocean", "space",
             "fireplace", "cartoon", "videos", ALL}, SOUNDS = {"off", "nature", "music"};
     static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
-            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofivideo_nature, R.string.lofivideo_city,
+            R.string.lofi_fire, R.string.lofivideo_name, R.string.lofivideo_colours, R.string.lofivideo_calm,
+            R.string.lofivideo_oled, R.string.lofivideo_nature, R.string.lofivideo_city,
             R.string.lofivideo_drive, R.string.lofivideo_ocean, R.string.lofivideo_space, R.string.lofivideo_fireplace,
             R.string.lofivideo_cartoon, R.string.lofivideo_all, R.string.lofi_all};
     /** The videos of each kind, in the order of SCENES from VIDEO on. */
-    private static final int[] VIDEOS = {R.array.lofi_videos, R.array.nature_videos, R.array.city_videos, R.array.drive_videos,
-            R.array.ocean_videos, R.array.space_videos, R.array.fireplace_videos, R.array.cartoon_videos};
+    private static final int[][] VIDEOS = {{R.array.lofi_videos}, {R.array.colour_videos},
+            {R.array.nature_videos, R.array.ocean_videos, R.array.space_videos, R.array.fireplace_videos}, {R.array.oled_videos},
+            {R.array.nature_videos}, {R.array.city_videos}, {R.array.drive_videos}, {R.array.ocean_videos},
+            {R.array.space_videos}, {R.array.fireplace_videos}, {R.array.cartoon_videos}};
     static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
 
     private Show show;
@@ -260,7 +263,8 @@ public class LofiDream extends DreamService {
         /** A drawn scene stays until a video plays: neither a slow network nor none at all leaves the screen black. */
         private void openVideo() {
             int kind = scene - AmbientView.SCENES.length;
-            int[] lists = kind < VIDEOS.length ? new int[]{VIDEOS[kind]} : VIDEOS;
+            int[] lists = kind < VIDEOS.length ? VIDEOS[kind]
+                    : Arrays.stream(VIDEOS).flatMapToInt(Arrays::stream).distinct().toArray();
             boolean own = kind == 0 || kind == VIDEOS.length;   // the owner's films are among the lofi videos
             if (video != null) {
                 video.show(own, lists);

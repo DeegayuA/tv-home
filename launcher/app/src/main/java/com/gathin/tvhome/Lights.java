@@ -72,6 +72,8 @@ final class Lights {
             {0xFF0000, 0x0000FF, 0x0000FF}, {0x30FF20, 0x00A080, 0xFFD000}, {0x9020FF, 0x0030A0, 0x00C0FF}};
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
+    /** How strong the red, green and blue of the LEDs are, see Strip.even. */
+    static final String EVEN_KEY = "lights_even";
     private static final String CORNERS_KEY = "lights_corners", COUNT_KEY = "lights_count";
     /** What the TV shows, and the key of the choice for it: "picture", "beat" (its colours, moved by the
      *  music), "calm", "sound", "white" or "off". */
@@ -147,6 +149,7 @@ final class Lights {
         this.application = application;
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         // The app may have been restarted while they shone: their timer still needs renewing.
+        Strip.even = Strip.even(settings.getString(EVEN_KEY, null));
         places();
         strip.others = others();
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
@@ -458,6 +461,11 @@ final class Lights {
             strip.stop();
             show(true);
         }
+    }
+
+    /** MatchActivity shows these colours around the TV (as Strip.leds takes them), not too dark to compare them. */
+    void match(int[] around) {
+        if (places != null) setUp(Strip.leds(places, around, Math.max(30, percent())));
     }
 
     /** @param corners the LED at the top left, top right, bottom right and bottom left. */

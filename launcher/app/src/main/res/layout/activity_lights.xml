@@ -258,6 +258,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsMatch" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_match" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsRest" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_rest" />
                 <TextView style="@style/LightsValue" />

@@ -26,8 +26,10 @@ final class Strip {
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
-    /** The three parts of an LED are not equally strong: so white looks white on the wall. */
-    private static final float[] EVEN = {1f, 0.96f, 0.79f};
+    /** The three parts of an LED are not equally strong: so white looks white on the wall. In per
+     cent, as they are for most strips; MatchActivity changes them. */
+    static final int[] EVEN = {100, 96, 79};
+    static volatile int[] even = EVEN;
 
     /** What moves. The colour of an LED stays the one of the picture; only sparks are lighter. */
     enum Move { AUTO, WAVES, RUN, FLOW, SPARKLE, STILL }
@@ -238,6 +240,19 @@ final class Strip {
         return out;
     }
 
+    /** From the settings, "red,green,blue" in per cent. Anything else: the usual ones. */
+    static int[] even(String saved) {
+        String[] parts = saved == null ? new String[0] : saved.split(",");
+        if (parts.length != 3) return EVEN;
+        int[] out = new int[3];
+        try {
+            for (int k = 0; k < 3; k++) out[k] = Math.max(10, Math.min(100, Integer.parseInt(parts[k].trim())));
+        } catch (NumberFormatException broken) {
+            return EVEN;
+        }
+        return out;
+    }
+
     /** Colours to try a setting on (as LightColors.edges): the rainbow around the TV, with dark and bright places. */
     static int[] rainbow() {
         int[] out = new int[3 + AROUND];
@@ -339,7 +354,7 @@ final class Strip {
     /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
      *  of it are darker on the wall, and bright ones shine half as bright again. */
     static int[] leds(float[] places, int[] around, int percent, boolean strong) {
-        int[] out = new int[places.length];
+        int[] out = new int[places.length], even = Strip.even;
         for (int i = 0; i < out.length; i++) {
             float at = places[i] - 0.5f + around.length;   // the first colour is the middle of its piece of the edge
             int left = (int) at;
@@ -347,7 +362,7 @@ final class Strip {
             double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
             double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
             for (int k = 0; k < 3; k++) {
-                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * EVEN[k] * percent / 100 * more;
+                double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
                 out[i] = out[i] << 8 | (int) Math.round(part * 255);
             }
         }

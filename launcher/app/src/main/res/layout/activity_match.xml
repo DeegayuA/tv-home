@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Match the colours" (MatchActivity): the test colour on the whole screen, and the choices in the middle of it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <view
+        class="com.gathin.tvhome.MatchActivity$Picture"
+        android:id="@+id/matchPicture"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="560dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/match_panel"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@string/font_light"
+            android:gravity="center"
+            android:text="@string/match_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/matchAbout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="12dp"
+            android:fontFamily="@string/font_regular"
+            android:gravity="center"
+            android:minLines="4"
+            android:textColor="#CCFFFFFF"
+            android:textSize="16sp" />
+
+        <LinearLayout android:id="@+id/matchTest" style="@style/MatchRow">
+            <TextView style="@style/LightsLabel" android:text="@string/match_test" />
+            <TextView style="@style/MatchValue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/matchRed" style="@style/MatchRow">
+            <TextView style="@style/LightsLabel" android:text="@string/match_led_red" />
+            <TextView style="@style/MatchValue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/matchGreen" style="@style/MatchRow">
+            <TextView style="@style/LightsLabel" android:text="@string/match_led_green" />
+            <TextView style="@style/MatchValue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/matchBlue" style="@style/MatchRow">
+            <TextView style="@style/LightsLabel" android:text="@string/match_led_blue" />
+            <TextView style="@style/MatchValue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/matchReset" style="@style/MatchRow">
+            <TextView style="@style/LightsLabel" android:text="@string/match_reset" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

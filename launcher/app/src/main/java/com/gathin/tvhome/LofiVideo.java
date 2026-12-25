@@ -45,7 +45,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -192,7 +194,7 @@ final class LofiVideo extends FrameLayout {
 
     /** @param own the names of the files, or null when they could not be read. */
     private void begin(String[] own, int... lists) {
-        List<String> all = new ArrayList<>();
+        Set<String> all = new LinkedHashSet<>();   // some are of two kinds
         for (int list : lists) Collections.addAll(all, getResources().getStringArray(list));
         String[] tube = all.toArray(new String[0]);
         List<String> seen = seen();

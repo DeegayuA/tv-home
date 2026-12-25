@@ -26,7 +26,7 @@ Netflix, the console. Nobody has to learn anything to watch television, and ther
 | **Simple home** | Large tiles with names. Move, add, hide and rename them on the TV, also the HDMI sockets. |
 | **Something to watch** | New episodes, trailers and videos above the tiles, with dates and age ratings. Chosen for your country and for what you watch. What it learns stays on the TV. |
 | **Light behind the TV** | Every LED of a [WLED](https://kno.wled.ge) strip takes the colour and brightness of the picture in front of it. Up to 60 changes a second. Black stays dark. |
-| **Screen saver** | Drawn scenes, your own videos, or 4K videos from YouTube: lofi, nature, cities at night, drives, ocean, space, fireplaces and cartoons. Another one each time, with the time, and with the lights. |
+| **Screen saver** | Drawn scenes, your own videos, or 4K videos from YouTube: colourful ones for the lights, calm ones, ones on black for OLED screens, lofi, nature, cities at night, drives, ocean, space, fireplaces and cartoons. Another one each time, with the time, and with the lights. |
 | **Your own films** | Scan a code with the phone and upload a film. It can delete itself after you have watched it. |
 | **One remote** | Press Info twice: the lights go off or on, whatever is on the TV. |
 

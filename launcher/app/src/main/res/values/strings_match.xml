@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Match the colours" (MatchActivity). -->
+<resources>
+    <string name="lightspage_match">LED colours</string>
+    <string name="lightspage_match_about">For the colours of the picture.</string>
+    <string name="lightspage_match_says">Makes the light on your wall look like the screen.</string>
+    <string name="lightspage_match_open">Match</string>
+
+    <string name="match_title">Match the colours</string>
+    <string name="match_about">The screen and the LEDs show the same colour. Start with white: is the wall too blue? Make blue weaker with Left. Then look at the other colours.</string>
+    <string name="match_bars_about">For the TV itself: open its picture settings now. Set the brightness so that the darkest greys can just be told apart, and the colour so that none of the bars glares.</string>
+    <string name="match_test">Test colour</string>
+    <string name="match_led_red">Red of the LEDs</string>
+    <string name="match_led_green">Green of the LEDs</string>
+    <string name="match_led_blue">Blue of the LEDs</string>
+    <string name="match_reset">Back to the usual values</string>
+    <string name="match_white">White</string>
+    <string name="match_red">Red</string>
+    <string name="match_green">Green</string>
+    <string name="match_blue">Blue</string>
+    <string name="match_yellow">Warm yellow</string>
+    <string name="match_skin">Skin</string>
+    <string name="match_bars">Bars and greys</string>
+
+    <style name="MatchRow" parent="LightsRow">
+        <item name="android:background">@drawable/match_row</item>
+        <item name="android:paddingEnd">20dp</item>
+    </style>
+    <style name="MatchValue" parent="LightsValue">
+        <item name="android:layout_width">180dp</item>
+        <item name="android:duplicateParentState">true</item>
+    </style>
+</resources>

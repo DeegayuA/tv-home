@@ -168,6 +168,12 @@
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:screenOrientation="landscape" />
         <activity
+            android:name=".MatchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:screenOrientation="landscape" />
+        <activity
             android:name=".LightsActivity"
             android:exported="false"
             android:excludeFromRecents="true"

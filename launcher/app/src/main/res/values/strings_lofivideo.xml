@@ -3,6 +3,9 @@
 <resources>
     <string name="lofivideo_name">Lofi videos</string>
     <!-- The other kinds of videos, each a scene of its own. -->
+    <string name="lofivideo_colours">Colourful videos, for the lights</string>
+    <string name="lofivideo_calm">Calm videos</string>
+    <string name="lofivideo_oled">Videos on black, for OLED</string>
     <string name="lofivideo_nature">Nature videos</string>
     <string name="lofivideo_city">City at night, videos</string>
     <string name="lofivideo_drive">Calm drives, videos</string>
@@ -42,6 +45,31 @@
         <item>JX5RdomN_2Q|First snow in Seoul · Seoul Drive</item>
         <item>Ctf-EIBR2YU|Balcony in Paris · Retro-Rhythm</item>
         <item>1fueZCTYkpA|Morning coffee · Lofi Girl</item>
+    </string-array>
+    <!-- Strong colours up to the edges of the picture, where the lights behind the TV take theirs from. -->
+    <string-array name="colour_videos" translatable="false">
+        <item>Rwe5Aw3KPHY|Wild colours · 8K Paradise</item>
+        <item>NNS5Piu-EII|Tropical animals · Balu</item>
+        <item>MB80ZuIJATI|Flowers · Balu</item>
+        <item>L3Dp4oGkn3k|Paint in water · Relaxation Time</item>
+        <item>hOgVAYpHPCc|Liquid colours · Ambient Escape</item>
+        <item>3FdY6vrK4y8|Bright colours · 4K Video ULTRA HD</item>
+        <item>yAcJscbKXZ0|Colours of the sea and the earth · 8K Earth</item>
+        <item>sEH3pOhj0xs|Neon jellyfish · Cat Trumpet</item>
+        <item>QScTGcafaOo|Blue jellyfish · Relax Night and Day</item>
+        <item>vQoR7gJTirk|Colours of the ocean · 8K VIDEO ULTRA HD HDR</item>
+        <item>Ehv1-8-5JzA|Life in the ocean · Reef Fish 4K</item>
+    </string-array>
+    <!-- Mostly black, which an OLED screen does not light at all, and nothing in them stands still. -->
+    <string-array name="oled_videos" translatable="false">
+        <item>5CRfNSq1GRc|Nebulas · OLED Safe Screensavers</item>
+        <item>nknKkseXy98|Threads of light · OLED Safe Screensavers</item>
+        <item>e3YuEMOoL3w|Liquid light · Relaxation Time</item>
+        <item>B30S0Vr9N9A|Betta fish · Animal Exploration Project</item>
+        <item>1DZoiyKcdGI|Moon jellyfish · Background Company</item>
+        <item>-0y_JwvGIfc|Jellyfish · Balu</item>
+        <item>eZWv_Dvyz38|Fireworks · Relaxation Time</item>
+        <item>MPxSRyMxIuU|White particles · Farewell</item>
     </string-array>
     <!-- Names of places need no translation; the cartoons are the free films of Blender. -->
     <string-array name="nature_videos" translatable="false">

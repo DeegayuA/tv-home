@@ -138,7 +138,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, dim, darkOnly, leds, app, rest, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, dim, darkOnly, leds, match, app, rest, selected;
     /** The rows that hardly anybody needs: they come below "More settings", when somebody asks for them. */
     private final List<Row> extra = new ArrayList<>();
     /** The row whose look the drawn TV and the strip show. */
@@ -213,6 +213,7 @@ public final class LightsActivity extends Activity {
                 R.string.lightspage_dim_none, R.string.lightspage_dim_half, R.string.lightspage_dim_quarter, R.string.lightspage_dim_tenth);
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
         leds = new Row(R.id.lightsLeds, R.drawable.lights_bulb, R.string.lightspage_leds_about, null);
+        match = new Row(R.id.lightsMatch, R.drawable.lights_sun, R.string.lightspage_match_about, null);
         rest = new Row(R.id.lightsRest, R.drawable.lights_sun, 0, null);
         extra.addAll(Arrays.asList(homeRow, saverRow, full, speed, strong, game, sound, music, darkOnly));
         if (byTime.view.getVisibility() == View.VISIBLE) extra.add(byTime);
@@ -329,7 +330,7 @@ public final class LightsActivity extends Activity {
 
     /** OK opens another page: nothing to choose with the arrows. */
     private boolean opens(Row row) {
-        return row == app || row == leds || row == rest;
+        return row == app || row == leds || row == match || row == rest;
     }
 
     /** The LEDs show the selected row. What has no look of its own is shown on the rainbow, or with the sound. */
@@ -343,8 +344,8 @@ public final class LightsActivity extends Activity {
 
     /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */
     private void change(Row row, int by, boolean ok) {
-        if (row == leds) {
-            startActivity(new Intent(this, StripActivity.class));
+        if (row == leds || row == match) {
+            startActivity(new Intent(this, row == leds ? StripActivity.class : MatchActivity.class));
             return;
         }
         if (row == rest) {
@@ -419,6 +420,7 @@ public final class LightsActivity extends Activity {
         int times = settings.getInt(Lights.SPEED_KEY, 0);
         text(speed.value, times == 0 ? getString(R.string.lightspage_speed_auto) : getString(R.string.lightspage_speed_times, times), by);
         text(rest.value, getString(extra.get(0).view.getVisibility() == View.VISIBLE ? R.string.lightspage_rest_less : R.string.lightspage_rest_more), 0);
+        text(match.value, getString(R.string.lightspage_match_open), 0);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
         level.setProgress(percent, motion > 0);
@@ -444,6 +446,7 @@ public final class LightsActivity extends Activity {
         if (selected == darkOnly) return dark ? R.string.lightspage_dark_only_says : R.string.lightspage_always_says;
         if (selected == app) return R.string.lightspage_app_says;
         if (selected == rest) return R.string.lightspage_rest_says;
+        if (selected == match) return R.string.lightspage_match_says;
         if (selected == leds) return R.string.lightspage_leds_says;
         if (selected == sound || selected == music) return R.string.lightspage_pattern_says;
         if (selected == dim) return R.string.lightspage_dim_says;
