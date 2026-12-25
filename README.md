@@ -16,9 +16,8 @@ If you like it, a star helps other people to find it.
 
 ## Why
 
-The home screen of most TVs is slow, full of advertisements, and hard to use for a part of the family. This one shows a few
-large tiles: normal TV, YouTube, Netflix, the console. It began as a present for one living room where everybody, from
-children to grandparents, uses the same remote.
+Many TV home screens are slow, full of advertisements and hard to use. This one shows a few large tiles: normal TV, YouTube,
+Netflix, the console. Nobody has to learn anything to watch television, and there is more behind it for those who want it.
 
 ## What it does
 
