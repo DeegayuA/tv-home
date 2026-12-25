@@ -1,41 +1,59 @@
 # TV Home
 
-A calm, fast home screen for Android TV and Google TV, with lights behind the TV that follow the picture.
-Free and open source. No account, no advertisements, no tracking.
+**Your TV without the clutter, and with light behind it that follows the picture.**
+
+A calm, fast home screen for Android TV and Google TV. Free to use. No account, no advertisements, no tracking.
+
+[![Latest version](https://img.shields.io/github/v/release/DeegayuA/tv-home?include_prereleases&label=version)](https://github.com/DeegayuA/tv-home/releases)
+[![Build](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml/badge.svg)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
+[![Stars](https://img.shields.io/github/stars/DeegayuA/tv-home?style=flat)](https://github.com/DeegayuA/tv-home/stargazers)
 
 ![A TV on a dark wall. The light around it has the colours of the picture.](docs/lights.svg)
 
-**[Download the app](https://github.com/DeegayuA/tv-home/releases)** · [How to install it](INSTALL.md)
+**[Download](https://github.com/DeegayuA/tv-home/releases)** · [Install](INSTALL.md) · [Report a problem](https://github.com/DeegayuA/tv-home/issues) · [Help to build it](#help)
 
-> This is a beta. It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been
-> used on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
-> [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
+If you like it, a star helps other people to find it.
+
+## Why
+
+The home screen of most TVs is slow, full of advertisements, and hard to use for a part of the family. This one shows a few
+large tiles: normal TV, YouTube, Netflix, the console. It began as a present for one living room where everybody, from
+children to grandparents, uses the same remote.
 
 ## What it does
 
-**A home screen that anybody can use**
+| | |
+| --- | --- |
+| **Simple home** | Large tiles with names. Move, add, hide and rename them on the TV, also the HDMI sockets. |
+| **Something to watch** | New episodes, trailers and videos above the tiles, with dates and age ratings. Chosen for your country and for what you watch. What it learns stays on the TV. |
+| **Light behind the TV** | Every LED of a [WLED](https://kno.wled.ge) strip takes the colour and brightness of the picture in front of it. Up to 60 changes a second. Black stays dark. |
+| **Screen saver** | Drawn scenes, your own videos, or 4K videos from YouTube: lofi, nature, cities at night, drives, ocean, space, fireplaces and cartoons. Another one each time, with the time, and with the lights. |
+| **Your own films** | Scan a code with the phone and upload a film. It can delete itself after you have watched it. |
+| **One remote** | Press Info twice: the lights go off or on, whatever is on the TV. |
 
-- Large tiles with names: normal TV, YouTube, Netflix, Prime Video, Apple TV and a console in the first row.
-- Above them, what is new: episodes, trailers and new videos, with their dates and age ratings. OK plays them.
-- All episodes of a series in one list.
-- Tiles for the HDMI sockets, which you can rename. Tiles can be moved, added and hidden on the TV.
-- It learns which programmes you like. What it learns stays on the TV.
+### Suggestions for your country
 
-**Lights behind the TV** (an LED strip with [WLED](https://kno.wled.ge))
+The TV tile shows new programmes from the channels of your country, and Netflix shows its ten most watched titles there. The
+time zone of the TV says which country that is. There are channels for 34 countries so far:
 
-- Every LED takes the colour and the brightness of the picture in front of it. Black stays dark.
-- Movements that run softly through these colours: waves, a running light, flowing colours, sparkles.
-- Up to 60 changes a second, and fewer by itself while a 4K film needs the TV.
-- A set-up on the TV: the number of LEDs, and which one sits at which corner.
-- Several controllers in the network: choose the one behind the TV, or let all of them show the same colours.
+Argentina, Australia, Bangladesh, Brazil, Canada, Colombia, Egypt, France, Germany, India, Indonesia, Ireland, Italy, Japan,
+Malaysia, Mexico, Nepal, Nigeria, Pakistan, the Philippines, Poland, Portugal, Saudi Arabia, South Africa, South Korea, Spain,
+Sri Lanka, Sweden, Thailand, Turkey, the United Arab Emirates, the United Kingdom, the United States and Vietnam.
+
+Everywhere else the tile shows new videos of the channels that you watch most. **Is your country missing, or a channel wrong?**
+It is one line in [`config.xml`](launcher/app/src/main/res/values/config.xml), and a good first contribution.
+
+### More about the lights
+
+- A set-up on the TV: it finds the controller, the number of LEDs, and which one sits at which corner.
+- Movements that run softly through the colours: waves, a running light, flowing colours, sparkles.
+- Several controllers: choose the one behind the TV, or let all of them show the same colours.
 - Every setting shows on the LEDs while you choose it. SDR and HDR by itself (on TVs from TCL), or by hand.
-- On TCL TVs the lights can be exactly as bright as the picture.
-- They go off with the TV.
+- On TCL TVs the lights can be exactly as bright as the picture. They go off with the TV.
 
-**A screen saver** (the moon button on the home screen) with calm scenes, 4K videos from YouTube (lofi, nature, cities at night, drives, ocean, space, fireplaces or cartoons, another one each time) or your own videos, with the time, with or without sound, and with the lights.
-
-**Your own films:** scan a code with the phone, upload a film, rename or delete it. It can delete a film by itself after
-you have watched it.
+> **This is a beta.** It was made for one TV, a TCL C645 with Google TV (Android 12), and that is the only TV it has been used
+> on. It should start on any TV with Android 8 or newer. If something does not work on yours, please
+> [open an issue](https://github.com/DeegayuA/tv-home/issues) with the model of the TV.
 
 ## What the lights can follow
 
@@ -43,7 +61,7 @@ An app cannot see everything that a TV shows. This is what works:
 
 | On the TV | The lights show |
 | --- | --- |
-| Home screen, screen saver | the colours of the picture, for every LED |
+| Home screen, screen saver | the colours of the picture, for every LED. In a video of the screen saver five times a second |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, so very short scenes can be missed |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
@@ -68,7 +86,7 @@ stays on the TV.
 
 | Permission | Why |
 | --- | --- |
-| Accessibility service | It takes the Home button of the remote, and knows which app is open. It does not read the screen. |
+| Accessibility service | It takes the Home button of the remote, hears Info pressed twice, and knows which app is open. It does not read the screen. |
 | Notification access | Android tells the title that plays now only to apps with this access. The app does not read notifications. |
 | Files | For your own films in the TV's memory. |
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
@@ -85,7 +103,7 @@ Most things can be changed on the TV. The rest stands in
 | --- | --- |
 | `dock_apps` | the tiles and their order |
 | `launch_actions` | which HDMI socket a tile opens |
-| `shelf_feeds` | the YouTube channels above each tile. They are chosen for Sri Lanka: put in your own |
+| `shelf_feeds` | the YouTube channels above each tile, also for one country only (`tv@LK`) |
 | `hidden_apps` | apps that are not shown |
 | `app_keys` | what a held button does |
 
@@ -104,8 +122,12 @@ you build yourself does not go over the one from the releases.
 
 ## Help
 
-Reports from other TVs are the most useful thing right now: the model, what worked and what did not. Ideas and pull requests
-are welcome too. Please run the tests before you send one.
+You do not have to write code:
+
+- **Try it on your TV** and tell us the model, what worked and what did not. This helps most right now.
+- **Add your country** or correct its channels: one line in `config.xml`.
+- **Translate it.** The texts stand in `launcher/app/src/main/res/values/strings*.xml`.
+- **Write code.** Open an issue first when it is something large, and run the tests before you send a pull request.
 
 ## Thanks and licences
 

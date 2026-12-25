@@ -17,7 +17,7 @@
     <string name="lofivideo_help">Up or down: other video</string>
 
     <!-- "id|name" of each video on YouTube, in any order: the screen saver mixes them (LofiVideo). The id stands at the
-         end of the video's address (youtube.com/watch?v=id). Nearly all are there in 4K, all fill the screen without black bars,
+         end of the video's address (youtube.com/watch?v=id). All are there in 4K or 8K, fill the screen without black bars,
          and may be shown outside YouTube. One that is gone is left out by itself. -->
     <string-array name="lofi_videos" translatable="false">
         <item>SuzmYTFGBuQ|Kyoto sake bar in the rain · Lofi Zen</item>
@@ -97,8 +97,5 @@
     <string-array name="cartoon_videos" translatable="false">
         <item>aqz-KE-bpKQ|Big Buck Bunny · Blender</item>
         <item>lqiN98z6Dak|Glass Half · Blender</item>
-        <item>Z4C82eyhwgU|Caminandes: Gran Dillama · Blender</item>
-        <item>SkVqJ1SGeL0|Caminandes: Llamigos · Blender</item>
-        <item>u9lj-c29dxI|Wing It! · Blender Studio</item>
     </string-array>
 </resources>
