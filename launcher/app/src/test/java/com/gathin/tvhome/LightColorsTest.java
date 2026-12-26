@@ -166,6 +166,16 @@ public class LightColorsTest {
         for (String day : new String[]{"06:30", "12:00", "17:29"}) assertFalse(day, Lights.evening(LocalTime.parse(day)));
     }
 
+    @Test public void theScreenSaverHasWeakerOrStrongerLightsButNeverDarkOnes() {
+        assertEquals("as usual", 10, Lights.inSaver(10, 100));
+        assertEquals(5, Lights.inSaver(10, 50));
+        assertEquals(40, Lights.inSaver(10, 400));
+        assertEquals("the lights have no more than 100", 100, Lights.inSaver(60, 200));
+        assertEquals("a tenth of very little is still light", 1, Lights.inSaver(4, 10));
+        for (int of : Lights.SAVER_BRIGHT) assertTrue(of + "", Lights.inSaver(1, of) >= 1 && Lights.inSaver(100, of) <= 100);
+        assertEquals("until somebody chooses: as usual", 100, Lights.SAVER_BRIGHT[0]);
+    }
+
     @Test public void theLightsGoBackAsTheyWere() {
         assertEquals("{\"tt\":7,\"on\":false,\"bri\":128,\"udpn\":{\"nn\":true,\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}",
                 Lights.asBefore("{\"on\":false,\"bri\":128,\"udpn\":{\"send\":true},\"seg\":[{\"id\":0,\"fx\":106}]}"));

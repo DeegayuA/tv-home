@@ -65,6 +65,11 @@ public final class SaverSettingsActivity extends RowsActivity {
         row(R.string.saver_brightness, R.drawable.lights_sun, () -> R.string.saver_brightness_says,
                 LofiDream.BRIGHTNESS_KEY, LofiDream.BRIGHTNESS,
                 percent -> percent == 100 ? getString(R.string.saver_brightness_tv) : getString(R.string.lightspage_percent, percent));
+        if (Lights.of(this).known()) {   // only where there are lights behind the TV
+            row(R.string.saver_lights, R.drawable.lights_bulb, () -> R.string.saver_lights_says,
+                    Lights.SAVER_BRIGHT_KEY, Lights.SAVER_BRIGHT,
+                    percent -> percent == 100 ? getString(R.string.lightspage_dim_none) : getString(R.string.lightspage_percent, percent));
+        }
         row(R.string.dream_name, R.drawable.lights_moon, () -> R.string.saver_clock_says,
                 LofiDream.CLOCK_KEY, THREE, which -> getString(CLOCKS[which]));
 

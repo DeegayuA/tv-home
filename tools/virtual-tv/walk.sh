@@ -126,6 +126,7 @@ rows_saver='Start now|page|SaverActivity
 Picture|next
 Sound|next
 Brightness|next
+Brightness of the lights|next
 Clock|next
 Quality|next
 Your own films|next

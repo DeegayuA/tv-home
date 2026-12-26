@@ -77,6 +77,9 @@ final class Lights {
     /** Films: the lights cannot know their colours, so they may be weaker there. So much of the brightness, in percent. */
     static final String DIM_KEY = "lights_films_dim";
     static final int[] DIMS = {100, 50, 25, 10};
+    /** The screen saver: so much of the usual brightness there, in percent. More too, where the wall is part of the show. */
+    static final String SAVER_BRIGHT_KEY = "lights_saver_brightness";
+    static final int[] SAVER_BRIGHT = {100, 200, 400, 10, 25, 50};
     /** The colours for games, as nothing tells an app what a console shows: those of Home, or a pair for loud and quiet. */
     static final String GAME_KEY = "lights_game";
     static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
@@ -480,6 +483,11 @@ final class Lights {
         return TvLight.percent(chosen, TvLight.now(), times[Math.floorMod(settings.getInt(night ? NIGHT_KEY : DAY_KEY, 0), times.length)]);
     }
 
+    /** The same in the screen saver, which has so many percent of it: never dark, and never more than the lights can. */
+    static int inSaver(int percent, int of) {
+        return Math.max(1, Math.min(100, percent * of / 100));
+    }
+
     private boolean wide() {
         int range = settings.getInt(RANGE_KEY, 0);
         return range == HDR || range != SDR && TvLight.hdr();
@@ -747,6 +755,7 @@ final class Lights {
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
+        if (source.equals(HOME) && saver) percent = inSaver(percent, settings.getInt(SAVER_BRIGHT_KEY, 100));
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
         // With few looks the colours are on their way from one to the next all the time, instead of waiting and jumping.
         if (Strip.soft == 0 && (source.equals(HOME) || page != null || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);

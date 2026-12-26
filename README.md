@@ -289,7 +289,7 @@ In part. Many of the older texts are translated. The newer pages, such as lights
 - **Five ways to show colours:** exact, soft, vibrant, very vibrant, warm
 - **For SDR or for HDR:** you choose, or on TVs from TCL the app does
 - **Smoothness and timing** by your choice, and how often the lights take new colours from the picture: 1 to 30 times a second
-- **Brightness from 1 to 100**, and weaker light in films if you like. On TVs from TCL the light can follow the brightness of
+- **Brightness from 1 to 100**, weaker light in films if you like, and weaker or stronger light in the screen saver. On TVs from TCL the light can follow the brightness of
   the TV. At first it is twice as bright as the TV by day and as bright as the TV at night. You can choose from half to eight times
   as bright
 - **Info pressed twice:** lights off, or on, whatever is on the TV
