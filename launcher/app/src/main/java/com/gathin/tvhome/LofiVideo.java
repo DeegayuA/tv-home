@@ -447,7 +447,7 @@ final class LofiVideo extends FrameLayout {
             if (clip == null) light(video, () -> cover(video));
             return;
         }
-        long position = clip == null ? 0 : clip.getCurrentPosition();
+        long position = clip == null ? 0 : clip.getCurrentPosition(), began = SystemClock.uptimeMillis();
         int now = turn;
         Bitmap seen = Bitmap.createBitmap(SEEN_WIDTH, SEEN_HEIGHT, Bitmap.Config.ARGB_8888);
         PixelCopy.OnPixelCopyFinishedListener copied = result -> {
@@ -456,7 +456,7 @@ final class LofiVideo extends FrameLayout {
                 later(() -> colours(seen), found -> {   // the next look only now: on a busy TV they must not queue up
                     tell(found);
                     main.removeCallbacks(follow);
-                    main.postDelayed(follow, wall.lookEvery(watcher == null ? LOOK_AT_IT_MS : WATCH_IT_MS));
+                    main.postDelayed(follow, wall.nextLook(watcher == null ? LOOK_AT_IT_MS : WATCH_IT_MS, began));
                 });
             } else {   // Some TVs keep the picture to themselves: then one from the file or the cover, only one for each video.
                 light(video, () -> clip == null ? cover(video) : colours(frame(new File(folder, video), position)));

@@ -1522,9 +1522,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /**
-     * Another app needs the memory while Home is in the background: let go of every tile's artwork, and
-     * rebuild it when Home comes back. Not at UI_HIDDEN, the ordinary trip to an app, where keeping the
-     * tiles is what makes the return instant.
+     * Another app needs the memory while Home is in the background: the big picture and the wallpaper go, and come back
+     * softly with Home. The tiles go only when Android looks for whole processes to end (MemoryTrimPolicy.tilesToo). Not
+     * at UI_HIDDEN, the ordinary trip to an app.
      */
     @Override
     public void onTrimMemory(int level) {
@@ -1532,17 +1532,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // RUNNING_LOW and CRITICAL also arrive while Home is visible when an accessibility service keeps the
         // process in the foreground; never blank the screen the owner is looking at.
         if (!MemoryTrimPolicy.shouldRelease(level, started)) return;
+        Drawable up = shelfPicture();
+        heroArt.setImageDrawable(null);
+        heroArt.setAlpha(0f);   // the next one comes softly
+        free(up);
+        shelfUp = null;
+        wallpaperPlayer.releaseForMemoryPressure();
+        if (!MemoryTrimPolicy.tilesToo(level)) return;
+        shelfTile = null;
         adapter.clear();
         // Detach the adapter too: with Home stopped no layout pass runs, so the tile views (and the bitmaps
         // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
-        Drawable up = shelfPicture();
-        heroArt.setImageDrawable(null);
-        free(up);
-        shelfTile = null;
-        shelfUp = null;
-        wallpaperPlayer.releaseForMemoryPressure();
         tileRefresh.invalidate();
     }
 
@@ -2442,16 +2444,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Lights lights = Lights.of(this);
         looking = resumed && lights.on() && SystemClock.uptimeMillis() < lookUntil;   // else an app has its own colours
         if (!looking) return;
+        long began = SystemClock.uptimeMillis();
         try {
             PixelCopy.request(getWindow(), screenSeen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
                 int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(screenSeen) : insteadOfScreen;
                 handler.post(() -> {
                     if (resumed && colours != null) lights.live(colours);
-                    handler.postDelayed(this::lookAtScreen, lights.lookEvery(LOOK_EVERY_MS));
+                    handler.postDelayed(this::lookAtScreen, lights.nextLook(LOOK_EVERY_MS, began));
                 });
             }), handler);
         } catch (IllegalArgumentException e) {   // the window is not drawn yet
-            handler.postDelayed(this::lookAtScreen, lights.lookEvery(LOOK_EVERY_MS));
+            handler.postDelayed(this::lookAtScreen, lights.nextLook(LOOK_EVERY_MS, began));
         }
     }
 

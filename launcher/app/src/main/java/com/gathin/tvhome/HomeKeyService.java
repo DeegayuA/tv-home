@@ -112,6 +112,11 @@ public class HomeKeyService extends AccessibilityService {
             dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
         }
     };
+
+    static boolean dreams() {
+        return running != null && running.dreaming;
+    }
+
     /** disableSelf is how this service leaves for standby, not the user turning it off. */
     private boolean steppingOut;
     /** Follows what is on the screen, for the lights and the suggestions; null before the unlock. */
@@ -391,8 +396,8 @@ public class HomeKeyService extends AccessibilityService {
     private void info(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_UP) handler.removeCallbacks(infoHeld);
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return;
-        handler.postDelayed(infoHeld, INFO_HELD_MS);
         boolean twice = event.getEventTime() - infoAt < TWICE_MS;
+        if (!twice) handler.postDelayed(infoHeld, INFO_HELD_MS);   // the second press is for the lights, however long it is
         infoAt = twice ? -TWICE_MS : event.getEventTime();
         Lights lights = Lights.of(this);
         if (!twice || !lights.known()) return;
@@ -415,6 +420,8 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        // The microphone button never comes to onKeyEvent: the Assistant's window says that somebody chooses what to see.
+        if (ASSISTANT_PACKAGE.contentEquals(String.valueOf(event.getPackageName()))) stay();
         if (watching != null && event.getPackageName() != null && event.getClassName() != null
                 && isActivity(event.getPackageName(), event.getClassName())) {
             watching.window(event.getPackageName().toString());

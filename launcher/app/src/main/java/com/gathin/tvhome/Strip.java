@@ -60,7 +60,10 @@ final class Strip {
     private int speed;
     private Thread sender;
     private String address;
-    private int[] from, to;
+    /** Red, green and blue of every LED where the change begins. Not rounded: with 30 pictures a second one step of a soft
+     *  change is less than 1, and the lights would never arrive. */
+    private float[] from;
+    private int[] to;
     private long since;
     private long fade;
     /** Packets go out. ending: the last colours stay until close(), so that somebody can dim them first. */
@@ -77,9 +80,9 @@ final class Strip {
         long now = System.nanoTime() / 1_000_000L;
         boolean dark = !open || dim(now) == 0;   // nobody sees the colours before these
         ending = false;
-        from = fade && !dark && to != null && to.length == leds.length ? at(now) : leds;
+        from = fade && !dark && to != null && to.length == leds.length ? exact(now) : between(new float[3 * leds.length], leds, 1);
         to = leds;
-        this.fade = !fade ? 1 : soft > 0 ? soft : fade(from, leds, now - since);
+        this.fade = !fade ? 1 : soft > 0 ? soft : fade(whole(from), leds, now - since);
         if (fade && now - dimSince < 2 * dimMs) this.fade = Math.max(this.fade, CALM_MS);   // while they come up
         since = now;
         this.address = address;
@@ -151,9 +154,22 @@ final class Strip {
     }
 
     private int[] at(long now) {
-        float part = Math.min(1f, (now - since) / (float) fade);
-        int[] out = new int[to.length];
-        for (int i = 0; i < out.length; i++) out[i] = mix(from[i], to[i], part);
+        return whole(exact(now));
+    }
+
+    private float[] exact(long now) {
+        return between(from, to, Math.min(1f, (now - since) / (float) fade));
+    }
+
+    static float[] between(float[] from, int[] to, float part) {
+        float[] out = new float[from.length];
+        for (int i = 0; i < out.length; i++) out[i] = from[i] + ((to[i / 3] >> 16 - 8 * (i % 3) & 255) - from[i]) * part;
+        return out;
+    }
+
+    static int[] whole(float[] exact) {
+        int[] out = new int[exact.length / 3];
+        for (int i = 0; i < exact.length; i++) out[i / 3] = out[i / 3] << 8 | Math.round(exact[i]);
         return out;
     }
 

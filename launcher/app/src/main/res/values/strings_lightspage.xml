@@ -156,7 +156,7 @@
         <item name="android:accessibilityLiveRegion">polite</item>
     </style>
     <string name="lightspage_looks">Colour samples</string>
-    <string name="lightspage_looks_about">For Home and the screen saver. Fewer is calmer and less work for the TV.</string>
+    <string name="lightspage_looks_about">For Home, the screen saver and YouTube videos opened with Info. Fewer is calmer and less work for the TV.</string>
     <string name="lightspage_looks_says">How often the lights take new colours from the picture.</string>
     <string name="lightspage_looks_1">1 a second</string>
     <string name="lightspage_looks_2">2 a second</string>

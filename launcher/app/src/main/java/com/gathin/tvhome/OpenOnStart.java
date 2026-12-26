@@ -57,8 +57,9 @@ final class OpenOnStart {
         return "home".equals(ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(POWER_KEY, ""));
     }
 
-    /** Home covers what the TV brings back by itself: a socket, or the app of last time. An app that somebody opened with
-     *  a button of the remote stays. */
+    /** Home covers what the TV brings back by itself: a socket, or the app of last time. Another app that somebody opened
+     *  with a button of the remote stays (Netflix is there 1 s after it woke a TCL C645). Was it also the app of last time,
+     *  nobody can tell the two apart, and Home comes. */
     static boolean toHome(String front, String before, String tvApp, String stockHome) {
         return front.isEmpty() || front.equals(tvApp) || front.equals(stockHome) || front.equals(before);
     }

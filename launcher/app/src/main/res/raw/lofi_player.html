@@ -32,8 +32,9 @@
       const [word, value] = data.split(' ');
       if (word === 'sound') player[value === 'on' ? 'unMute' : 'mute']();
       else if (word === 'size') {
-        document.documentElement.style.setProperty('--size', value);
-        if (player.getPlayerState() === YT.PlayerState.BUFFERING) player.loadVideoById(shown, player.getCurrentTime());
+        const style = document.documentElement.style, other = style.getPropertyValue('--size') !== value;
+        style.setProperty('--size', value);
+        if (other && player.getPlayerState() === YT.PlayerState.BUFFERING) player.loadVideoById(shown, player.getCurrentTime());
       } else if (word === 'play') player.playVideo();
       else if (word === 'pause') player.pauseVideo();
       else if (word === 'seek') player.seekTo(+value, true);

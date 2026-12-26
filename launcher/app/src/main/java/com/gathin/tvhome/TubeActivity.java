@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.format.DateUtils;
 import android.view.KeyEvent;
@@ -68,7 +69,14 @@ public class TubeActivity extends Activity {
         time = findViewById(R.id.tubeTime);
         this.<TextView>findViewById(R.id.tubeTitle).setText(title);
         video = new LofiVideo(this, getWindow(), Lights.of(this)::scene, () -> { }, this::refused);
-        this.<ViewGroup>findViewById(R.id.tubeRoot).addView(video, 0);
+        ViewGroup root = findViewById(R.id.tubeRoot);
+        root.addView(video, 0);
+        // A screen reader and Switch Access take OK themselves and need something to press: the page is one button.
+        setTitle(title);
+        root.setContentDescription(title);
+        root.setOnClickListener(v -> video.order(plays ? "pause" : "play"));
+        root.setDefaultFocusHighlightEnabled(false);
+        video.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         long from = Math.max(0, getIntent().getLongExtra(AT, 0));
         at = from / 1000f;
         tick();
@@ -87,12 +95,19 @@ public class TubeActivity extends Activity {
         super.onPause();
     }
 
-    /** Home, another app or standby: the video ends, and nothing of it is left behind. */
+    /** The video ends, and gives its memory back. Behind Home and other apps nothing else is left either; under the screen
+     *  saver and in standby the page waits, as only it knows the second: YouTube's app stands where Info was held. */
     @Override
     protected void onStop() {
         super.onStop();
         if (video != null) video.stop();
-        finish();
+        if (!HomeKeyService.dreams() && getSystemService(PowerManager.class).isInteractive()) finish();
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        back();
     }
 
     /** What the page says about the player (lofi_player.html). */
@@ -115,8 +130,8 @@ public class TubeActivity extends Activity {
 
     private void refused() {
         Toast.makeText(this, R.string.tube_refused, Toast.LENGTH_LONG).show();
-        if (plays) back();   // the internet has gone: on from this second
-        else finish();       // YouTube's app is below, where it was
+        if (length > 0) back();   // it has played here, and the internet has gone: on from this second
+        else finish();            // YouTube's app is below, where it was
     }
 
     /** Goes on in YouTube's app, at the same second. */
@@ -140,6 +155,7 @@ public class TubeActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (video == null) return super.dispatchKeyEvent(event);
         boolean press = event.getAction() == KeyEvent.ACTION_DOWN, first = press && event.getRepeatCount() == 0;
+        boolean step = press && event.getRepeatCount() % 5 == 0;   // held, some TVs say it 20 times a second
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
@@ -156,11 +172,11 @@ public class TubeActivity extends Activity {
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_MEDIA_REWIND:
-                if (press) jump(-STEP_SECONDS);
+                if (step) jump(-STEP_SECONDS);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                if (press) jump(STEP_SECONDS);
+                if (step) jump(STEP_SECONDS);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:

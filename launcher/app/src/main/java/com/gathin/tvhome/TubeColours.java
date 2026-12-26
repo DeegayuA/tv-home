@@ -313,6 +313,12 @@ final class TubeColours {
         return song = now;
     }
 
+    /** Not while an advertisement runs under the video's title: its second is not the video's. */
+    boolean fits() {
+        Story story = stories.get(video());
+        return track != null && (story == null || story.address == null || story.fits(track.durationMs));
+    }
+
     /** What plays has only its cover, so its colours would stand still. Not while its pictures are looked for. */
     boolean still() {
         if (track == null) return false;

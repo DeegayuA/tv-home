@@ -27,4 +27,12 @@ public class MemoryTrimPolicyTest {
         assertTrue(MemoryTrimPolicy.shouldRelease(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, false));
         assertTrue(MemoryTrimPolicy.shouldRelease(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, false));
     }
+
+    @Test
+    public void theTilesStayAsLongAsTheProcessIsSafe() {
+        assertFalse(MemoryTrimPolicy.tilesToo(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW));
+        assertFalse(MemoryTrimPolicy.tilesToo(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL));
+        assertTrue(MemoryTrimPolicy.tilesToo(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND));
+        assertTrue(MemoryTrimPolicy.tilesToo(ComponentCallbacks2.TRIM_MEMORY_COMPLETE));
+    }
 }

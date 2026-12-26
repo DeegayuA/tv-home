@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * App tiles. The first {@link MainActivity#COLUMNS} positions are the pinned dock (favourites, fixed order,
@@ -299,38 +300,24 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         Map<String, Cards.Card> cardByPkg = new HashMap<>();
         for (Cards.Card c : cards) cardByPkg.put(c.pkg, c);
-        List<Entry> fresh = new ArrayList<>();
-        // Some system apps declare two leanback entry points under one name (Sony's Timers & Clock on the
-        // BRAVIA VU31), which would show as two identical tiles: keep the first per package and label.
-        Set<String> seen = new HashSet<>();
+        List<ResolveInfo> apps = new ArrayList<>();
         for (ResolveInfo ri : found) {
             if (ri.activityInfo == null) continue;
             String pkg = ri.activityInfo.packageName;
             if (pkg.equals(ctx.getPackageName()) || !ri.activityInfo.exported
                     || !LibraryApps.visible(tvPackages.contains(pkg), hidden.contains(pkg), added.contains(pkg), removed.contains(pkg))) continue;
-            ComponentName component = new ComponentName(pkg, ri.activityInfo.name);
             Cards.Card card = cardByPkg.get(pkg);
-            if (card != null && !card.component.equals(component)) continue;   // the card stands in for this tile
-            // Same cleaner as the card prompt: an app label with a bidi override or line separator must not
-            // redraw the tile name as something else (#117).
-            String label = card != null ? card.label : Cards.cleanLabel(HdmiTiles.name(ctx, pkg,
-                    appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm))), pkg);
-            if (!seen.add(pkg + '\n' + label)) continue;
-            Drawable banner = null;
-            // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
-            if (!(uniformTiles && card == null)) {
-                banner = bundledBanner(appBanners.get(pkg));
-                if (banner == null) banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
-            }
-            // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
-            // banner skips loading and decoding it.
-            Drawable icon = banner == null ? ri.loadIcon(pm) : null;
-            if (card != null) {
-                fresh.add(new Entry(Entry.CARD, label, component, banner, icon, card.caption, card.accent));
-            } else {
-                fresh.add(new Entry(label, component, banner, icon));
-            }
+            if (card != null && !card.component.equals(new ComponentName(pkg, ri.activityInfo.name))) continue;   // it stands in for this tile
+            apps.add(ri);
         }
+        // Every app's name and picture come out of its own file, and Home stands still until all are there: so several
+        // at a time.
+        List<Entry> fresh = apps.parallelStream().map(ri -> entry(pm, ri, cardByPkg.get(ri.activityInfo.packageName)))
+                .collect(Collectors.toCollection(ArrayList::new));
+        // Some system apps declare two leanback entry points under one name (Sony's Timers & Clock on the
+        // BRAVIA VU31), which would show as two identical tiles: keep the first per package and label.
+        Set<String> seen = new HashSet<>();
+        fresh.removeIf(e -> !seen.add(e.pkg + '\n' + e.label));
         List<HdmiTiles.Socket> plugs = HdmiTiles.find(ctx, inputSources);
         boolean stick = HdmiTiles.usb(ctx) != null;
         sockets = HdmiTiles.state(plugs, stick);   // from the same look as the tiles: else a socket that comes now has none
@@ -385,6 +372,27 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         items.clear();
         items.addAll(fresh);
         notifyDataSetChanged();
+    }
+
+    /** An app's tile. Runs on several threads at once. */
+    private Entry entry(PackageManager pm, ResolveInfo ri, Cards.Card card) {
+        String pkg = ri.activityInfo.packageName;
+        ComponentName component = new ComponentName(pkg, ri.activityInfo.name);
+        // Same cleaner as the card prompt: an app label with a bidi override or line separator must not
+        // redraw the tile name as something else (#117).
+        String label = card != null ? card.label : Cards.cleanLabel(HdmiTiles.name(ctx, pkg,
+                appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm))), pkg);
+        Drawable banner = null;
+        // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
+        if (!(uniformTiles && card == null)) {
+            banner = bundledBanner(appBanners.get(pkg));
+            if (banner == null) banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
+        }
+        // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
+        // banner skips loading and decoding it.
+        Drawable icon = banner == null ? ri.loadIcon(pm) : null;
+        return card != null ? new Entry(Entry.CARD, label, component, banner, icon, card.caption, card.accent)
+                : new Entry(label, component, banner, icon);
     }
 
     /** icon_tiles: the app's icon centred on a dark banner-shaped tile, for apps whose own banner crops badly. */

@@ -55,6 +55,14 @@ public class StripTest {
         assertEquals(0x00FF00, LightColors.edges(pixels, 48, true)[5]);
     }
 
+    /** "Very soft" takes 1.8 s, and while a video plays another change begins every 33 ms. */
+    @Test public void aSoftChangeArrivesAlsoWhenItBeginsAnewAllTheTime() {
+        int[] goal = {0x804020, 0x000005, 0x3C0500};
+        float[] now = Strip.between(new float[9], new int[]{0x000000, 0x00003C, 0x05FF14}, 1);
+        for (int i = 0; i < 500; i++) now = Strip.between(now, goal, 33 / 1800f);
+        assertArrayEquals(goal, Strip.whole(now));
+    }
+
     @Test public void everyMovementKeepsTheColours() {
         int[] leds = new int[300];
         Arrays.fill(leds, 0x804000);

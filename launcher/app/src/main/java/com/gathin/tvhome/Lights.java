@@ -295,11 +295,16 @@ final class Lights {
      *  also when the screen saver over it has ended. */
     void app(String now) {
         boolean opened = !now.equals(open);
-        if (opened) scene = null;
+        // From one video to the next, songs or not, the last colours stay until the new ones are there.
+        if (opened && !(tube(now) && tube(open))) scene = null;
         source = open = now;
         resting = false;
         main.removeCallbacks(picture);
         show(opened);
+    }
+
+    private static boolean tube(String source) {
+        return YOUTUBE.equals(source) || MUSIC.equals(source);   // null: nothing was open yet
     }
 
     /** The video in front shows another picture (TubeColours). Its colours follow, but dark lights stay dark. */
@@ -320,6 +325,12 @@ final class Lights {
     long lookEvery(long usual) {
         int times = LOOKS[Math.floorMod(settings.getInt(LOOKS_KEY, 0), LOOKS.length)];
         return times == 0 ? usual : 1000 / times;
+    }
+
+    /** The same from the end of a look that began at this uptime: a look takes its time, and "30 a second" means 30. */
+    long nextLook(long usual, long began) {
+        long every = lookEvery(0);
+        return every == 0 ? usual : Math.max(0, began + every - SystemClock.uptimeMillis());
     }
 
     /** The colours of every scene are of use: else nobody has to look for them. */
@@ -609,7 +620,7 @@ final class Lights {
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
         // With few looks the colours are on their way from one to the next all the time, instead of waiting and jumping.
-        if (Strip.soft == 0 && source.equals(HOME) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
+        if (Strip.soft == 0 && (source.equals(HOME) || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
@@ -678,15 +689,22 @@ final class Lights {
         return now.isBefore(LocalTime.of(6, 30)) || !now.isBefore(LocalTime.of(17, 30));
     }
 
+    /** The message whose turn has not come yet. The same one does not wait twice, or behind a controller without power
+     *  they pile up as fast as the picture changes. */
+    private volatile String queued;
+
     private void send(String message) {
         if (message.equals(OFF) || message.equals(BACK)) strip.stop();
         wanted.set(message);
+        if (message.equals(queued)) return;
+        queued = message;
         network.execute(() -> deliver(message));
     }
 
     // ---- network ----------------------------------------------------------------------------------
 
     private void deliver(String message) {
+        if (message.equals(queued)) queued = null;   // first: what comes from now on needs another turn
         if (!message.equals(wanted.get())) return;   // delivered, or a newer one waits: no queue for a dead controller
         bring();
         strip.close();   // also when nobody answers: no packets for nothing

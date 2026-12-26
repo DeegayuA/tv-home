@@ -131,12 +131,14 @@ final class Watching implements DisplayManager.DisplayListener {
 
     /** The TV was just switched on: whether nobody asked for what it shows. */
     boolean toTelevision() {
+        // The TV brings its last socket back. If that was the console's, and the console is off: no television, a dark picture.
+        if (front.equals(tvApp) && input.equals(HdmiTiles.GAMES)) return !HdmiTiles.consoleOn(ctx);
         return OpenOnStart.toTelevision(front, before, tvApp, ctx.getPackageName(), stockHome);
     }
 
     /** The same for somebody who wants Home then. */
     boolean toHome() {
-        if (front.equals(ctx.getPackageName())) {
+        if (MainActivity.inFront) {   // not "front is this app": that may still be TubeActivity, which has closed
             before = null;   // Home was there: what comes now, somebody has opened
             return false;
         }
@@ -152,11 +154,12 @@ final class Watching implements DisplayManager.DisplayListener {
         }
         if (dreaming || !front.equals(YOUTUBE)) return;
         String id = pictures.video();
-        if (track == null || id.isEmpty()) {
+        if (track == null || id.isEmpty() || !pictures.fits()) {
             Toast.makeText(ctx, R.string.tube_unknown, Toast.LENGTH_SHORT).show();
             return;
         }
-        ctx.startActivity(new Intent(ctx, TubeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(new Intent(ctx, TubeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)   // not one that still waits
                 .putExtra(TubeActivity.ID, id).putExtra(TubeActivity.TITLE, track.title)
                 .putExtra(TubeActivity.AT, track.durationMs > 0 ? track.positionMs() : 0));   // a live one begins now
     }
