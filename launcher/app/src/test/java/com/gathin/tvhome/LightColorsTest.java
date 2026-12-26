@@ -87,6 +87,17 @@ public class LightColorsTest {
         assertEquals(0x4080C0, LightColors.edges(pixels, 48, false)[Strip.WIDE + Strip.HIGH / 2]);
     }
 
+    @Test public void onlyTheVeryEdgeCounts() {
+        for (int width : new int[]{48, 96}) {
+            int[] pixels = new int[width * width * 9 / 16];
+            for (int i = 0; i < pixels.length; i++) {   // something red in a blue picture, a seventh of its height away from every edge
+                int x = i % width * 48 / width, y = i / width * 48 / width;
+                pixels[i] = x >= 4 && x < 44 && y >= 4 && y < 23 ? 0xFFFF0000 : 0xFF0000FF;
+            }
+            for (int c : LightColors.edges(pixels, width, true)) assertEquals(0x0000FF, c);
+        }
+    }
+
     @Test public void aBrightThingInTheDarkIsNoFilmWithBars() {   // its light must be where it is, and not in the corner
         for (int x = 0; x <= 42; x++) {
             for (int y : new int[]{0, 6, 12, 21}) {

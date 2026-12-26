@@ -95,7 +95,7 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - An own choice for home screen, screen saver, normal TV, games, YouTube, music, films, your films, and each app
 - Movements: waves, running light, flowing colours, sparkles, or all by turns
 - Colour sets for games: race, shooter, police, nature, night
-- SDR and HDR, natural, soft or strong colours, matched to the screen with test pictures
+- SDR and HDR. Exact, soft, vibrant, very vibrant or warm colours, matched to the screen with test pictures
 - Half, once, two, four or eight times as bright as the TV, one choice for the day and one for the night, or a fixed brightness from 1 to 100
 - Smoothness, timing, the number of updates and how often it looks at the picture by your choice, or by itself when the TV is busy
 - Comes and goes softly, without another colour in between

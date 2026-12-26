@@ -55,7 +55,8 @@ final class LightColors {
         return out;
     }
 
-    /** What the picture shows along its edges, clockwise from the top left corner.
+    /** What the picture shows along its edges, clockwise from the top left corner. Only the outer tenth of its height, and
+     *  as much at the sides: what is farther in has no wall next to it.
      *  @param film black bars do not count */
     static int[] edges(int[] pixels, int width, boolean film) {
         int height = pixels.length / width, left = width, top = height, right = 0, bottom = 0;
@@ -88,13 +89,13 @@ final class LightColors {
         int[] out = new int[Strip.AROUND];
         for (int i = 0; i < Strip.WIDE; i++) {
             float x = left + w * i / Strip.WIDE, next = left + w * (i + 1) / Strip.WIDE;
-            out[i] = average(pixels, width, x, top, next, top + h / 5);
-            out[2 * Strip.WIDE + Strip.HIGH - 1 - i] = average(pixels, width, x, bottom - h / 5, next, bottom);
+            out[i] = average(pixels, width, x, top, next, top + h / 10);
+            out[2 * Strip.WIDE + Strip.HIGH - 1 - i] = average(pixels, width, x, bottom - h / 10, next, bottom);
         }
         for (int i = 0; i < Strip.HIGH; i++) {
             float y = top + h * i / Strip.HIGH, next = top + h * (i + 1) / Strip.HIGH;
-            out[Strip.WIDE + i] = average(pixels, width, right - w / 6, y, right, next);
-            out[Strip.AROUND - 1 - i] = average(pixels, width, left, y, left + w / 6, next);
+            out[Strip.WIDE + i] = average(pixels, width, right - w / 16, y, right, next);
+            out[Strip.AROUND - 1 - i] = average(pixels, width, left, y, left + w / 16, next);
         }
         return out;
     }

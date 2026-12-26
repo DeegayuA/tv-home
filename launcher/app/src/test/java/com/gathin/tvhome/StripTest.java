@@ -45,7 +45,7 @@ public class StripTest {
         float[] places = Strip.places(100, new int[]{0, 30, 50, 80});
         int[] leds = Strip.leds(places, Arrays.copyOfRange(all, 3, all.length), 50);
         for (int led : new int[]{3, 77, 90}) assertTrue(led + "", (leds[led] >> 16) > 100 && (leds[led] & 255) < 30);
-        for (int led : new int[]{27, 40, 53}) assertTrue(led + "", (leds[led] & 255) > 80 && (leds[led] >> 16) < 30);
+        for (int led : new int[]{27, 40, 53}) assertTrue(led + "", (leds[led] & 255) > 70 && (leds[led] >> 16) < 30);
         for (int led : leds) assertTrue((led >> 16) <= 128);   // half as bright
     }
 
@@ -172,8 +172,11 @@ public class StripTest {
 
     @Test public void fullerAndPaler() {
         assertArrayEquals(new int[]{0x804000, 0}, Strip.vivid(new int[]{0x804000, 0}, 1));
-        assertArrayEquals(new int[]{0x800000}, Strip.vivid(new int[]{0x804020}, 2));
+        assertArrayEquals(new int[]{0x803510}, Strip.vivid(new int[]{0x806050}, 2.333333f));
+        assertArrayEquals("nothing pale is left, and it is no red", new int[]{0x802B00, 0x804000, 0x808080},
+                Strip.vivid(new int[]{0x804020, 0x804000, 0x808080}, 2));
         assertArrayEquals(new int[]{0x806040}, Strip.vivid(new int[]{0x804000}, 0.5f));
+        assertArrayEquals(new int[]{0xFFE5BF, 0xFF0000, 0}, Strip.warm(new int[]{0xFFFFFF, 0xFF0000, 0}));
     }
 
     @Test public void packets() {

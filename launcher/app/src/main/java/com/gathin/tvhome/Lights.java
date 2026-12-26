@@ -89,9 +89,10 @@ final class Lights {
             MUSIC = "lights_music", FILMS = "lights_films", OWN = "lights_own", SAVER = "lights_saver";
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
     static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
-    /** How full the colours are: 0 as in the picture, 1 pale, 2 strong. */
+    /** The colours on the wall: 0 exactly as in the picture, 1 soft, 2 vibrant, 3 very vibrant, 4 warm. So full they are. */
     static final String FULL_KEY = "lights_fullness";
-    private static final float[] FULL = {1f, 0.6f, 1.6f};
+    private static final float[] FULL = {1f, 0.6f, 1.4f, 2f, 1f};
+    private static final int WARM = 4;
     /** An app may have a choice of its own: this and its package name. Without one it has that of FILMS. */
     static final String APP = "lights_app_";
     /** For the choice "effect": its key and this lead to the effect with its settings (Effects.text), and to its name. */
@@ -640,8 +641,10 @@ final class Lights {
         strip.music = beat;
         if (places != null && address != null && (beat || look.equals("picture"))) {
             look = "picture";
-            strip.show(address, Strip.leds(places, Strip.vivid(Strip.around(colours), FULL[Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length)]), percent,
-                    wide()), !trying, trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
+            int tone = Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length);
+            int[] around = Strip.vivid(Strip.around(colours), FULL[tone]);
+            strip.show(address, Strip.leds(places, tone == WARM ? Strip.warm(around) : around, percent, wide()), !trying,
+                    trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
             colours = under;
         } else {
@@ -950,8 +953,8 @@ final class Lights {
             "\"fx\":136,\"sx\":200,\"ix\":128,\"pal\":4", "\"fx\":134,\"sx\":200,\"ix\":128,\"pal\":4",
             "\"fx\":148,\"sx\":200,\"ix\":128,\"pal\":4"};
     /** Neutral on the wall: such LEDs are bluish with all three parts alike. Not full, as white needs the most power.
-     *  Every strip differs a little: this is the place to correct it. */
-    private static final int WHITE = 0xB2AB8C;
+     *  It is Strip.EVEN in the numbers of a picture (gamma 2.2), as the controller takes them. */
+    private static final int WHITE = 0xB29D8D;
 
     /**
      * What the controller has to do. on: switch the lights on as well; without it dark lights stay dark. mi: the strip

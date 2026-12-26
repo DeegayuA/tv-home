@@ -58,11 +58,13 @@
     <string name="lightspage_pattern_puddles">Puddles</string>
     <string name="lightspage_pattern_ripples">Ripples</string>
     <string name="lightspage_full">Colours</string>
-    <string name="lightspage_full_about">Natural is closest to the picture.</string>
-    <string name="lightspage_full_says">How strong the colours of the picture are on the wall.</string>
-    <string name="lightspage_full_natural">Natural</string>
+    <string name="lightspage_full_about">Exact is how they are on the screen.</string>
+    <string name="lightspage_full_says">How the colours of the picture look on the wall.</string>
+    <string name="lightspage_full_exact">Exact</string>
     <string name="lightspage_full_soft">Soft</string>
-    <string name="lightspage_full_strong">Strong</string>
+    <string name="lightspage_full_vibrant">Vibrant</string>
+    <string name="lightspage_full_very">Very vibrant</string>
+    <string name="lightspage_full_warm">Warm</string>
     <string name="lightspage_tv">Normal TV</string>
     <string name="lightspage_tv_about">Television over HDMI</string>
     <string name="lightspage_games">Games</string>

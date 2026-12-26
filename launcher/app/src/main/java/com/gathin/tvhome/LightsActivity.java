@@ -190,7 +190,8 @@ public final class LightsActivity extends Activity {
             byTime.view.setVisibility(View.GONE);
         }
         full = new Row(R.id.lightsFull, R.drawable.lights_bulb, R.string.lightspage_full_about, null).names(Lights.FULL_KEY,
-                R.string.lightspage_full_natural, R.string.lightspage_full_soft, R.string.lightspage_full_strong);
+                R.string.lightspage_full_exact, R.string.lightspage_full_soft, R.string.lightspage_full_vibrant,
+                R.string.lightspage_full_very, R.string.lightspage_full_warm);
         move = new Row(R.id.lightsMove, R.drawable.lights_music, R.string.lightspage_move_about, null);
         // In the order of Lights.DAY and Lights.NIGHT.
         Row day = new Row(R.id.lightsDay, R.drawable.lights_sun, R.string.lightspage_day_about, null).names(Lights.DAY_KEY,
@@ -245,7 +246,7 @@ public final class LightsActivity extends Activity {
         leds = new Row(R.id.lightsLeds, R.drawable.lights_bulb, R.string.lightspage_leds_about, null);
         match = new Row(R.id.lightsMatch, R.drawable.lights_sun, R.string.lightspage_match_about, null);
         rest = new Row(R.id.lightsRest, R.drawable.lights_sun, 0, null);
-        extra.addAll(Arrays.asList(homeRow, saverRow, full, speed, strong, game, sound, music, darkOnly));
+        extra.addAll(Arrays.asList(homeRow, saverRow, speed, strong, game, sound, music, darkOnly));
         if (byTime.view.getVisibility() == View.VISIBLE) extra.add(byTime);
         ViewGroup list = findViewById(R.id.lightsRows);
         for (Row row : extra) {

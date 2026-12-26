@@ -27,9 +27,9 @@ final class Strip {
     private static final float BEAT_MS = 800;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
-    /** The three parts of an LED are not equally strong: so white looks white on the wall. In per
-     cent, as they are for most strips; MatchActivity changes them. */
-    static final int[] EVEN = {100, 96, 79};
+    /** The three parts of an LED are not equally strong: so white looks white on the wall. In per cent, from a film of a
+     *  TV and the wall around it through one camera; every strip and wall differs a little, and MatchActivity changes them. */
+    static final int[] EVEN = {100, 76, 60};
     static volatile int[] even = EVEN;
     /** How long the lights take from one colour to the next, by the choice in the settings, in ms. 0: Strip decides. */
     static final int[] SOFT = {0, 30, 600, 1_800};
@@ -361,13 +361,14 @@ final class Strip {
         return out;
     }
 
-    /** Colours to try a setting on (as LightColors.edges): the rainbow around the TV, with dark and bright places. */
+    /** Colours to try a setting on (as LightColors.edges): the rainbow around the TV, with dark and bright, pale and full places. */
     static int[] rainbow() {
         int[] out = new int[3 + AROUND];
         for (int i = 0; i < out.length; i++) {
-            double at = 2 * Math.PI * (i < 3 ? i / 3.0 : (i - 3) / (double) AROUND), light = i < 3 ? 1 : 0.6 + 0.4 * Math.cos(4 * at);
+            double at = 2 * Math.PI * (i < 3 ? i / 3.0 : (i - 3) / (double) AROUND), light = i < 3 ? 1 : 0.6 + 0.4 * Math.cos(4 * at), pale = 0.35 - 0.35 * Math.cos(5 * at);
             for (int k = 0; k < 3; k++) {
-                out[i] = out[i] << 8 | (int) Math.round(255 * light * Math.max(0, Math.min(1, 0.5 + Math.cos(at - k * 2 * Math.PI / 3))));
+                double part = Math.max(0, Math.min(1, 0.5 + Math.cos(at - k * 2 * Math.PI / 3)));
+                out[i] = out[i] << 8 | (int) Math.round(255 * light * (part + (1 - part) * pale));
             }
         }
         return out;
@@ -462,13 +463,23 @@ final class Strip {
         return leds(places, around, percent, false);
     }
 
-    /** The same colours, fuller (more than 1) or paler. */
+    /** The same colours, fuller (more than 1) or paler. The hue stays: where nothing pale is left, they get no fuller. */
     static int[] vivid(int[] colours, float full) {
         int[] out = new int[colours.length];
         for (int i = 0; i < out.length; i++) {
             int r = colours[i] >> 16 & 255, g = colours[i] >> 8 & 255, b = colours[i] & 255;
-            float most = Math.max(r, Math.max(g, b));   // it stays, so nothing gets darker or brighter
-            for (int part : new int[]{r, g, b}) out[i] = out[i] << 8 | Math.round(Math.max(0, most - (most - part) * full));
+            float most = Math.max(r, Math.max(g, b)), least = Math.min(r, Math.min(g, b));   // most stays, so nothing gets darker or brighter
+            float by = most > least ? Math.min(full, most / (most - least)) : 1;
+            for (int part : new int[]{r, g, b}) out[i] = out[i] << 8 | Math.round(most - (most - part) * by);
+        }
+        return out;
+    }
+
+    /** The same colours as in the light of a lamp: with less green, and much less blue. */
+    static int[] warm(int[] colours) {
+        int[] out = new int[colours.length];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = colours[i] & 0xFF0000 | (colours[i] >> 8 & 255) * 9 / 10 << 8 | (colours[i] & 255) * 3 / 4;
         }
         return out;
     }
