@@ -164,8 +164,10 @@ final class TubeColours {
             return (int) Math.max(0, Math.min(count - 1, (ms + interval / 2) / interval));
         }
 
-        /** The colours of this moment, or null: within a scene they glide from one picture to the next, something bright
-         *  that moves takes its light along, and a cut is a cut, in the middle between the two. */
+        /** The colours of this moment, or null: they glide from one picture to the next, and something bright that moves takes
+         *  its light along. Another scene comes in the middle between the two, and quickly, when they are close to each
+         *  other. In a longer time nobody knows when it came: then the colours are on their way all the time, as lights
+         *  that stand still for seconds and jump look broken. */
         int[] moment(long ms) {
             int first = (int) Math.max(0, Math.min(count - 1, ms / interval));
             int[] a = colours(first), b = first + 1 < count ? colours(first + 1) : null;
@@ -174,10 +176,11 @@ final class TubeColours {
             if (a.length != b.length) return part < 0.5f ? a : b;
             if (Strip.fade(a, b) < CUT_MS) {
                 int[] moving = interval <= NEAR_MS ? Strip.slide(a, b, part) : null;
-                return moving != null ? moving : part < 0.5f ? a : b;
+                if (moving != null) return moving;
+                if (interval <= NEAR_MS) part = Math.max(0, Math.min(1, 2 * part - 0.5f));
             }
             int[] out = new int[a.length];
-            for (int i = 0; i < out.length; i++) out[i] = Strip.mix(a[i], b[i], part);
+            for (int i = 0; i < out.length; i++) out[i] = Strip.blend(a[i], b[i], part);
             return out;
         }
 

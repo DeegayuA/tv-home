@@ -218,7 +218,7 @@ public class TubeColoursTest {
         assertTrue(TubeColours.differ(a, new int[]{0x914020, 0x000000, 0xFFFFFF}));
     }
 
-    @Test public void withinASceneTheColoursGlideAndACutIsACut() {
+    @Test public void theColoursGlideAndAnotherSceneComesQuickly() {
         TubeColours.Story story = TubeColours.Story.of("https://i.ytimg.com/sb/x/storyboard3_L$L/$N.jpg|48#27#100#10#10#0#default#rs$a"
                 + "|80#45#3#10#10#2000#M$M#rs$b");
         assertEquals(3, story.count);
@@ -226,8 +226,24 @@ public class TubeColoursTest {
         story.colours.put(0, new int[][]{red, almost, blue});
         assertArrayEquals(red, story.moment(0));
         assertArrayEquals(new int[]{0xB80000}, story.moment(1_000));
-        assertArrayEquals(almost, story.moment(2_900));
-        assertArrayEquals(blue, story.moment(3_100));
+        assertArrayEquals(almost, story.moment(2_400));
+        assertArrayEquals(blue, story.moment(3_600));
         assertArrayEquals(blue, story.moment(99_000));
+    }
+
+    /** One picture every ten seconds: no moment without a change, and no jump. */
+    @Test public void inALongVideoTheColoursAreAlwaysOnTheirWay() {
+        TubeColours.Story story = TubeColours.Story.of("https://i.ytimg.com/sb/x/storyboard3_L$L/$N.jpg|48#27#100#10#10#0#default#rs$a"
+                + "|80#45#3#10#10#10000#M$M#rs$b");
+        story.colours.put(0, new int[][]{{0xC00000}, {0x0000C0}, {0x00C000}});
+        for (int ms = 0; ms < 20_000; ms += 500) {
+            int now = story.moment(ms)[0], next = story.moment(ms + 500)[0], light = 0;
+            assertNotEquals(now, next);
+            for (int bits = 0; bits < 24; bits += 8) {
+                assertTrue(ms + "", Math.abs((now >> bits & 255) - (next >> bits & 255)) < 48);
+                light += (now >> bits & 255) * (now >> bits & 255);
+            }
+            assertEquals(ms + "", 0xC0 * 0xC0, light, 400);   // not darker on the way
+        }
     }
 }

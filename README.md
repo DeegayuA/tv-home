@@ -153,7 +153,7 @@ An app cannot see everything that a TV shows. This is what works:
 | On the TV | The lights show |
 | --- | --- |
 | Home screen, screen saver | the real colours at the edge of the screen, for every LED. A video of the screen saver is looked at about ten times a second |
-| YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds. Between two of them the light glides, and in short videos it moves along with something bright that moves. A very short scene can be missed, and a sudden cut can come up to half that time early or late. A video without such pictures, as live ones, moves with its sound in the colours of its cover |
+| YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds. Between two of them the light glides without standing still. In short videos it moves along with something bright that moves, and a cut is quick. In long ones the light changes softly over those seconds, and a very short scene can be missed. A video without such pictures, as live ones, moves with its sound in the colours of its cover |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
 | Your own films, in the TV's player or VLC | the colours of every scene, read from the file |

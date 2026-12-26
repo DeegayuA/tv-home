@@ -402,6 +402,16 @@ final class Strip {
         return out;
     }
 
+    /** Between two colours, as much light all the way: mix() gets darker in the middle between red and blue. */
+    static int blend(int a, int b, float part) {
+        int out = 0;
+        for (int bits = 16; bits >= 0; bits -= 8) {
+            int x = a >> bits & 255, y = b >> bits & 255;
+            out = out << 8 | (int) Math.round(Math.sqrt(x * x * (1 - part) + y * y * part));
+        }
+        return out;
+    }
+
     /** Farther than this around the picture, in colours of AROUND, nothing moves from one picture to the next: it is another scene. */
     private static final double FAR = 8;
 
