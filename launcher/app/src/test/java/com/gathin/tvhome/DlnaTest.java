@@ -1,6 +1,18 @@
 package com.gathin.tvhome;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -162,6 +174,98 @@ public class DlnaTest {
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 250_000; i++) many.append("<a/>");
         assertTrue(Dlna.entries(soap(film.replace("</DIDL-Lite>", many + "</DIDL-Lite>"), 1, 1)).isEmpty());
+    }
+
+    /** A media server on this computer, for one test: it answers every Browse with the part that is asked for. Its last
+     *  entry is a folder, the others are films. */
+    private static final class Box implements AutoCloseable {
+        private final ServerSocket door = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        /** The StartingIndex of every question, in their order. */
+        final List<Integer> asked = Collections.synchronizedList(new ArrayList<>());
+
+        /** @param saysTotal false: TotalMatches is 0, as with a server that does not know how many there are */
+        Box(int entries, boolean saysTotal, int status) throws IOException {
+            Thread thread = new Thread(() -> {
+                while (!door.isClosed()) {
+                    try (Socket one = door.accept()) {
+                        String question = read(one.getInputStream());
+                        int start = number(question, "StartingIndex");
+                        int end = Math.min(entries, start + number(question, "RequestedCount"));
+                        asked.add(start);
+                        StringBuilder didl = new StringBuilder("<DIDL-Lite>");
+                        for (int i = start; i < end; i++) {
+                            if (i == entries - 1) didl.append("<container id=\"c\"><dc:title>Folder</dc:title></container>");
+                            else didl.append("<item id=\"").append(i).append("\"><dc:title>Film ").append(i).append("</dc:title>")
+                                    .append("<upnp:class>object.item.videoItem</upnp:class><res protocolInfo=\"http-get:*:video/mp4:*\">")
+                                    .append("http://192.0.2.10/").append(i).append(".mp4</res></item>");
+                        }
+                        byte[] body = soap(didl + "</DIDL-Lite>", Math.max(0, end - start), saysTotal ? entries : 0)
+                                .getBytes(StandardCharsets.UTF_8);
+                        OutputStream out = one.getOutputStream();
+                        out.write(("HTTP/1.1 " + status + " Answer\r\nContent-Type: text/xml\r\nContent-Length: " + body.length
+                                + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.write(body);
+                        out.flush();
+                    } catch (IOException | RuntimeException over) {
+                        // The test is over, or a question was cut off: the test itself says what is wrong then.
+                    }
+                }
+            });
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        Dlna.Server server() {
+            return new Dlna.Server("Box", "uuid:box", "http://127.0.0.1:" + door.getLocalPort() + "/ctl", DIRECTORY + "1");
+        }
+
+        /** The head up to the empty line, and as many bytes after it as Content-Length says. */
+        private static String read(InputStream in) throws IOException {
+            StringBuilder head = new StringBuilder();
+            for (int b; head.indexOf("\r\n\r\n") < 0 && (b = in.read()) >= 0; ) head.append((char) b);
+            Matcher length = Pattern.compile("(?i)content-length: *(\\d+)").matcher(head);
+            byte[] body = new byte[length.find() ? Integer.parseInt(length.group(1)) : 0];
+            for (int got = 0, n; got < body.length && (n = in.read(body, got, body.length - got)) > 0; ) got += n;
+            return head + new String(body, StandardCharsets.UTF_8);
+        }
+
+        private static int number(String question, String name) {
+            Matcher found = Pattern.compile("<" + name + ">(\\d+)<").matcher(question);
+            return found.find() ? Integer.parseInt(found.group(1)) : 0;
+        }
+
+        @Override public void close() throws IOException {
+            door.close();
+        }
+    }
+
+    @Test public void aFullFolderIsAskedForPageByPage() throws IOException {
+        try (Box box = new Box(450, true, 200)) {
+            List<Dlna.Entry> entries = Dlna.list(box.server(), "0");
+            assertEquals(Arrays.asList(0, 200, 400), box.asked);
+            assertEquals(450, entries.size());
+            assertTrue("folders come first", entries.get(0).folder);
+            assertEquals("Film 0", entries.get(1).title);
+            assertEquals("Film 448", entries.get(449).title);
+        }
+        try (Box box = new Box(450, false, 200)) {   // the total is unknown: a page that is not full is the last one
+            assertEquals(450, Dlna.list(box.server(), "0").size());
+            assertEquals(Arrays.asList(0, 200, 400), box.asked);
+        }
+        try (Box box = new Box(400, false, 200)) {   // and after a last page that is full, one more question finds nothing
+            assertEquals(400, Dlna.list(box.server(), "0").size());
+            assertEquals(Arrays.asList(0, 200, 400), box.asked);
+        }
+        try (Box box = new Box(400, true, 200)) {   // with a total, no question too many
+            assertEquals(400, Dlna.list(box.server(), "0").size());
+            assertEquals(Arrays.asList(0, 200), box.asked);
+        }
+    }
+
+    @Test(expected = IOException.class) public void aServerThatRefusesGivesAnError() throws IOException {
+        try (Box box = new Box(1, true, 500)) {
+            Dlna.list(box.server(), "0");
+        }
     }
 
     @Test public void anAnswerWithoutAListGivesNoEntries() {
