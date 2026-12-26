@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Your songs" in the screen saver (Songs, LofiVideo): the songs that were played in YouTube on this TV. -->
+<resources>
+    <!-- One of the kinds of videos, beside lofivideo_name. -->
+    <string name="songs_name">Your songs</string>
+    <!-- On the page of the screen saver, the line about the picture while this kind is chosen; %1$d is how many. -->
+    <string name="songs_kept">Songs kept: %1$d. Songs you play in YouTube on this TV are added by themselves.</string>
+    <string name="songs_none">No songs yet. Play a song in YouTube on this TV, and it is kept here.</string>
+    <!-- A row there, and what it tells when it is done. -->
+    <string name="songs_forget">Forget these songs</string>
+    <string name="songs_forgotten">Forgotten.</string>
+</resources>

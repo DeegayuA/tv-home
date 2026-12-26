@@ -30,7 +30,8 @@ public final class SaverSettingsActivity extends RowsActivity {
     /** Whether this app may move the TV's sleep too. Only a computer gives that right, over adb. */
     private boolean secure;
 
-    private Row best;
+    /** The row of the picture, and the one that is only there while "Your songs" is chosen and there are some. */
+    private Row best, kind, forget;
     private ImageView picture;
     /** The scene whose picture is on the drawn TV. */
     private String shown;
@@ -44,9 +45,17 @@ public final class SaverSettingsActivity extends RowsActivity {
                 () -> open(new Intent(this, SaverActivity.class)));
 
         gap = true;
-        new Row(R.string.settings_scene, R.drawable.ic_picture, () -> R.string.settings_scene_says,
+        kind = new Row(R.string.settings_scene, R.drawable.ic_picture, () -> R.string.settings_scene_says,
                 () -> getString(LofiDream.SCENE_NAMES[at(LofiDream.SCENE_KEY, LofiDream.SCENES)]),
                 by -> next(LofiDream.SCENE_KEY, LofiDream.SCENES, by), null);
+        forget = new Row(R.string.songs_forget, R.drawable.lights_music, () -> R.string.songs_none,
+                () -> String.valueOf(Songs.list(this).length), null, () -> {
+                    Songs.clear(this);
+                    Toast.makeText(this, R.string.songs_forgotten, Toast.LENGTH_SHORT).show();
+                    kind.view.requestFocus();   // this row goes away
+                    shown = null;   // and the picture of the newest song with it
+                    refresh();
+                });
         new Row(R.string.settings_sound, R.drawable.ic_sound_on, () -> R.string.settings_sound_says,
                 () -> getString(LofiDream.SOUND_NAMES[at(LofiDream.SOUND_KEY, LofiDream.SOUNDS)]),
                 by -> next(LofiDream.SOUND_KEY, LofiDream.SOUNDS, by), null);
@@ -166,16 +175,32 @@ public final class SaverSettingsActivity extends RowsActivity {
         return lines;
     }
 
+    private boolean songs() {
+        return LofiDream.SCENES[at(LofiDream.SCENE_KEY, LofiDream.SCENES)].equals(LofiDream.SONGS);
+    }
+
+    /** While "Your songs" is chosen, the line about the picture tells how many there are and where they come from. */
+    @Override
+    String says(Row row) {
+        if (row != forget && (row != kind || !songs())) return super.says(row);
+        int kept = Songs.list(this).length;
+        return kept == 0 ? getString(R.string.songs_none) : getString(R.string.songs_kept, kept);
+    }
+
     /** One of the videos of the chosen kind, as bright as it is going to be. A drawn scene has no picture before it runs. */
     @Override
     void draw() {
         enable(best, place(LofiVideo.DATA_KEY, THREE) == 0);   // the data saver has the last word
+        String[] songs = Songs.list(this);
+        forget.view.setVisibility(songs() && songs.length > 0 ? View.VISIBLE : View.GONE);
         picture.setImageAlpha(Math.round(255 * LofiDream.brightness(choices)));
         String scene = LofiDream.SCENES[at(LofiDream.SCENE_KEY, LofiDream.SCENES)];
         if (scene.equals(shown)) return;
         shown = scene;
         picture.animate().alpha(0).setDuration(motion);
-        String video = LofiDream.example(getResources(), scene);
+        // The newest song stands for them. With none the lofi videos play, and example() shows one of those.
+        String video = scene.equals(LofiDream.SONGS) && songs.length > 0 ? songs[0].split("\\|", 2)[0]
+                : LofiDream.example(getResources(), scene);
         if (video == null) return;
         AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
             Bitmap still = LofiVideo.still(video);

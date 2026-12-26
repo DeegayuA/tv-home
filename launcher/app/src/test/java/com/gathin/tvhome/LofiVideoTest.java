@@ -36,6 +36,21 @@ public class LofiVideoTest {
         assertEquals("new ones in any order", new HashSet<>(Arrays.asList("b|B", "d|D")), first);
     }
 
+    @Test public void songsAreMixedAndNoneComesTwiceInARow() {
+        HashSet<String> first = new HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            String[] songs = {"a|A", "ab|AB", "c|C"};
+            LofiVideo.mixed(songs, "a");
+            first.add(songs[0]);
+            assertEquals("all are still there", new HashSet<>(Arrays.asList("a|A", "ab|AB", "c|C")), new HashSet<>(Arrays.asList(songs)));
+        }
+        assertEquals(new HashSet<>(Arrays.asList("ab|AB", "c|C")), first);
+        String[] only = {"a|A"};
+        LofiVideo.mixed(only, "a");
+        assertArrayEquals("the only one plays again", new String[]{"a|A"}, only);
+        LofiVideo.mixed(new String[0], "");
+    }
+
     @Test public void whatDoesNotPlayIsLeftOut() {
         assertEquals(4, LofiVideo.after(2, 1, 2, bad(2, 3)));
         assertEquals(3, LofiVideo.after(2, -1, 2, bad(2, 4)));
