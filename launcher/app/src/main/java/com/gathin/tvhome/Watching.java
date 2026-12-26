@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
 import android.os.AsyncTask;
 import android.os.Handler;
@@ -65,9 +66,12 @@ final class Watching implements DisplayManager.DisplayListener {
     private final Played played = new Played();
     private final Runnable switchedOn;
     private final String tvApp, stockHome;
-    /** The app in front while the screen was on, and what that was when it went off; null for Home. The TV's own home
-     *  screen does not count: this one comes up behind the dark screen. */
-    private String shown = "", before;
+    /** The app in front while the screen was on, and what that was when it went off: null for Home, "" when nobody knows.
+     *  The TV's own home screen does not count: this one comes up behind the dark screen. */
+    private String shown = "", before = "";
+    /** The same for the next start of this app: a TCL C645 ends all background apps when it is switched off, and Android
+     *  brings the helper back in the dark. */
+    private static final String SHOWN_KEY = "front_at_switch_off";
     private String front = "";
     private NowPlaying.Track track;
     private boolean dreaming, awake = true, listening;
@@ -92,6 +96,7 @@ final class Watching implements DisplayManager.DisplayListener {
         ctx.registerReceiver(dreams, filter);
         // Android may start the helper anew while the screen is off.
         awake = ctx.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_OFF;
+        if (!awake) shown = states().getString(SHOWN_KEY, null);
         // Not the broadcasts for the screen: some TCL firmware keeps them from the app in front (ClockRefresh).
         ctx.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
         listen();
@@ -144,7 +149,16 @@ final class Watching implements DisplayManager.DisplayListener {
             before = null;   // Home was there: what comes now, somebody has opened
             return false;
         }
-        return OpenOnStart.toHome(front, before, tvApp, stockHome);
+        return OpenOnStart.toHome(front, before, tvApp, ctx.getPackageName(), stockHome);
+    }
+
+    /** Its window comes back by itself when the TV is switched on: nobody has opened it. */
+    boolean was(String pkg) {
+        return pkg.equals(before);
+    }
+
+    private SharedPreferences states() {
+        return ctx.getSharedPreferences(OpenOnStart.BOOT_PREFS, Context.MODE_PRIVATE);
     }
 
     /** Info was held: the YouTube video in front goes on in this app, at the same second, where the lights see its picture
@@ -175,6 +189,8 @@ final class Watching implements DisplayManager.DisplayListener {
         front = pkg;
         // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
         if (awake && !pkg.equals(stockHome)) shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
+        // YouTube's app was opened while the page waited: whoever leaves it does not want the old video again.
+        if (awake && pkg.equals(YOUTUBE) && TubeActivity.waits != null) TubeActivity.waits.finish();
         listen();
         key();
         if (awake) FilmRules.front(ctx, pkg);
@@ -261,6 +277,7 @@ final class Watching implements DisplayManager.DisplayListener {
             update();
             look();
         } else {
+            states().edit().putString(SHOWN_KEY, shown).apply();
             pictures.stop();
             films.play(null);
             count("", false);

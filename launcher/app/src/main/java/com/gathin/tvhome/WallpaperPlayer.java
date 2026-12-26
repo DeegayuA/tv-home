@@ -38,6 +38,7 @@ final class WallpaperPlayer {
     private final long interval;
     private final String order;
     private static final long FADE_MS = 400L;
+    private final boolean soft;
     private final SharedPreferences preferences;
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
@@ -68,6 +69,7 @@ final class WallpaperPlayer {
     WallpaperPlayer(Context context, FrameLayout root, Config config) {
         this.root = root;
         backgroundColor = config.backgroundColor;
+        soft = config.animations && !config.reducedMotion;
         files = new ArrayList<>(config.wallpapers);
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
@@ -145,7 +147,7 @@ final class WallpaperPlayer {
         if (current == null) return;
         image.setImageDrawable(null);
         image.animate().cancel();
-        image.setAlpha(0f);   // the next one comes softly
+        if (soft) image.setAlpha(0f);   // the next one fades in
         // The renderer may still have a queued frame that references this hardware bitmap. Drop our references and
         // let Android reclaim its native buffer after rendering releases it instead of recycling it mid-frame.
         current = null;

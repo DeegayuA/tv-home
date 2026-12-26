@@ -421,7 +421,9 @@ public class HomeKeyService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         // The microphone button never comes to onKeyEvent: the Assistant's window says that somebody chooses what to see.
-        if (ASSISTANT_PACKAGE.contentEquals(String.valueOf(event.getPackageName()))) stay();
+        // Not a page of the Assistant that was left open last time: that one comes back by itself.
+        if (ASSISTANT_PACKAGE.contentEquals(String.valueOf(event.getPackageName()))
+                && (watching == null || !watching.was(ASSISTANT_PACKAGE))) stay();
         if (watching != null && event.getPackageName() != null && event.getClassName() != null
                 && isActivity(event.getPackageName(), event.getClassName())) {
             watching.window(event.getPackageName().toString());

@@ -42,11 +42,12 @@ public class OpenOnStartTest {
 
     @Test public void homeUnlessSomebodyChoseSomething() {
         String stock = "com.google.android.apps.tv.launcherx", tv = "com.tcl.tv", netflix = "com.netflix.ninja";
-        for (String back : new String[]{"", stock, tv, YOUTUBE}) assertTrue(back, OpenOnStart.toHome(back, YOUTUBE, tv, stock));
-        assertFalse(OpenOnStart.toHome(netflix, YOUTUBE, tv, stock));   // the remote's button
-        assertFalse(OpenOnStart.toHome(netflix, null, tv, stock));
-        assertTrue(OpenOnStart.toHome(SELF, SELF, tv, stock));     // another page of this app, such as the lights
-        assertFalse(OpenOnStart.toHome(SELF, null, tv, stock));    // Home was there, and what somebody opens has no window yet
+        // SELF: another page of this app, such as the lights, or YouTube's app that TubeActivity has just opened
+        for (String back : new String[]{"", SELF, stock, tv, YOUTUBE}) assertTrue(back, OpenOnStart.toHome(back, YOUTUBE, tv, SELF, stock));
+        for (String back : new String[]{"", stock, tv}) assertTrue(back, OpenOnStart.toHome(back, "", tv, SELF, stock));   // after a restart
+        for (String before : new String[]{YOUTUBE, null, ""}) assertFalse(OpenOnStart.toHome(netflix, before, tv, SELF, stock));   // the remote's button
+        for (String none : new String[]{"", SELF}) assertFalse(OpenOnStart.toHome(none, null, tv, SELF, stock));   // Home was there, and what somebody opens has no window yet
+        assertTrue(OpenOnStart.toHome(tv, null, tv, SELF, stock));   // the TV puts its last socket over Home
     }
 
     @Test public void settingsGoRoundTheirChoices() {

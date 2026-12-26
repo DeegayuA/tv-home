@@ -45,7 +45,7 @@ final class OpenOnStart {
     /** From a home screen, or when the app of last time is just back. A console that woke the TV, or the remote's
      *  Netflix button, has put its own picture up, and that one stays, unless Netflix was also the app of last time.
      *  @param front the app in front, "" when none came up yet
-     *  @param before the one when the TV was switched off; null for Home, and after a restart
+     *  @param before the one when the TV was switched off; null for Home, "" when nobody knows
      *  @param tvApp the one that shows the HDMI sockets: normal television already, or the console */
     static boolean toTelevision(String front, String before, String tvApp, String self, String stockHome) {
         if (front.isEmpty() || front.equals(self) || front.equals(stockHome)) return true;
@@ -57,11 +57,12 @@ final class OpenOnStart {
         return "home".equals(ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(POWER_KEY, ""));
     }
 
-    /** Home covers what the TV brings back by itself: a socket, or the app of last time. Another app that somebody opened
-     *  with a button of the remote stays (Netflix is there 1 s after it woke a TCL C645). Was it also the app of last time,
-     *  nobody can tell the two apart, and Home comes. */
-    static boolean toHome(String front, String before, String tvApp, String stockHome) {
-        return front.isEmpty() || front.equals(tvApp) || front.equals(stockHome) || front.equals(before);
+    /** Home covers what the TV brings back by itself: a socket, the app of last time, or another page of this app. Another
+     *  app that somebody opened with a button of the remote stays (Netflix is there 1 s after it woke a TCL C645). Was it
+     *  also the app of last time, nobody can tell the two apart, and Home comes. */
+    static boolean toHome(String front, String before, String tvApp, String self, String stockHome) {
+        if (front.isEmpty() || front.equals(self)) return before != null;   // else what somebody opens over Home has no window yet
+        return front.equals(tvApp) || front.equals(stockHome) || front.equals(before);
     }
 
     static int boot(Context ctx) {

@@ -27,8 +27,8 @@ import android.widget.Toast;
 public class TubeActivity extends Activity {
     /** The video's id, its title, and where it begins in ms. */
     static final String ID = "id", TITLE = "title", AT = "at";
-    /** The page that is on the screen, or null. */
-    static TubeActivity shown;
+    /** The page that is on the screen, and the one that waits under the screen saver or in standby; or null. */
+    static TubeActivity shown, waits;
 
     private static final int STEP_SECONDS = 10;
     private static final long BAR_MS = 4_000L;
@@ -42,7 +42,8 @@ public class TubeActivity extends Activity {
     /** Where the video is and how long it is, in seconds. 0: it has not said so yet. */
     private float at, length;
     private long deafUntil;
-    private boolean plays;
+    /** over: it has waited, and the video goes on in YouTube's app. */
+    private boolean plays, over;
     private final Runnable jump = () -> video.order("seek " + at), hide = () -> bar.animate().alpha(0).setDuration(600L);
 
     @Override
@@ -58,6 +59,11 @@ public class TubeActivity extends Activity {
         title = getIntent().getStringExtra(TITLE);
         if (!id.matches("[\\w-]{11}")) {
             finish();
+            return;
+        }
+        if (state != null) {   // the TV had ended this app while the page waited
+            at = state.getFloat(AT);
+            over = true;
             return;
         }
         setContentView(R.layout.activity_tube);
@@ -87,6 +93,24 @@ public class TubeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         shown = this;
+        handOver();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        handOver();
+    }
+
+    /** Only with the screen to itself: the app whose button woke the TV may have come first, and then this page just ends. */
+    private void handOver() {
+        if (over && hasWindowFocus()) back();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putFloat(AT, at);   // in seconds, unlike the one in the intent
     }
 
     @Override
@@ -101,13 +125,21 @@ public class TubeActivity extends Activity {
     protected void onStop() {
         super.onStop();
         if (video != null) video.stop();
-        if (!HomeKeyService.dreams() && getSystemService(PowerManager.class).isInteractive()) finish();
+        if (HomeKeyService.dreams() || !getSystemService(PowerManager.class).isInteractive()) waits = this;
+        else finish();
     }
 
     @Override
     protected void onRestart() {
         super.onRestart();
-        back();
+        waits = null;
+        over = true;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (waits == this) waits = null;
+        super.onDestroy();
     }
 
     /** What the page says about the player (lofi_player.html). */
@@ -136,6 +168,7 @@ public class TubeActivity extends Activity {
 
     /** Goes on in YouTube's app, at the same second. */
     void back() {
+        if (isFinishing()) return;
         Intent there = Shelf.play(this, id, title == null ? "" : title);
         there.setData(Uri.parse(there.getDataString() + "&t=" + (int) at + "s"));
         try {
