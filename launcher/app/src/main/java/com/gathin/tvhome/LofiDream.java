@@ -139,6 +139,9 @@ public class LofiDream extends DreamService {
         /** The chosen scene (or "all") and sound, and the drawn scene that is shown last, by number. */
         private int scene, sound, lastSound, shown;
         private int minutes, pressed, watched;
+        /** When OK went down: held for RemoteKeys.HOLD_MS it gives a bookmark. Not getDownTime: over HDMI-CEC every repeat
+         *  has its own. */
+        private long pressedAt;
         /** drawing: AmbientView runs. missing: the videos were chosen, and none plays. */
         private boolean running, drawing, missing;
         private boolean told;
@@ -209,7 +212,8 @@ public class LofiDream extends DreamService {
 
         /**
          * Left and Right: another scene. Up and Down: another video or another sound. OK, Play/Pause and Mute: sound on
-         * or off. Any other button ends it. false: the button is not for the screen saver.
+         * or off. OK held on a video from YouTube: its bookmark. Any other button ends it. false: the button is not for
+         * the screen saver.
          */
         boolean key(KeyEvent event) {
             int key = event.getKeyCode();
@@ -241,6 +245,20 @@ public class LofiDream extends DreamService {
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    // Held: the bookmark. Let go before that: the sound, as with the buttons below. Only an OK that went
+                    // down here counts: the one that started the screen saver is let go here too.
+                    if (press) {
+                        pressed = key;
+                        pressedAt = event.getEventTime();
+                    } else if (pressed == key && running) {
+                        boolean held = event.getEventTime() - pressedAt >= RemoteKeys.HOLD_MS;
+                        if (event.getAction() != KeyEvent.ACTION_UP && !held) return true;
+                        pressed = 0;   // one hold is one bookmark, and letting go after it changes nothing more
+                        if (held && video != null && video.likes()) video.like();
+                        else setSound(sound == 0 ? lastSound : 0);
+                        showBar();
+                    }
+                    return true;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                 case KeyEvent.KEYCODE_MEDIA_PLAY:
                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
@@ -409,7 +427,7 @@ public class LofiDream extends DreamService {
         private void setName() {
             String title = video == null ? "" : video.title();
             if (title.isEmpty()) name.setText(missing ? R.string.lofi_no_video : SCENE_NAMES[scene]);
-            else name.setText(title);
+            else name.setText(video.liked() ? name.getContext().getString(R.string.lofivideo_liked, title) : title);
         }
 
         private void showBar() {
@@ -419,6 +437,8 @@ public class LofiDream extends DreamService {
             // A video has its own sound, neither nature nor our music.
             root.<TextView>findViewById(R.id.lofiSound)
                     .setText(sound != 0 && videos() && !missing ? R.string.lofi_on : SOUND_NAMES[sound]);
+            root.<TextView>findViewById(R.id.lofiHelpSound).setText(video == null || !video.likes() ? R.string.lofi_help_sound
+                    : video.liked() ? R.string.lofivideo_help_unlike : R.string.lofivideo_help_like);
             root.<TextView>findViewById(R.id.lofiHelpOther)
                     .setText(videos() ? R.string.lofivideo_help : R.string.lofi_help_other);
             bar.animate().alpha(1f).setDuration(200L);

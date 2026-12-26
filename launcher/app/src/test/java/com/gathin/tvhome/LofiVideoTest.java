@@ -36,6 +36,20 @@ public class LofiVideoTest {
         assertEquals("new ones in any order", new HashSet<>(Arrays.asList("b|B", "d|D")), first);
     }
 
+    @Test public void everySecondVideoHasABookmark() {
+        HashSet<String> liked = new HashSet<>(Arrays.asList("c", "e"));
+        String[] videos = {"a|A", "b|B", "c|C", "d|D", "e|E"};
+        LofiVideo.inTurn(videos, liked, "a");
+        assertArrayEquals(new String[]{"c|C", "a|A", "e|E", "b|B", "d|D"}, videos);
+        videos = new String[]{"a|A", "b|B", "c|C", "d|D", "e|E"};
+        LofiVideo.inTurn(videos, liked, "e");
+        assertArrayEquals("after a bookmarked one, one without begins", new String[]{"a|A", "c|C", "b|B", "e|E", "d|D"}, videos);
+        LofiVideo.inTurn(videos, new HashSet<>(), "e");
+        assertArrayEquals("without bookmarks nothing moves", new String[]{"a|A", "c|C", "b|B", "e|E", "d|D"}, videos);
+        LofiVideo.inTurn(videos, new HashSet<>(Arrays.asList("a", "b", "c", "d", "e")), "x");
+        assertArrayEquals("all of them bookmarked: the same", new String[]{"a|A", "c|C", "b|B", "e|E", "d|D"}, videos);
+    }
+
     @Test public void songsAreMixedAndNoneComesTwiceInARow() {
         HashSet<String> first = new HashSet<>();
         for (int i = 0; i < 100; i++) {

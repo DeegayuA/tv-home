@@ -40,6 +40,9 @@
     <string name="saver_change_says">When the next one comes. Up and down change it at any time.</string>
     <string name="saver_change_minutes">After %1$d minutes</string>
     <string name="saver_change_end">At its end</string>
+    <string name="saver_liked">Bookmarked videos</string>
+    <string name="saver_liked_says">Hold OK on a video in the screen saver, and it has a bookmark: every second video is a bookmarked one then. OK here forgets all bookmarks.</string>
+    <string name="saver_liked_forgotten">No video has a bookmark now</string>
     <string name="saver_when">In the TV\'s settings</string>
     <string name="saver_when_says">That the TV uses this screen saver, and when the TV goes to sleep, stands in the TV\'s own settings.</string>
     <!-- The TV's own two times. Android lets an app change the first after somebody allowed it on the TV's page

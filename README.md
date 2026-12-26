@@ -336,6 +336,7 @@ In part. Many of the older texts are translated. The newer pages, such as lights
 - **Your own videos**, sent from the phone. They need no internet
 - **The quality** goes by the speed of your internet, or up to a limit that you choose
 - **With the remote:** left and right change the scene, up and down the video or the sound, OK the sound on or off
+- **Bookmarks:** hold OK on a video that you like. From then on every second video is one of your bookmarked ones
 - **Darker than the TV**, if you like, and the lights get darker with it
 
 </details>

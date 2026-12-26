@@ -87,6 +87,13 @@ public final class SaverSettingsActivity extends RowsActivity {
         row(R.string.saver_change, R.drawable.lights_video, () -> R.string.saver_change_says,
                 LofiVideo.CHANGE_KEY, LofiVideo.CHANGE,
                 minutes -> minutes == 0 ? getString(R.string.saver_change_end) : getString(R.string.saver_change_minutes, minutes));
+        new Row(R.string.saver_liked, R.drawable.ic_video_add, () -> R.string.saver_liked_says,
+                () -> String.valueOf(LofiVideo.liked(choices).size()), null, () -> {
+                    if (LofiVideo.liked(choices).isEmpty()) return;
+                    choices.edit().remove(LofiVideo.LIKED_KEY).apply();
+                    Toast.makeText(this, R.string.saver_liked_forgotten, Toast.LENGTH_SHORT).show();
+                    refresh();
+                });
 
         gap = true;
         secure = checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;

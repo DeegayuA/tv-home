@@ -18,6 +18,11 @@
     <string name="lofivideo_hint">Calm videos from YouTube. Each time another one, in the best quality that your internet and your TV can play: in 4K they can use 10 GB of data every hour. You can also send your own videos from your phone and choose “Plays as the screen saver” for them. They play first and need no internet.</string>
     <!-- In the bar of the screen saver: which button of the remote does what. -->
     <string name="lofivideo_help">Up or down: other video</string>
+    <!-- The same, in place of "OK: sound on or off" while a video from YouTube plays: without a bookmark, and with one. -->
+    <string name="lofivideo_help_like">OK: sound, hold: bookmark</string>
+    <string name="lofivideo_help_unlike">OK: sound, hold: no bookmark</string>
+    <!-- The name of a video that has a bookmark. -->
+    <string name="lofivideo_liked">★ %1$s</string>
 
     <!-- "id|name" of each video on YouTube, in any order: the screen saver mixes them (LofiVideo). The id stands at the
          end of the video's address (youtube.com/watch?v=id). All are there in 4K or 8K, fill the screen without black bars,

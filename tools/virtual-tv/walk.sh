@@ -132,6 +132,7 @@ Quality|next
 Your own films|next
 Data saver|next
 Another video|next
+Bookmarked videos|out|OK forgets the bookmarks
 Starts by itself|next
 In the TV?s settings|out|opens the settings of the TV'
 

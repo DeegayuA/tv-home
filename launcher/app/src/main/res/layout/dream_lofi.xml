@@ -145,6 +145,7 @@
                 android:fontFamily="@string/font_regular" />
 
             <TextView
+                android:id="@+id/lofiHelpSound"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="26dp"

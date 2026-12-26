@@ -74,6 +74,8 @@ import java.util.function.Consumer;
 final class LofiVideo extends FrameLayout {
     /** In the launcher settings: the videos that were shown, by file name or id at YouTube, the last one at the end. */
     static final String SEEN_KEY = "saver_seen";
+    /** The same: the videos from YouTube that have a bookmark, by id. Every second video is one of them (inTurn). */
+    static final String LIKED_KEY = "saver_liked";
     private static final String TAG = "TvHome.Saver";
 
     /** A player that has said nothing after this time will not say anything. */
@@ -231,6 +233,30 @@ final class LofiVideo extends FrameLayout {
         return at < names.length ? names[at] : "";
     }
 
+    /** A video from YouTube is shown, which can have a bookmark. Their own films and songs cannot: they chose those. */
+    boolean likes() {
+        return !songs && at >= clips && at < videos.length;
+    }
+
+    /** The video that is shown has a bookmark. */
+    boolean liked() {
+        return likes() && liked(settings).contains(videos[at]);
+    }
+
+    /** Gives the video that is shown a bookmark, or takes it away. The next time the list is made it counts (inTurn). */
+    void like() {
+        if (!likes()) return;
+        Set<String> liked = liked(settings);
+        if (!liked.remove(videos[at])) liked.add(videos[at]);
+        settings.edit().putString(LIKED_KEY, String.join("\n", liked)).apply();
+    }
+
+    static Set<String> liked(SharedPreferences settings) {
+        Set<String> liked = new LinkedHashSet<>(Arrays.asList(settings.getString(LIKED_KEY, "").split("\n")));
+        liked.remove("");
+        return liked;
+    }
+
     /** Gives back the decoder, the WebView, the sound and all timers. The threads end by themselves. */
     void stop() {
         forget();
@@ -258,8 +284,13 @@ final class LofiVideo extends FrameLayout {
         String[] tube = all.toArray(new String[0]);
         List<String> seen = seen();
         if (own != null) unseenFirst(own, seen);
-        if (songs) mixed(tube, seen.isEmpty() ? "" : seen.get(seen.size() - 1));
-        else unseenFirst(tube, seen);
+        String last = seen.isEmpty() ? "" : seen.get(seen.size() - 1);
+        if (songs) {
+            mixed(tube, last);
+        } else {
+            unseenFirst(tube, seen);
+            inTurn(tube, liked(settings), last);
+        }
         clips = own == null ? 0 : own.length;
         videos = new String[clips + tube.length];
         names = new String[videos.length];
@@ -829,6 +860,18 @@ final class LofiVideo extends FrameLayout {
     static void mixed(String[] videos, String last) {
         Collections.shuffle(Arrays.asList(videos));
         if (videos.length > 1 && videos[0].startsWith(last + '|')) Collections.swap(Arrays.asList(videos), 0, 1);
+    }
+
+    /** Every second video is one with a bookmark, as long as there are some. Both kinds keep their order. After a
+     *  bookmarked video one without begins: so they take turns from one evening to the next as well. */
+    static void inTurn(String[] videos, Set<String> liked, String last) {
+        List<String> mine = new ArrayList<>(), others = new ArrayList<>();
+        for (String video : videos) (liked.contains(video.split("\\|", 2)[0]) ? mine : others).add(video);
+        boolean first = !liked.contains(last);
+        for (int i = 0; i < videos.length; i++) {
+            boolean turn = (i % 2 == 0) == first;
+            videos[i] = (turn && !mine.isEmpty() || others.isEmpty() ? mine : others).remove(0);
+        }
     }
 
     /**
