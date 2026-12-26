@@ -224,11 +224,29 @@ public class TubeColoursTest {
         assertEquals(3, story.count);
         int[] red = {0xC00000}, almost = {0xB00000}, blue = {0x0000C0};
         story.colours.put(0, new int[][]{red, almost, blue});
-        assertArrayEquals(red, story.moment(0));
-        assertArrayEquals(new int[]{0xB80000}, story.moment(1_000));
-        assertArrayEquals(almost, story.moment(2_400));
-        assertArrayEquals(blue, story.moment(3_600));
-        assertArrayEquals(blue, story.moment(99_000));
+        assertArrayEquals(red, story.moment(0, 0));
+        assertArrayEquals(new int[]{0xB80000}, story.moment(1_000, 0));
+        assertArrayEquals(almost, story.moment(2_400, 0));
+        assertArrayEquals(blue, story.moment(3_600, 0));
+        assertArrayEquals(blue, story.moment(99_000, 0));
+    }
+
+    /** A hundred more pictures are spread over the whole video: the first one is its beginning and the last one its end. */
+    @Test public void bothSetsOfPicturesTogether() {
+        TubeColours.Story story = TubeColours.Story.of("https://i.ytimg.com/sb/x/storyboard3_L$L/$N.jpg|48#27#3#10#10#0#default#rs$a"
+                + "|80#45#2#10#10#10000#M$M#rs$b");
+        assertEquals("https://i.ytimg.com/sb/x/storyboard3_L0/default.jpg&sigh=rs$a", story.whole.address(0));
+        int[] red = {0xC00000}, blue = {0x0000C0}, green = {0x00C000};
+        story.colours.put(0, new int[][]{red, green});
+        int[] between = story.moment(4_000, 8_000);   // the others are not here yet
+        assertNotEquals(blue[0], between[0]);
+        story.whole.colours.put(0, new int[][]{red, blue, green});   // at 0, 4 and 8 seconds
+        assertArrayEquals(red, story.moment(0, 8_000));
+        assertArrayEquals(blue, story.moment(4_000, 8_000));
+        assertArrayEquals(green, story.moment(8_000, 8_000));
+        assertArrayEquals(green, story.moment(9_000, 8_000));   // a little longer than the app says
+        assertArrayEquals("nobody knows how long it is", between, story.moment(4_000, 0));
+        assertNull(TubeColours.Story.of("https://x/$L/$N|80#45#32#10#10#1000#M$M#s").whole);
     }
 
     /** One picture every ten seconds: no moment without a change, and no jump. */
@@ -237,7 +255,7 @@ public class TubeColoursTest {
                 + "|80#45#3#10#10#10000#M$M#rs$b");
         story.colours.put(0, new int[][]{{0xC00000}, {0x0000C0}, {0x00C000}});
         for (int ms = 0; ms < 20_000; ms += 500) {
-            int now = story.moment(ms)[0], next = story.moment(ms + 500)[0], light = 0;
+            int now = story.moment(ms, 0)[0], next = story.moment(ms + 500, 0)[0], light = 0;
             assertNotEquals(now, next);
             for (int bits = 0; bits < 24; bits += 8) {
                 assertTrue(ms + "", Math.abs((now >> bits & 255) - (next >> bits & 255)) < 48);

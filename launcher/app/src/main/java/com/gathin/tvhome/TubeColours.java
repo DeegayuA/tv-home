@@ -37,8 +37,9 @@ import java.util.regex.Pattern;
 /**
  * The colours of the YouTube video that plays, moment by moment, for the lights behind the TV. No app can see the
  * picture of a film on this TV. But the public page of every video names small pictures of it, the ones that show up
- * over the seek bar: a hundred on a sheet of 10 to 70 KB, one for every 1 to 10 seconds. With the play position
- * (NowPlaying) they tell what is on the screen now. Of a sheet only the colours are kept.
+ * over the seek bar: a hundred on a sheet of 10 to 70 KB, one for every 1 to 10 seconds, and a hundred more for the
+ * whole video, however long it is. With the play position (NowPlaying) they tell what is on the screen now. Of a sheet
+ * only the colours are kept.
  *
  * A video without such pictures, and any other app, gives the colours of its cover. Only titles that YouTube itself
  * plays are ever sent to YouTube. The same page says whose video it is and whether it is a song.
@@ -100,8 +101,10 @@ final class TubeColours {
         private final Bitmap art;
         private final int width, height, onSheet;
         final int count;
-        /** Picture n shows the video after n times this, in ms. */
+        /** Picture n shows the video after n times this, in ms. 0: they are spread over the whole video. */
         private final long interval;
+        /** The other set, spread over the whole video, or null. Its first picture is the beginning and its last one the end. */
+        Story whole;
         /** For each sheet the three colours of every picture on it. No pictures: the sheet was refused. */
         final Map<Integer, int[][]> colours = new HashMap<>();
         /** "UC...", or "" when the page does not say it. */
@@ -131,11 +134,17 @@ final class TubeColours {
         /** From the text in the page: the address, then one part for each size, from small to large. */
         static Story of(String spec) {
             String[] parts = spec == null ? new String[0] : spec.split("\\|");
+            Story whole = null;
             for (int i = 1; i < parts.length; i++) {
                 String[] f = parts[i].split("#");
-                try {   // the first part has a hundred pictures for the whole video, and does not say when
+                try {
                     Story story = new Story(parts[0].replace("$L", String.valueOf(i - 1)).replace("$N", f[6]) + "&sigh=" + f[7], f);
-                    if (story.width > 1 && story.height > 1 && story.count > 0 && story.onSheet > 0 && story.interval > 0) return story;
+                    if (story.width <= 1 || story.height <= 1 || story.count <= 0 || story.onSheet <= 0) continue;
+                    if (story.interval > 0) {
+                        story.whole = whole;
+                        return story;
+                    }
+                    if (story.count > 1) whole = story;   // the first part: a hundred for the whole video
                 } catch (NumberFormatException | ArrayIndexOutOfBoundsException unknown) {   // the page has changed
                 }
             }
@@ -167,17 +176,32 @@ final class TubeColours {
         /** The colours of this moment, or null: they glide from one picture to the next, and something bright that moves takes
          *  its light along. Another scene comes in the middle between the two, and quickly, when they are close to each
          *  other. In a longer time nobody knows when it came: then the colours are on their way all the time, as lights
-         *  that stand still for seconds and jump look broken. */
-        int[] moment(long ms) {
+         *  that stand still for seconds and jump look broken.
+         *  @param durationMs of the video; 0: not known, then the pictures for the whole video cannot help */
+        int[] moment(long ms, long durationMs) {
             int first = (int) Math.max(0, Math.min(count - 1, ms / interval));
             int[] a = colours(first), b = first + 1 < count ? colours(first + 1) : null;
             if (a == null || b == null) return colours(at(ms));
-            float part = Math.min(1, (ms - first * interval) / (float) interval);
+            long from = first * interval, to = from + interval;
+            if (whole != null && durationMs > 0) {   // is one of the other set nearer?
+                double step = durationMs / (whole.count - 1.0);
+                int n = (int) Math.max(0, Math.min(whole.count - 2, ms / step));
+                long before = (long) Math.floor(n * step), after = (long) Math.ceil((n + 1) * step);
+                if (before > from && whole.colours(n) != null) {
+                    a = whole.colours(n);
+                    from = before;
+                }
+                if (after < to && whole.colours(n + 1) != null) {
+                    b = whole.colours(n + 1);
+                    to = after;
+                }
+            }
+            float part = Math.min(1, (ms - from) / (float) Math.max(1, to - from));
             if (a.length != b.length) return part < 0.5f ? a : b;
-            if (Strip.fade(a, b) < CUT_MS) {
-                int[] moving = interval <= NEAR_MS ? Strip.slide(a, b, part) : null;
+            if (Strip.fade(a, b) < CUT_MS && to - from <= NEAR_MS) {
+                int[] moving = Strip.slide(a, b, part);
                 if (moving != null) return moving;
-                if (interval <= NEAR_MS) part = Math.max(0, Math.min(1, 2 * part - 0.5f));
+                part = Math.max(0, Math.min(1, 2 * part - 0.5f));
             }
             int[] out = new int[a.length];
             for (int i = 0; i < out.length; i++) out[i] = Strip.blend(a[i], b[i], part);
@@ -196,17 +220,18 @@ final class TubeColours {
             return sheet != null && picture % onSheet < sheet.length ? sheet[picture % onSheet] : null;
         }
 
-        /** The colours of a whole sheet. It is read at half its size: enough for colours, and a quarter of the work. */
+        /** The colours of a whole sheet. It is read at half its size: enough for colours, and a quarter of the work. The
+         *  smallest pictures (48 x 27) are read as they are. */
         private int[][] read(byte[] jpeg) {
-            BitmapFactory.Options half = new BitmapFactory.Options();
-            half.inSampleSize = 2;
-            Bitmap sheet = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, half);
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            int by = options.inSampleSize = width < 80 ? 1 : 2;
+            Bitmap sheet = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, options);
             List<int[]> out = new ArrayList<>();
-            int w = width / 2, h = height / 2;
+            int w = width / by, h = height / by;
             int[] pixels = new int[w * h];
-            for (int top = 0; sheet != null && top / 2 + h <= sheet.getHeight(); top += height) {
-                for (int left = 0; left / 2 + w <= sheet.getWidth(); left += width) {
-                    sheet.getPixels(pixels, 0, w, left / 2, top / 2, w, h);
+            for (int top = 0; sheet != null && top / by + h <= sheet.getHeight(); top += height) {
+                for (int left = 0; left / by + w <= sheet.getWidth(); left += width) {
+                    sheet.getPixels(pixels, 0, w, left / by, top / by, w, h);
                     out.add(LightColors.all(pixels, w));
                 }
             }
@@ -334,7 +359,8 @@ final class TubeColours {
         long at = Math.max(0, playing.positionMs() + EARLY_MS + Lights.early);
         load(story, story.at(at));
         load(story, story.at(at + AHEAD_MS));
-        int[] colours = story.moment(at);
+        if (story.whole != null) load(story.whole, 0);
+        int[] colours = story.moment(at, playing.durationMs);
         boolean news = colours != null && (shown == null || differ(shown, colours));
         if (news) shown = colours;
         if (story.count > 1 && playing.speed > 0) main.postDelayed(show, STEP_MS);   // a cover stays as it is
