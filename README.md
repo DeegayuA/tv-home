@@ -59,7 +59,7 @@ A white square runs round the edge of a black screen, and the light runs with it
 
 <img src="docs/follow.webp" width="880" alt="A TV on a wall in a dark room, shown 2.5 times as fast. A white square runs round the edge of the black screen, and one patch of white light on the wall behind the TV goes round with it, in steps.">
 
-<sub>The same TV in the dark, shown 2.5 times as fast. This film is from before version 1.0.22: the light still goes in jumps here. Now it moves along the edge with the picture. In a test with version 1.0.23 and a video of such a square, the light was on average 1.5 LEDs away from it, on a strip of 257 ([release text](https://github.com/DeegayuA/tv-home/releases/tag/v1.0.23)). In YouTube's own app it moves like this only in videos with a preview picture at least every two seconds. These are mostly short ones.</sub>
+<sub>The same TV in the dark, shown 2.5 times as fast. An older film, in which the light still goes in steps. That is fixed: it now moves along the edge with the picture, [where the app can see the picture](#what-the-lights-can-and-cannot-follow). A new film follows.</sub>
 
 The TV itself does the work: it takes the colours round the edge of the picture, blends them for every LED, and sends them to WLED
 over your home network, up to 60 times a second. If the colours stop coming, for example because the Wi-Fi is gone, the controller shows a soft
