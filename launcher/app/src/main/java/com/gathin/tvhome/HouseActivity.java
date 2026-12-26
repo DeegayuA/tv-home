@@ -119,6 +119,8 @@ public class HouseActivity extends Activity {
             may.setUseWideViewPort(true);   // a page made for a computer keeps its width and is made small enough
             may.setLoadWithOverviewMode(true);
             may.setSupportMultipleWindows(true);   // so that a page asks before it opens a window, and gets none
+            // Else every return of the focus, as after a film on the full screen, moves the page's own focus to its first link.
+            may.setNeedInitialFocus(false);
         }
         web.setBackgroundColor(Color.BLACK);
         web.setWebViewClient(new WebViewClient() {
@@ -202,7 +204,7 @@ public class HouseActivity extends Activity {
         web.requestFocus();
         if (shown != null) {
             arrows = Sites.arrows(this, site);
-            pointer.setVisibility(arrows ? View.GONE : View.VISIBLE);
+            pointer.setVisibility(arrows ? View.INVISIBLE : View.VISIBLE);   // not GONE: it keeps its size, which point() needs
             light = new PageLight(this, null, () -> { });
             if (Sites.tellsHold(this)) Toast.makeText(this, R.string.site_hint, Toast.LENGTH_LONG).show();
         }
@@ -263,11 +265,11 @@ public class HouseActivity extends Activity {
             pressedAt = SystemClock.uptimeMillis();
         } else if (pressedAt == 0) {
             return;   // the press that opened this page from Home, or one that has switched already
-        } else if (event.getEventTime() - event.getDownTime() >= HOLD_MS) {
+        } else if (event.getEventTime() - pressedAt >= HOLD_MS) {   // not getDownTime: over HDMI-CEC every repeat has its own
             pressedAt = 0;
             arrows = !arrows;
             Sites.arrows(this, site, arrows);
-            pointer.setVisibility(arrows ? View.GONE : View.VISIBLE);
+            pointer.setVisibility(arrows ? View.INVISIBLE : View.VISIBLE);   // not GONE: it keeps its size, which point() needs
             if (!arrows) point(x, y);   // seen again, where it was
             Toast.makeText(this, arrows ? R.string.site_arrows : R.string.site_pointer, Toast.LENGTH_LONG).show();
         } else if (!down) {

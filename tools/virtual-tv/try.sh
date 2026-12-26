@@ -180,7 +180,7 @@ go_home
 # Last of all, so that no tile before it moves. A keyboard on the screen would take Enter for one of its own keys.
 page LauncherSettingsActivity 30-site-row 1 $settings
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 2
-tv dumpsys input_method | grep -q 'mInputShown=true' && key BACK
+for n in 1 2 3 4 5; do tv dumpsys input_method | grep -q 'mInputShown=true' && { key BACK; break; }; sleep 0.5; done   # it can come late
 tv input text example.org; shot 30a-site-box; key ENTER
 expect "$app/${own}MainActivity" "Enter saves the website and leads to Home"; sleep 3; shot 30b-site-tile
 key DPAD_CENTER; expect "$app/${own}HouseActivity" "OK on the new tile opens the website"; sleep 6; shot 30c-site
