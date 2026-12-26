@@ -349,6 +349,9 @@ final class Strip {
 
     /** Less than this of 255 is off. */
     private static final double BLACK = 0.2;
+    /** Black in the small pictures of a video goes up to here (of 2500 the most lay below 8, some at 16), and from twice
+     *  as much on a dark colour is one. In between it fades. */
+    private static final double DEEP = 12;
 
     static int[] leds(float[] places, int[] around, int percent) {
         return leds(places, around, percent, false);
@@ -378,6 +381,7 @@ final class Strip {
             int c = mix(around[before % around.length], around[(before + 1) % around.length], at - before);
             double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
             double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
+            more *= Math.max(0, Math.min(1, (most * 255 - DEEP) / DEEP));
             for (int k = 0; k < 3; k++) {
                 double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
                 double wanted = part * 255 < BLACK ? 0 : part * 255 + left[k];   // black stays black, without single dots

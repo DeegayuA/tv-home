@@ -30,6 +30,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,6 +73,10 @@ final class TubeColours {
     private static final long NEAR_MS = 2_000L;
     /** After this time without a connection it is tried again. */
     private static final long AGAIN_MS = 10_000L;
+    /** YouTube was asked too often from this home and says so: then nothing is asked for this time. */
+    private static final long REFUSED_MS = 2 * 60_000L;
+    /** The lengths that two pages give for one video under one title and channel differ by less. */
+    private static final long CLOSE_MS = 10_000L;
     /** A smaller step than this, out of 255, nobody sees on a wall. */
     private static final int SEEN = 3;
 
@@ -213,7 +218,7 @@ final class TubeColours {
     private final Runnable show = this::show;
     /** What was found out about the last videos, so that nothing is asked twice: not after an advertisement, and not when
      *  somebody goes back to the video before. The videos with a title, and their small pictures. */
-    private final Map<String, Map<String, Long>> searched = newest(16);
+    private final Map<String, Found> searched = newest(16);
     private final Map<String, Story> stories = newest(16);
     /** What the background thread is working on. */
     private final Set<Object> busy = new HashSet<>();
@@ -223,6 +228,8 @@ final class TubeColours {
     private boolean pictures, song;
     /** Title and channel of the track. */
     private String asked = "";
+    /** Until this moment (uptime) YouTube wants no questions. */
+    private long refused;
     /** Before this moment (uptime) nothing is asked about it. */
     private long settled;
     /** The cover of what plays. An app may tell a new title still with the cover of the song before. */
@@ -317,6 +324,7 @@ final class TubeColours {
         boolean news = colours != null && (shown == null || differ(shown, colours));
         if (news) shown = colours;
         if (story.count > 1 && playing.speed > 0) main.postDelayed(show, STEP_MS);   // a cover stays as it is
+        else if (now < refused) main.postAtTime(show, refused);
         if (news) lights.accept(colours);
     }
 
@@ -325,9 +333,9 @@ final class TubeColours {
         if (track == null || !track.pkg.equals(YOUTUBE) || track.title.isEmpty()) return "";
         String id = OPENED.get(key(track.title));
         if (id != null) return id;
-        Map<String, Long> found = searched.get(asked);
+        Found found = searched.get(asked);
         if (found == null) return null;
-        id = choose(found, track.durationMs);
+        id = found.choose(track.durationMs);
         return id == null ? "" : id;   // some other video would be worse than none
     }
 
@@ -335,11 +343,16 @@ final class TubeColours {
     private Story story() {
         String id = id();
         Story story = id == null ? null : stories.get(id);
+        if (story == null && !"".equals(id) && SystemClock.uptimeMillis() < refused) return cover;
         if (id == null) {
             String asked = this.asked, title = playing.title, artist = playing.artist;
+            long durationMs = playing.durationMs;
             look(asked, () -> {
-                String question = String.format(QUESTION, JSONObject.quote(title + " " + artist));
-                Map<String, Long> videos = found(new String(all(open(SEARCH, question)), StandardCharsets.UTF_8), title);
+                Found videos = new Found();
+                videos.add(search(title + " " + artist), title, artist);
+                if (durationMs > 0 && videos.choose(durationMs) == null) {   // signs and small pictures in a title mislead the search
+                    videos.add(search('"' + title.replace('"', ' ') + '"'), title, artist);
+                }
                 return () -> {
                     searched.put(asked, videos);
                     tell();
@@ -370,6 +383,7 @@ final class TubeColours {
     private void load(Story story, int picture) {
         int sheet = story.sheet(picture);
         if (story.colours.containsKey(sheet) || story.address == null && story.art == null) return;
+        if (story.address != null && SystemClock.uptimeMillis() < refused) return;
         look(Arrays.asList(story, sheet), () -> {
             int[][] colours = story.address == null ? new int[][]{LightColors.of(story.art)}
                     : story.read(all(open(story.address(sheet), null)));
@@ -389,6 +403,13 @@ final class TubeColours {
             Runnable keep;
             try {
                 keep = work.call();
+            } catch (Refused later) {
+                main.post(() -> {
+                    refused = SystemClock.uptimeMillis() + REFUSED_MS;
+                    busy.remove(what);
+                    show();
+                });
+                return;
             } catch (IOException noConnection) {
                 try {
                     if (!mine.isShutdown()) Thread.sleep(AGAIN_MS);
@@ -411,8 +432,16 @@ final class TubeColours {
 
     // ---- network ----------------------------------------------------------------------------------
 
+    /** Too many questions, or a server in trouble. It says nothing about the video, so that is asked for again. */
+    private static final class Refused extends IOException {
+    }
+
+    private static String search(String words) throws IOException {
+        return new String(all(open(SEARCH, String.format(QUESTION, JSONObject.quote(words)))), StandardCharsets.UTF_8);
+    }
+
     /**
-     * What is at this address. A refusal is an answer too, an empty one: it is not asked again.
+     * What is at this address. That there is nothing is an answer too, an empty one: it is not asked again.
      *
      * @param question sent along (JSON), or null for a plain address
      */
@@ -427,8 +456,10 @@ final class TubeColours {
                 out.write(question.getBytes(StandardCharsets.UTF_8));
             }
         }
-        if (c.getResponseCode() < 400) return c.getInputStream();
+        int code = c.getResponseCode();
+        if (code < 400) return c.getInputStream();
         c.disconnect();
+        if (isRefusal(code)) throw new Refused();
         return new ByteArrayInputStream(new byte[0]);
     }
 
@@ -471,8 +502,46 @@ final class TubeColours {
         return from < mark.length() || to < 0 ? "" : plain(text.substring(from, to));
     }
 
+    static boolean isRefusal(int code) {
+        return code == 429 || code >= 500;
+    }
+
+    /** What the search has found for one title. */
+    static final class Found {
+        private final Map<String, Long> titled = new LinkedHashMap<>(), first = new LinkedHashMap<>(), own = new LinkedHashMap<>();
+
+        void add(String json, String title, String artist) {
+            String wanted = key(title), channel = '"' + key(artist) + '"';
+            titled.putAll(found(json, name -> key(name).equals(wanted), part -> true));
+            if (artist.isEmpty()) return;
+            Map<String, Long> all = found(json, name -> true, part -> true),
+                    theirs = found(json, name -> true, part -> key(plain(part)).contains(channel));
+            own.putAll(theirs);
+            for (String id : all.keySet()) {
+                if (theirs.containsKey(id)) first.put(id, theirs.get(id));
+                break;
+            }
+        }
+
+        /** The video that plays, or null. YouTube shows some titles in another language on the TV than in the search: then
+         *  it is the first answer, when channel and length are right. */
+        String choose(long durationMs) {
+            String id = TubeColours.choose(titled, durationMs);
+            if (id != null || durationMs <= 0) return id;
+            for (Map.Entry<String, Long> video : titled.entrySet()) {
+                if (own.containsKey(video.getKey()) && Math.abs(video.getValue() - durationMs) <= Math.min(CLOSE_MS, durationMs / 20)) return video.getKey();
+            }
+            return TubeColours.choose(first, durationMs);
+        }
+    }
+
     /** The videos with this title in the answer to a search, the best first: id and length in ms. */
     static Map<String, Long> found(String json, String title) {
+        return found(json, name -> key(name).equals(key(title)), part -> true);
+    }
+
+    /** @param wanted says it of a title, fits of all that the answer tells about the video */
+    private static Map<String, Long> found(String json, Predicate<String> wanted, Predicate<String> fits) {
         Map<String, Long> out = new LinkedHashMap<>();
         String[] results = RESULT.split(json);
         for (int i = 1; i < results.length; i++) {
@@ -480,7 +549,7 @@ final class TubeColours {
             if (!id.find() || !name.find() || !length.find()) continue;   // live, or not out yet
             long seconds = 0;
             for (String part : length.group(1).split(":")) seconds = seconds * 60 + Integer.parseInt(part);
-            if (key(plain(name.group(1))).equals(key(title))) out.put(id.group(1), seconds * 1000);
+            if (wanted.test(plain(name.group(1))) && fits.test(results[i])) out.put(id.group(1), seconds * 1000);
         }
         return out;
     }

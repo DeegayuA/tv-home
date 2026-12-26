@@ -126,6 +126,11 @@ public class StripTest {
         for (Strip.Move move : Strip.Move.values()) {
             for (int led : Strip.moved(Strip.leds(Strip.places(300, Strip.usual(300)), around, 100), move, 7_000)) assertEquals(0, led);
         }
+        int[] dirty = new int[Strip.AROUND], dark = new int[Strip.AROUND];
+        Arrays.fill(dirty, 0x100E10);
+        Arrays.fill(dark, 0x202020);
+        for (int led : Strip.leds(Strip.places(300, Strip.usual(300)), dirty, 100)) assertEquals(0, led);
+        assertTrue(Strip.leds(Strip.places(300, Strip.usual(300)), dark, 100)[5] > 0);   // a dark scene is not black
         for (int i = 0; i < pixels.length; i++) if (i % 48 > 23) pixels[i] = 0xFFFF0000;   // only the right half shows something
         around = Strip.around(LightColors.all(pixels, 48));
         assertEquals(0, around[Strip.AROUND - 3] >> 16 & 0xF0);

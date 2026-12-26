@@ -150,6 +150,32 @@ public class TubeColoursTest {
         assertNull(TubeColours.choose(Collections.emptyMap(), 151_000));
     }
 
+    private static String video(String id, String title, String channel, String length) {
+        return "{\"videoWithContextRenderer\":{\"headline\":{\"runs\":[{\"text\":\"" + title + "\"}]},\"lengthText\":{\"runs\":[{\"text\":\""
+                + length + "\"}]},\"shortBylineText\":{\"runs\":[{\"text\":\"" + channel + "\"}]},\"videoId\":\"" + id + "\"}},";
+    }
+
+    /** Seen in December 2026: a title in another language in the search, and a length that is 4 seconds longer there. */
+    @Test public void aVideoUnderAnotherTitle() {
+        TubeColours.Found found = new TubeColours.Found();
+        found.add(video("aaaaaaaaaa1", "Today's top news", "Senkathir \\u0026 Co", "9:19") + video("aaaaaaaaaa2", "Yesterday", "Senkathir \\u0026 Co", "12:00"),
+                "\u0B87\u0BA9\u0BCD\u0BB1\u0BC8\u0BAF", "Senkathir & Co");
+        assertEquals("aaaaaaaaaa1", found.choose(559_400));
+        assertNull(found.choose(720_000));   // the second answer may be any video of theirs
+        assertNull(found.choose(0));
+        found = new TubeColours.Found();
+        found.add(video("aaaaaaaaaa1", "Something", "Somebody else", "9:19"), "Another thing", "Senkathir");
+        assertNull(found.choose(559_400));
+        found.add(video("aaaaaaaaaa3", "$30 TV", "Linus", "28:44") + video("aaaaaaaaaa4", "$30 TV", "Copy", "28:49"), "$30 TV", "Linus");
+        assertEquals("aaaaaaaaaa3", found.choose(1_720_000));
+        assertNull(found.choose(30_000));   // an advertisement under its title
+    }
+
+    @Test public void beingRefusedSaysNothingAboutAVideo() {
+        assertTrue(TubeColours.isRefusal(429) && TubeColours.isRefusal(503));
+        assertFalse(TubeColours.isRefusal(404) || TubeColours.isRefusal(200));
+    }
+
     /** A line that delivers only a few bytes at a time. */
     private static InputStream slow(String text, int atOnce) {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)) {

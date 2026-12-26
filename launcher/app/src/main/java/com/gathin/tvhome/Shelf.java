@@ -48,7 +48,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -168,8 +170,8 @@ final class Shelf {
     private final Map<String, List<String>> feeds = new ConcurrentHashMap<>();
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private final ExecutorService decoder = Executors.newSingleThreadExecutor();
+    private final ExecutorService network = worker();
+    private final ExecutorService decoder = worker();
     private Map<String, List<Item>> tiles = Collections.emptyMap();   // main thread
     private Set<Item> liked = Collections.emptySet();   // main thread
     /** The YouTube channel a video is from ("UC..."), by the video's id. Main thread. */
@@ -324,6 +326,11 @@ final class Shelf {
         if (ready == null) return bitmap;
         bitmap.recycle();
         return ready;
+    }
+
+    /** One thread. What still comes after close() is left out: Home may have asked for a picture just before it went. */
+    private static ExecutorService worker() {
+        return new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.DiscardPolicy());
     }
 
     void close() {

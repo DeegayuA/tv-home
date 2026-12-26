@@ -110,7 +110,7 @@ helpers=$(tv settings get secure enabled_accessibility_services)
 tv settings delete secure enabled_accessibility_services > /dev/null
 page SetUpActivity 24b-helper-off 1 $settings DPAD_DOWN DPAD_DOWN DPAD_CENTER
 key DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_DOWN DPAD_CENTER; sleep 1; shot 24c-consent
-asks() { tv dumpsys window windows | grep -c "Window{.*$app/${own}SetUpActivity}"; }   # the page, and the question over it
+asks() { tv dumpsys window windows | grep -cE "Window\{.*$app/com.gathin.tvhome.SetUpActivity\}"; }   # the page, and the question over it
 [ "$(asks)" -ge 2 ] || fail "nobody is asked before the helper is switched on"
 key BACK; sleep 1; expect "$app/${own}SetUpActivity" "Back at the question opens nothing"
 key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; shot 24d-agreed
