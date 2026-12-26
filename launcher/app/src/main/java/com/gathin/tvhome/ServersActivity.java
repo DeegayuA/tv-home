@@ -177,6 +177,8 @@ public final class ServersActivity extends RowsActivity {
         String which = getString(R.string.servers_part, first + 1, Math.min(level.entries.size(), first + PART),
                 level.entries.size());
         row(getText(name), R.drawable.ic_films, R.string.servers_open_says, () -> which, () -> {
+            asked++;   // a folder that is still being read must not open under another part
+            loading = null;
             level.at = rowAfter(level.first, first);
             level.first = first;
             show();

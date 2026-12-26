@@ -8,14 +8,13 @@
 # PART TWO presses the arrows on Home faster than a hand can. Then Home has to show the tile that has the focus.
 # PART THREE opens "My films" and its page "Home servers", which has to end its search with the row "Look again".
 #
-# The time, counted for the virtual TV (27, 20 and 10 rows, six tiles on Home): 440 seconds.
+# The time, counted for the virtual TV (27, 20 and 10 rows, six tiles on Home): 436 seconds.
 #   90 looks at the screen of 3.2 s: Android waits a second for a still screen, and needs two to start and to read   288 s
 #   the three pages, opened as try.sh opens them: Home 5.2 s, 1 s for each of 17 keys, 1 s to stand, the picture      39 s
 #   80 commands with keys of 0.3 s, and the 11 quick ones of part two                                                 29 s
 #   the five pages behind rows: until they are in front, a second there, until they are gone                          10 s
 #   part two: Home at its beginning and at its end, two slow presses                                                  12 s
 #   0.8 s after each of the 11 quick commands                                                                          9 s
-#   the row "Starts by itself", which try.sh allows as the README says for a TV without the page for it               4 s
 #   part three: nine looks, twice the five seconds of a search, Home, ten commands with keys                          49 s
 # The 3.2 s are not measured: nobody has run this yet. One row more costs 3.5 s, one with a dialog 7 s.
 
@@ -216,7 +215,7 @@ else surprise "one slow press" "$row" "$large" "Home has no row of tiles to walk
 # About 49 seconds: nine looks, and twice the five seconds of a search.
 screen="My films"; echo "My films | step | what has the focus | its value | what happened" >> "$out/walk.txt"
 rowview() { # the first row of the page "Home servers", as Android names it: another one after each search
-  tv dumpsys activity top | sed -n '/ACTIVITY .*ServersActivity/,$p' | grep -m1 -A1 'app:id/settingsRows}' | tail -1 | grep -o '{[0-9a-f]*'
+  tv dumpsys activity top | sed -n '/ACTIVITY .*ServersActivity/,$p' | grep -m1 -A1 'app:id/settingsRows[ }]' | tail -1 | grep -o '{[0-9a-f]*'
 }
 servers() {
   go_home; see; was=$alive; old=
@@ -237,6 +236,7 @@ servers() {
       surprise "$press" "$row" "$value" "the page does not end its search with the row \"Look again\" (in front: $act)"; return
     fi
     new=$(rowview)
+    [ -n "$new" ] || { surprise "$press" "$row" "$value" "Android does not name the first row, so walk.sh cannot tell whether OK searched again"; return; }
     if [ -n "$old" ] && [ "$new" = "$old" ]; then
       surprise "$press" "$row" "$value" "OK on \"Look again\" did not search again: the row is the one from before"; return
     fi
