@@ -205,7 +205,7 @@ public class HouseActivity extends Activity {
         if (shown != null) {
             arrows = Sites.arrows(this, site);
             pointer.setVisibility(arrows ? View.INVISIBLE : View.VISIBLE);   // not GONE: it keeps its size, which point() needs
-            light = new PageLight(this, null, () -> { });
+            light = new PageLight(this, false, () -> { });
             if (Sites.tellsHold(this)) Toast.makeText(this, R.string.site_hint, Toast.LENGTH_LONG).show();
         }
         web.loadUrl(shown == null ? address(this) : shown.address);

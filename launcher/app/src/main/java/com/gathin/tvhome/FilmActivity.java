@@ -53,7 +53,7 @@ import java.util.Locale;
  * gives by an address (ServersActivity). The TV's player, and every
  * android.media.MediaPlayer there, sends Dolby Digital Plus wrapped for 192 kHz and takes the time from it as if that were
  * 48 kHz: the picture stands still every second (TCL C645). Media3 hands this sound over as streaming apps do. The picture
- * goes straight to the screen, so 4K, HDR and Dolby Vision arrive as they are, and the lights can look at it (PageLight).
+ * goes straight to the screen, so 4K, HDR and Dolby Vision arrive as they are. The lights do not look at it (PageLight says why): they read the file (FilmColours).
  *
  * A film that this TV cannot play here goes back to the page that asked, with RESULT_FIRST_USER, for another player.
  */
@@ -163,7 +163,7 @@ public class FilmActivity extends Activity implements Player.Listener {
         click(R.id.filmSubtitles, () -> choose(R.string.film_subtitles, C.TRACK_TYPE_TEXT, SUBTITLES_KEY));
         click(R.id.filmSound, () -> choose(R.string.film_sound, C.TRACK_TYPE_AUDIO, SOUND_KEY));
         click(R.id.filmBeginning, this::begin);
-        light = new PageLight(this, picture, this::blind);
+        light = new PageLight(this, true, this::blind);
     }
 
     private void click(int id, Runnable action) {
@@ -359,7 +359,6 @@ public class FilmActivity extends Activity implements Player.Listener {
         if (since != 0) watched += now - since;
         since = plays ? now : 0;
         root.setKeepScreenOn(plays);   // paused for long: the screen saver may come
-        light.plays = plays;
         if (shown) showBar();
         compare();
         tell();
@@ -522,7 +521,7 @@ public class FilmActivity extends Activity implements Player.Listener {
 
     // ---- the lights ------------------------------------------------------------------------------
 
-    /** Nobody may look at the picture on this TV. The file can be read, and the player knows where it is in it. */
+    /** Nobody looks at the picture (PageLight says why). The file can be read, and the player knows where it is in it. */
     private void blind() {
         if (film == null) return;   // a film from a media server is no file that could be read beside the player
         if (colours == null) colours = new FilmColours(this, Lights.of(this)::scene, this::tell);

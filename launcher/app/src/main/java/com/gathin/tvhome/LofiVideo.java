@@ -493,7 +493,7 @@ final class LofiVideo extends FrameLayout {
         playing.run();
     }
 
-    /** The lights go with the video. The picture on the screen is copied, so nothing has to be decoded for it. */
+    /** The lights go with the video. One from YouTube is copied from the screen, so nothing has to be decoded for it. */
     private void follow() {
         MediaPlayer clip = player;
         if (clip == null && !ready) return;
@@ -506,26 +506,30 @@ final class LofiVideo extends FrameLayout {
             if (clip == null) light(video, () -> cover(video));
             return;
         }
-        long position = clip == null ? 0 : clip.getCurrentPosition(), began = SystemClock.uptimeMillis();
+        if (clip != null) {   // a film's pictures come from the TV's decoder, and nobody copies those: PageLight says why
+            long position = clip.getCurrentPosition();
+            // ponytail: one picture for the whole film. Read one every few seconds, if the wall should go with the film.
+            light(video, () -> colours(frame(new File(folder, video), position)));
+            return;
+        }
+        long began = SystemClock.uptimeMillis();
         int now = turn, mine = ++looks;
         Bitmap seen = Bitmap.createBitmap(SEEN_WIDTH, SEEN_HEIGHT, Bitmap.Config.ARGB_8888);
         PixelCopy.OnPixelCopyFinishedListener copied = result -> {
             if (turn != now) return;
             if (result == PixelCopy.SUCCESS) {
-                if (clip != null) LofiDream.dim(seen, LofiDream.brightness(settings));   // a page was copied with the veil over it
                 later(() -> colours(seen), found -> {   // the next look only now: on a busy TV they must not queue up
                     tell(found);
                     if (mine != looks) return;   // play was pressed meanwhile: that look goes on, or there would be two of them
                     main.removeCallbacks(follow);
                     main.postDelayed(follow, wall.nextLook(watcher == null ? LOOK_AT_IT_MS : WATCH_IT_MS, began));
                 });
-            } else {   // Some TVs keep the picture to themselves: then one from the file or the cover, only one for each video.
-                light(video, () -> clip == null ? cover(video) : colours(frame(new File(folder, video), position)));
+            } else {   // Some TVs keep the picture to themselves: then the cover, only once for each video.
+                light(video, () -> cover(video));
             }
         };
         try {
-            if (clip == null) PixelCopy.request(window, seen, copied, main);
-            else PixelCopy.request(screen, seen, copied, main);
+            PixelCopy.request(window, seen, copied, main);
         } catch (IllegalArgumentException e) {   // the surface has just gone
             seen.recycle();
         }
