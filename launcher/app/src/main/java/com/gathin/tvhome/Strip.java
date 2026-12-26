@@ -24,6 +24,7 @@ final class Strip {
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
     private static final long FADE_MS = 500L, CUT_MS = 200L, OFTEN_MS = 400L, CALM_MS = 900L, LEAST_MS = 60L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
+    private static final float BEAT_MS = 800;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
     /** The three parts of an LED are not equally strong: so white looks white on the wall. In per
@@ -181,9 +182,13 @@ final class Strip {
     }
 
     private void send() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+        // One step above BACKGROUND. From there on Android lets every wait end up to 40 ms late, to save power: the lights
+        // never kept time, took the TV for busy, and went down from 60 pictures a second to 7.
+        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND + Process.THREAD_PRIORITY_MORE_FAVORABLE);
         Pace pace = new Pace();
         Beat beat = null;
+        float share = 0;   // how much of the music is in the lights: it comes and goes softly, too
+        long before = 0;
         try (DatagramSocket line = new DatagramSocket()) {
             InetAddress to = null;
             String known = null;
@@ -209,13 +214,23 @@ final class Strip {
                 }
                 if (!address.equals(known)) to = InetAddress.getByName(known = address);
                 if (music && beat == null) beat = new Beat();
-                if (!music && beat != null) {
+                boolean heard = beat != null && beat.hears();
+                float step = Math.min(50, began - before) / BEAT_MS;   // before a picture that stood still is a long time ago
+                share = Math.max(0, Math.min(1, share + (music && heard ? step : -step)));
+                before = began;
+                if (!music && beat != null && share == 0) {
                     beat.close();
                     beat = null;
+                    heard = false;
                 }
-                boolean heard = beat != null && beat.hears();
                 moves |= heard;
-                leds = heard ? beat.show(leds, began) : moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
+                int[] calm = heard && share == 1 ? leds : moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
+                if (heard) {
+                    leds = beat.show(leds, began);
+                    for (int i = 0; share < 1 && i < leds.length; i++) leds[i] = mix(calm[i], leds[i], ease(share));
+                } else {
+                    leds = calm;
+                }
                 leds = dimmed(leds, dim);
                 for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
                 for (Box box : others) {

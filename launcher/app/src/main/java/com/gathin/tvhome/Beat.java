@@ -56,7 +56,7 @@ final class Beat {
         } catch (IllegalStateException gone) {
             close();
         }
-        return lit(leds, past, high, now);
+        return lit(leds, past, Math.max(0, Math.min(1, (now - at) / (float) STEP_MS)), high, now);
     }
 
     // ---- plain functions (BeatTest) ---------------------------------------------------------------
@@ -81,11 +81,14 @@ final class Beat {
         return to > from ? (float) Math.sqrt(sum / (to - from)) : 0;
     }
 
-    static int[] lit(int[] leds, float[] past, float high, long ms) {
+    /** @param gone how much of the next step has passed: the light runs on between two of them, and does not jump. */
+    static int[] lit(int[] leds, float[] past, float gone, float high, long ms) {
         int[] out = new int[leds.length];
         for (int i = 0; i < out.length; i++) {
             double away = Math.abs(2.0 * i / out.length - 1);
-            float loud = past[(int) (away * (past.length - 1))];
+            float from = Math.max(0, (float) away * (past.length - 1) - gone);
+            int near = (int) from, far = Math.min(near + 1, past.length - 1);
+            float loud = past[near] + (past[far] - past[near]) * (from - near);
             out[i] = Strip.light(leds[i], 0.25 + 1.05 * loud, i);
             boolean spark = Math.floorMod((i * 31L + ms / 90) * 2654435761L >> 7, 23L) == 0;
             if (spark && high > 0.5f) out[i] = Strip.mix(out[i], Strip.full(leds[i]), high - 0.3f);
