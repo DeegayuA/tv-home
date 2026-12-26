@@ -95,6 +95,7 @@
             <TextView
                 android:id="@+id/filmSubtitles"
                 style="@style/TopButtonBase"
+                android:visibility="gone"
                 android:background="@drawable/input_row_bg"
                 android:paddingEnd="16dp"
                 android:text="@string/film_subtitles" />
@@ -102,6 +103,7 @@
             <TextView
                 android:id="@+id/filmSound"
                 style="@style/TopButtonBase"
+                android:visibility="gone"
                 android:background="@drawable/input_row_bg"
                 android:paddingEnd="16dp"
                 android:text="@string/film_sound" />

@@ -455,7 +455,13 @@ public final class VideosActivity extends Activity {
     private Intent player(Film film, String app) {
         return new Intent(Intent.ACTION_VIEW).setPackage(app)
                 .setDataAndType(film.uri != null ? film.uri : Uri.fromFile(film.file), "video/*")
+                .putExtra("position", place(film))   // VLC goes on there, in ms; our own player has left the film at this place
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Where our own player has left this film, in ms. 0: at its beginning, or never. */
+    private long place(Film film) {
+        return getSharedPreferences("film_places", MODE_PRIVATE).getLong(film.file.getPath(), 0);
     }
 
     /** Plays the film in the first of these players that is on this TV. */
@@ -580,10 +586,10 @@ public final class VideosActivity extends Activity {
         starting = true;   // no pictures of other films in between
         Intent tv = tvPlayer(film), vlc = player(film, VLC), any = player(film, null);
         disk.execute(() -> {
-            boolean plus = dolbyPlus(film.file);
+            boolean first = dolbyPlus(film.file) || place(film) > 0;   // only VLC goes on where the film stopped
             runOnUiThread(() -> {
                 starting = false;
-                if (resumed) play(film, plus ? vlc : tv, plus ? tv : vlc, any);
+                if (resumed) play(film, first ? vlc : tv, first ? tv : vlc, any);
             });
         });
     }

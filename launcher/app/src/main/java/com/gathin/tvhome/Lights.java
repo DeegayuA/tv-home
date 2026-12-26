@@ -415,6 +415,7 @@ final class Lights {
     void page(String now) {
         page = now;
         if (now != null) app(now, now);
+        else if (HomeKeyService.running == null) home(null);   // with the helper, Watching hears what comes to the front
     }
 
     /** A page of this app tries a look: that ends with the page (home), not with the word that its window is there. */

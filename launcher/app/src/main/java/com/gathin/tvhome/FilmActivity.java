@@ -262,10 +262,11 @@ public class FilmActivity extends Activity implements Player.Listener {
         watched = 0;
     }
 
-    /** Another player shall try it. */
+    /** Another player shall try it, from the place that close() remembers. A film that stood still, after standby or the
+     *  screen saver, only closes: else another player would start by itself, with sound. */
     private void cannot() {
-        setResult(RESULT_FIRST_USER);
         close();
+        if (goesOn) setResult(RESULT_FIRST_USER);
         finish();
     }
 
@@ -290,7 +291,10 @@ public class FilmActivity extends Activity implements Player.Listener {
 
     private void jump(long by) {
         long length = length();
-        if (length <= 0 || !player.isCurrentMediaItemSeekable()) return;   // such a film would begin anew
+        if (length <= 0 || !player.isCurrentMediaItemSeekable()) {   // such a film would begin anew
+            showBar();   // the button was heard
+            return;
+        }
         target = Math.max(0, Math.min(length - 1000, where() + by));
         root.removeCallbacks(land);
         root.postDelayed(land, JUMP_MS);
@@ -356,7 +360,8 @@ public class FilmActivity extends Activity implements Player.Listener {
     public void onPlayerError(PlaybackException error) {
         Log.w("FilmActivity", plain ? "with ordinary sound" : "with the sound as it is", error);
         boolean sound = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
-                || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED;
+                || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED;
         if (sound && !plain) plainSound();
         else cannot();
     }
@@ -390,7 +395,9 @@ public class FilmActivity extends Activity implements Player.Listener {
             this.group = group;
             this.index = index;
             format = group.getTrackFormat(index);
-            language = format.language == null ? C.LANGUAGE_UNDETERMINED : format.language;
+            // Forced subtitles (only the foreign parts) are another choice than the full ones in the same language.
+            language = (format.language == null ? C.LANGUAGE_UNDETERMINED : format.language)
+                    + (group.getType() == C.TRACK_TYPE_TEXT && (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? " forced" : "");
         }
     }
 
@@ -407,8 +414,16 @@ public class FilmActivity extends Activity implements Player.Listener {
     @Override
     public void onTracksChanged(Tracks tracks) {
         if (tracks.isEmpty()) return;   // it has not looked yet
+        List<String> sounds = new ArrayList<>(), heard = new ArrayList<>();   // the languages it has, and those this TV can play
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            sounds.add(new Track(group, 0).language);
+            if (group.isSupported(true)) heard.add(new Track(group, 0).language);
+        }
+        String wish = settings.getString(SOUND_KEY, null);
+        // The film's own sound has to play: another language or a commentary is no replacement that nobody is told of.
         if (!tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
-                || tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)) {
+                || !sounds.isEmpty() && !heard.contains(sounds.contains(wish) ? wish : sounds.get(0))) {
             cannot();
             return;
         }
@@ -450,7 +465,12 @@ public class FilmActivity extends Activity implements Player.Listener {
                     settings.edit().putString(key, track == null ? "" : track.language).apply();
                     use(type, track);
                     dialog.dismiss();
-                }).setOnDismissListener(dialog -> leave()).show();
+                }).setOnDismissListener(dialog -> leave())
+                // The film goes on behind the list: its buttons stay its own, or Android gives them to the music of another app.
+                .setOnKeyListener((dialog, code, event) -> (code >= KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                        && code <= KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_MEDIA_PLAY
+                        || code == KeyEvent.KEYCODE_MEDIA_PAUSE) && dispatchKeyEvent(event))
+                .show();
     }
 
     private String name(Format format) {
