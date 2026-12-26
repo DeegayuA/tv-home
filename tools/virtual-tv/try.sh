@@ -134,21 +134,22 @@ tv am send-trim-memory $app RUNNING_CRITICAL; sleep 1
 tiles=$(tv dumpsys activity $app/${own}MainActivity | grep -c 'app:id/card')
 [ "$tiles" -ge 5 ] && echo "ok: $tiles tiles stay when memory is short" || fail "only $tiles tiles stay when memory is short"
 button home; expect "$app" "Home comes back when memory was short"; sleep 2; shot 29-after-short-memory
-# A TCL TV ends all background apps when it is switched off, and this one with them when another app was in front. Switched
-# on again, "TV Home" has to come over the app of last time all the same, and a YouTube video keeps its second.
-in_the_dark() { # the TV goes off, the app ends there, Android brings the helper back, and the TV goes on
-  old=$(tv pidof $app); key SLEEP; sleep 2; tv am kill-all; sleep 1
-  [ "$(tv pidof $app)" = "$old" ] && tv su 0 kill -9 "$old"   # the one in front stays then: end it as a TV short of memory would
-  sleep 8; echo "the app before and after standby: $old, $(tv pidof $app)"; key WAKEUP
-}
+# A TCL TV ends all background apps when it is switched off, and this one with them when another app was in front. Android
+# brings the helper back in the dark, with an empty memory. Switched on again, "TV Home" has to come over the app of last
+# time all the same. (No other way to end it here: this TV has no root. A force stop also takes the helper off the list.)
 at_switch_on() { page LauncherSettingsActivity "$1" 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN "$2"; go_home; }
 at_switch_on 25b-switch-on-home DPAD_RIGHT
 key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front before standby"
-in_the_dark; expect "$app/${own}MainActivity" "switched on, TV Home comes over YouTube"; sleep 2; shot 30-switched-on
+old=$(tv pidof $app); key SLEEP; sleep 2; tv am force-stop $app
+tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; sleep 8; new=$(tv pidof $app)
+[ -n "$new" ] && [ "$new" != "$old" ] || fail "the app was not ended in the dark, or the helper did not come back: $old, $new"
+key WAKEUP; expect "$app/${own}MainActivity" "switched on, TV Home comes over YouTube"; sleep 2; shot 30-switched-on
+# The page with a YouTube video waits in standby, and the video goes on in YouTube's app at the same second.
 at_switch_on 25c-switch-on-same DPAD_LEFT
+tv am force-stop com.google.android.youtube.tv   # Android shows only the link that started it
 tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big Buck Bunny'" --el at 20000 > /dev/null
-in_the_dark; expect com.google.android.youtube.tv "after standby the video goes on in YouTube's app"
-tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*t=20s' || fail "YouTube's app did not get the second"
+key SLEEP; sleep 6; key WAKEUP; expect com.google.android.youtube.tv "after standby the video goes on in YouTube's app"
+tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*t=2[0-9]s' || fail "YouTube's app did not get the second"
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6

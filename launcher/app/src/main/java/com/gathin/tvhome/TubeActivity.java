@@ -74,7 +74,9 @@ public class TubeActivity extends Activity {
         line.setPivotX(0);
         time = findViewById(R.id.tubeTime);
         this.<TextView>findViewById(R.id.tubeTitle).setText(title);
-        video = new LofiVideo(this, getWindow(), Lights.of(this)::scene, () -> { }, this::refused);
+        video = new LofiVideo(this, getWindow(), colours -> {   // not once another app comes: that one has colours of its own
+            if (shown == this) Lights.of(this).scene(colours);
+        }, () -> { }, this::refused);
         ViewGroup root = findViewById(R.id.tubeRoot);
         root.addView(video, 0);
         // A screen reader and Switch Access take OK themselves and need something to press: the page is one button.

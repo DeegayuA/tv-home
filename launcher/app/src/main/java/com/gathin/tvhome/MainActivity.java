@@ -1729,6 +1729,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (reordering) endReorder();
         editing = true;
         editHint.setVisibility(View.VISIBLE);
+        if (!Seasons.stands(season)) showSeason(false);   // a garland would hang behind the hint
         topButtons.setVisibility(View.INVISIBLE);
         glass.setAccent(REORDER_ACCENT);
         focusTile(lastFocused);
@@ -1739,6 +1740,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         editing = false;
         endReorder();
         editHint.setVisibility(View.GONE);
+        showSeason(heroShown);
         topButtons.setVisibility(View.VISIBLE);
         glass.setAccent(festive ? festival.accentColor() : 0);
     }
@@ -2213,7 +2215,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         float y = dockTopInRoot - 40 * density - root.getHeight();
         boolean changed = selectShelf(position);
         if (Seasons.stands(season)) seasonArt.setTranslationY(dockTopInRoot - 21 * density - seasonArt.getLayoutParams().height);
-        if (!heroShown || seasonArt.getAlpha() == 0f) showSeason(true);
+        if (!editing && (!heroShown || seasonArt.getAlpha() == 0f)) showSeason(true);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the

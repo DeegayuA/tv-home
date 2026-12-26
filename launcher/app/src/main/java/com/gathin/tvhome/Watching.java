@@ -70,7 +70,7 @@ final class Watching implements DisplayManager.DisplayListener {
      *  The TV's own home screen does not count: this one comes up behind the dark screen. */
     private String shown = "", before = "";
     /** The same for the next start of this app: a TCL C645 ends all background apps when it is switched off, and Android
-     *  brings the helper back in the dark. */
+     *  brings the helper back in the dark. Written with every new window: at the switch-off it may be too late. */
     private static final String SHOWN_KEY = "front_at_switch_off";
     private String front = "";
     private NowPlaying.Track track;
@@ -188,9 +188,12 @@ final class Watching implements DisplayManager.DisplayListener {
         }
         front = pkg;
         // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
-        if (awake && !pkg.equals(stockHome)) shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
+        if (awake && !pkg.equals(stockHome)) {
+            shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
+            states().edit().putString(SHOWN_KEY, shown).apply();
+        }
         // YouTube's app was opened while the page waited: whoever leaves it does not want the old video again.
-        if (awake && pkg.equals(YOUTUBE) && TubeActivity.waits != null) TubeActivity.waits.finish();
+        if (pkg.equals(YOUTUBE) && TubeActivity.waits != null) TubeActivity.waits.finish();
         listen();
         key();
         if (awake) FilmRules.front(ctx, pkg);
@@ -277,7 +280,6 @@ final class Watching implements DisplayManager.DisplayListener {
             update();
             look();
         } else {
-            states().edit().putString(SHOWN_KEY, shown).apply();
             pictures.stop();
             films.play(null);
             count("", false);
