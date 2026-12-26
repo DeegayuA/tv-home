@@ -24,7 +24,9 @@ public class HomeSettingsActivity extends Activity {
         if (state != null) { left = true; return; }
         try {
             startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
-            Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();
+            // The text comes from the base project and names it, in every language; here the app is TV Home.
+            Toast.makeText(this, getString(R.string.home_settings_help).replace("CleanYourTV", "TV Home"),
+                    Toast.LENGTH_LONG).show();
         } catch (ActivityNotFoundException | SecurityException unavailable) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
             finish();
