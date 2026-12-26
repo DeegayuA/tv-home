@@ -6,12 +6,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.view.KeyEvent;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Websites the owner put on Home as tiles. Each keeps its key ("site1", "site2", …) for good, so its place on Home stays when
@@ -107,8 +109,14 @@ final class Sites {
         HdmiTiles.rename(ctx, key, "");
     }
 
-    /** Asks for the address and the name of a new tile (key null) or of the one to change. {@code then} runs once it is saved. */
-    static void ask(Activity page, String key, Runnable then) {
+    /** The name of a site's tile on Home, as AppAdapter gives it and MainActivity looks for it. */
+    static String tile(String key) {
+        return key + "/page";
+    }
+
+    /** Asks for the address and the name of a new tile (key null) or of the one to change. Once it is saved, {@code then}
+     *  gets its key. The tick of the keyboard on the screen saves too: so nobody has to find the way from the keyboard to OK. */
+    static void ask(Activity page, String key, Consumer<String> then) {
         Site old = key == null ? null : find(page, key);
         EditText address = new EditText(page), name = new EditText(page);
         address.setSingleLine();
@@ -135,16 +143,23 @@ final class Sites {
                 .setPositiveButton(android.R.string.ok, null)   // its work is set below: a wrong address keeps the question open
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
-        ask.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            List<Site> next = with(all(page), key, name.getText().toString(), address.getText().toString());
+        Runnable save = () -> {
+            List<Site> all = all(page);
+            String saved = key == null ? freeKey(all) : key;
+            List<Site> next = with(all, saved, name.getText().toString(), address.getText().toString());
             if (next == null) {
                 Toast.makeText(page, R.string.site_wrong, Toast.LENGTH_LONG).show();
                 return;
             }
             choices(page).edit().putString(KEY, encode(next)).apply();
-            if (key != null) HdmiTiles.rename(page, key, "");   // the name typed here is the name of the tile now
+            HdmiTiles.rename(page, saved, "");   // the name typed here is the name of the tile now
             ask.dismiss();
-            then.run();
+            then.accept(saved);
+        };
+        ask.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> save.run());
+        for (EditText field : new EditText[]{address, name}) field.setOnEditorActionListener((v, action, event) -> {
+            if (event == null || event.getAction() == KeyEvent.ACTION_DOWN) save.run();   // a real key comes twice: down and up
+            return true;
         });
     }
 

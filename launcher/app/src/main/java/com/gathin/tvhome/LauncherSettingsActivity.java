@@ -55,9 +55,11 @@ public final class LauncherSettingsActivity extends RowsActivity {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
             finish();
         });
-        page(R.string.site_add, R.drawable.ic_site, R.string.site_says, R.string.settings_open, () -> Sites.ask(this, null, () -> {
+        page(R.string.site_add, R.drawable.ic_site, R.string.site_says, R.string.settings_open, () -> Sites.ask(this, null, added -> {
+            MainActivity.seeTile(Sites.tile(added));
             changed();   // Home builds its tiles again
             Toast.makeText(this, R.string.site_added, Toast.LENGTH_LONG).show();
+            finish();   // to Home, where the new tile has the focus
         }));
         // Once they are found they have their own button on Home, and one way there is enough.
         if (!Lights.of(this).known()) page(R.string.lights_title, R.drawable.lights_bulb, R.string.settings_lights_says,

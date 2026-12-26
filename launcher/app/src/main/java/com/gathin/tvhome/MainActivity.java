@@ -1193,6 +1193,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         openTelevision();
     }
 
+    /** This tile gets the focus when the tiles are built again: a new one shall be seen, wherever its place is. */
+    static void seeTile(String key) {
+        lastFocusedKey = key;
+    }
+
     /** The first tile gets the focus when the tiles are there again. */
     private void firstTile() {
         grid.scrollToPosition(0);
@@ -4543,7 +4548,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         if (editing) addSettingsMenuRow(rows, popup, 0, R.string.tile_rename, () -> rename(pkg, adapter.labelAt(position)));
         boolean site = Sites.is(pkg);   // a website's tile is no app and no page of this app: it is changed and removed here
-        if (site) addSettingsMenuRow(rows, popup, 0, R.string.site_change, () -> Sites.ask(this, pkg, () -> reloadApps(false)));
+        if (site) addSettingsMenuRow(rows, popup, 0, R.string.site_change, () -> Sites.ask(this, pkg, changed -> reloadApps(false)));
         if (appLibraryEnabled || editing || site) addSettingsMenuRow(rows, popup, 0, R.string.library_remove_shortcut, () -> {
             if (site) Sites.remove(this, pkg);
             else if (!LibraryApps.save(this, pkg, false)) {
@@ -4554,7 +4559,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         if (editing) {
             addSettingsMenuRow(rows, popup, 0, R.string.edit_add_app, () -> openLibrary(true));
-            addSettingsMenuRow(rows, popup, 0, R.string.site_add, () -> Sites.ask(this, null, () -> reloadApps(false)));
+            addSettingsMenuRow(rows, popup, 0, R.string.site_add, () -> Sites.ask(this, null, added -> {
+                seeTile(Sites.tile(added));
+                reloadApps(true);
+            }));
             List<String> removed = removedPages();
             if (!removed.isEmpty()) addSettingsMenuRow(rows, popup, 0, R.string.edit_bring_back, () -> {
                 for (String tile : removed) LibraryApps.save(this, tile, true);

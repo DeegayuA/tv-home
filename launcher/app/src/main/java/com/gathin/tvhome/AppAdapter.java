@@ -331,7 +331,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     null, ctx.getDrawable(R.drawable.ic_films)));
         }
         for (Sites.Site site : Sites.all(ctx)) {
-            fresh.add(new Entry(HdmiTiles.name(ctx, site.key, site.name), new ComponentName(site.key, "page"), null,
+            fresh.add(new Entry(HdmiTiles.name(ctx, site.key, site.name), ComponentName.unflattenFromString(Sites.tile(site.key)), null,
                     ctx.getDrawable(R.drawable.ic_site)));
         }
         Entry usb = removed.contains(HdmiTiles.USB) || !stick ? null
