@@ -6,7 +6,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-/** The screensaver LofiDream at once, from the menu of Home. */
+/** The screensaver LofiDream at once, from its page (SaverSettingsActivity). */
 public class SaverActivity extends Activity {
     /** It is on the screen: Home is in front and nobody presses a button, but the lights are of use. */
     static boolean shown;

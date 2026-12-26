@@ -220,11 +220,15 @@ final class TubeColours {
             return sheet != null && picture % onSheet < sheet.length ? sheet[picture % onSheet] : null;
         }
 
-        /** The colours of a whole sheet. It is read at half its size: enough for colours, and a quarter of the work. The
-         *  smallest pictures (48 x 27) are read as they are. */
+        static boolean half(int width, int height) {
+            return width >= 80 && width % 2 == 0 && height % 2 == 0;
+        }
+
+        /** The colours of a whole sheet. It is read at half its size: enough for colours, and a quarter of the work. Small
+         *  pictures, and those with an odd number of lines (80 x 45), are read as they are: half a line would go to the next. */
         private int[][] read(byte[] jpeg) {
             BitmapFactory.Options options = new BitmapFactory.Options();
-            int by = options.inSampleSize = width < 80 ? 1 : 2;
+            int by = options.inSampleSize = half(width, height) ? 2 : 1;
             Bitmap sheet = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, options);
             List<int[]> out = new ArrayList<>();
             int w = width / by, h = height / by;

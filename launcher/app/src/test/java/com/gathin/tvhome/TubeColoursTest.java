@@ -39,6 +39,12 @@ public class TubeColoursTest {
     }
 
     /** Picture n was taken after n times 1 or 10 seconds, so in the middle between two of them the next one is nearer. */
+    @Test public void onlyWholeLinesAreHalved() {   // else every second picture gets half a line of its neighbour
+        assertTrue(TubeColours.Story.half(160, 90));
+        assertFalse(TubeColours.Story.half(80, 45));
+        assertFalse(TubeColours.Story.half(48, 27));
+    }
+
     @Test public void theNearestPicture() {
         TubeColours.Story trailer = TubeColours.Story.of(TRAILER), episode = TubeColours.Story.of(EPISODE);
         assertEquals(0, trailer.at(0));

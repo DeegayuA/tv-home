@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Home screen settings" (LauncherSettingsActivity): a short name for every row, and one line that says what it does. -->
+<!-- Settings (LauncherSettingsActivity) and Screen saver (SaverSettingsActivity): a short name for every row, and one line that
+     says what it does. -->
 <resources>
     <string name="settings_open">Open</string>
     <string name="settings_edit_says">Move, add, rename and remove what is on Home.</string>
@@ -8,11 +9,37 @@
     <string name="settings_set_up_says">Every step that makes Home and the remote work, and which ones are done.</string>
     <string name="settings_saver">Screen saver</string>
     <string name="settings_saver_start">Start now</string>
-    <string name="settings_saver_says">Shows the screen saver now.</string>
-    <string name="settings_scene">Its picture</string>
-    <string name="settings_scene_says">What the screen saver shows.</string>
-    <string name="settings_sound">Its sound</string>
-    <string name="settings_sound_says">What the screen saver plays.</string>
+    <string name="settings_saver_says">Shows the screen saver now. Any button that has no use there ends it.</string>
+    <string name="settings_scene">Picture</string>
+    <string name="settings_scene_says">Drawn scenes, or videos from YouTube. Left and right change it in the screen saver too.</string>
+    <string name="settings_sound">Sound</string>
+    <string name="settings_sound_says">Videos have their own sound. Drawn scenes have rain, waves or soft music.</string>
+    <string name="saver_brightness">Brightness</string>
+    <string name="saver_brightness_says">Darker than the TV, only in the screen saver. The lights behind the TV get darker with it.</string>
+    <string name="saver_brightness_tv">As the TV</string>
+    <string name="saver_clock_says">In the corner. It moves a little every minute, for the sake of the screen.</string>
+    <string name="saver_clock_weather">With the weather</string>
+    <string name="saver_clock_only">Only the clock</string>
+    <string name="saver_quality">Quality</string>
+    <string name="saver_quality_says">How sharp the videos may be, up to what this TV has. Where the internet is slower than that, they become smaller by themselves.</string>
+    <!-- %1$s is "4K" or "1080p". -->
+    <string name="saver_quality_up_to">Up to %1$s</string>
+    <string name="saver_hdr">Your own films</string>
+    <string name="saver_hdr_says">The TV turns to its full light for a film in HDR. Without HDR such films are left out. Videos from YouTube come without it anyway.</string>
+    <string name="saver_hdr_with">HDR too</string>
+    <string name="saver_hdr_without">Without HDR</string>
+    <string name="saver_data">Data saver</string>
+    <string name="saver_data_says">A 4K video can take 9 GB an hour, 1080p about 2 GB. Drawn scenes need no internet.</string>
+    <string name="saver_data_small">Small videos</string>
+    <string name="saver_data_small_says">480p at most: about half a gigabyte an hour.</string>
+    <string name="saver_data_short">For half an hour</string>
+    <string name="saver_data_short_says">480p at most, and after half an hour a drawn scene, which needs no internet.</string>
+    <string name="saver_change">Another video</string>
+    <string name="saver_change_says">When the next one comes. Up and down change it at any time.</string>
+    <string name="saver_change_minutes">After %1$d minutes</string>
+    <string name="saver_change_end">At its end</string>
+    <string name="saver_when">When it starts</string>
+    <string name="saver_when_says">The TV starts its screen saver by itself after a while. How long that is, and that it is this one, stands in the TV\'s own settings.</string>
     <string name="settings_power">At switch-on</string>
     <string name="settings_power_same_says">The TV shows what it brings up by itself.</string>
     <string name="settings_power_home_says">Home comes up with your apps, the HDMI sockets and a USB stick. The TV tile is selected: OK shows normal TV.</string>
@@ -40,6 +67,7 @@
     <string name="settings_reset">Look of Home</string>
     <string name="settings_reset_value">Reset</string>
     <string name="settings_reset_says">Rows, clock, wallpaper and movements as they were at first.</string>
+    <string name="settings_restart_says">Opens the TV\'s own menu for it. Nothing happens before you choose there.</string>
     <string name="settings_default">Home app</string>
     <string name="settings_default_says">Which app the Home button opens.</string>
     <string name="settings_tv">TV settings</string>

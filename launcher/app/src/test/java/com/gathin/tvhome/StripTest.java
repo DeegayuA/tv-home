@@ -208,6 +208,7 @@ public class StripTest {
         assertArrayEquals(new int[]{100, 90, 60}, Strip.even("100,90,60"));
         assertArrayEquals(new int[]{100, 10, 60}, Strip.even("400,-3, 60"));
         for (String broken : new String[]{null, "", "1,2", "a,b,c"}) assertArrayEquals(Strip.EVEN, Strip.even(broken));
+        assertArrayEquals("the usual ones of before", Strip.EVEN, Strip.even("100,96,79"));
         int[] white = MatchActivity.around(0xFFFFFF);
         try {
             Strip.even = new int[]{100, 50, 20};

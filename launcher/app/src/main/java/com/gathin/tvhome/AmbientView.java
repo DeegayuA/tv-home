@@ -52,6 +52,7 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean looking, running;
     private volatile boolean hidden;
+    private float brightness = 1;
 
     // For the drawing thread only.
     private final int[] textures = new int[3], canvas = new int[1];
@@ -69,6 +70,11 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
     /** One of SCENES (anything else is the first). The old one fades to black, the new one gets ready there. */
     void setScene(String name) {
         scene = Math.max(0, Arrays.asList(SCENES).indexOf(name));
+    }
+
+    /** For the lights only: what darkens the picture lies above it (LofiDream). */
+    void setBrightness(float brightness) {
+        this.brightness = brightness;
     }
 
     void setWeather(float[] sky) {
@@ -119,6 +125,7 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
         try {
             looking = true;
             PixelCopy.request(this, seen, result -> AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                LofiDream.dim(seen, brightness);
                 hidden = result != PixelCopy.SUCCESS && result != PixelCopy.ERROR_SOURCE_NO_DATA;
                 int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(seen) : colours(SCENES[scene], time);
                 main.post(() -> {

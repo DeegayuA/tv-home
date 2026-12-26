@@ -119,7 +119,7 @@ final class Config {
     final boolean dockRow;
     /** Inputs, Wi-Fi and Settings folded into one gear button with a dropdown, like Google TV (config.xml top_menu). */
     final boolean topMenu;
-    /** Direct launcher-settings header action; off by default (launcher_settings_button). */
+    /** The gear opens the page Settings; false: a small menu first (launcher_settings_button). */
     final boolean launcherSettingsButton;
     /** Names under every tile, dimmed until focused (config.xml always_show_names); the dock band grows for them. */
     final boolean alwaysShowNames;

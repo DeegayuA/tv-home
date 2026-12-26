@@ -5,15 +5,22 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -25,24 +32,41 @@ import android.widget.Toast;
 import java.util.Locale;
 
 /**
- * The dashboard of somebody's own Home Assistant, full screen. Its page asks for the account itself, and WebView keeps the
- * login: this app never sees it. The page is made for a finger or a mouse, so the arrow keys move a pointer, OK is the
- * finger (hold it for a long press), and at the edges the page scrolls.
+ * The dashboard of somebody's own Home Assistant, or a website the owner put on Home ({@link Sites}), full screen. A page asks
+ * for its account itself, and WebView keeps the login: this app never sees it. A page is made for a finger or a mouse, so the
+ * arrow keys move a pointer, OK is the finger (hold it for a long press), and at the edges the page scrolls.
  */
 public class HouseActivity extends Activity {
     static final String ADDRESS_KEY = "house_address";
+    /** The extra with the key of the website to show. Without it this is Home Assistant. */
+    static final String SITE = "site";
     /** The pointer's steps in dp: one press, and the longest while the button is held. */
     private static final int STEP = 28, LONGEST = 90;
+    /** After so long without an arrow the pointer of a website goes, so that it does not stand in a video. */
+    private static final long RESTS_MS = 4_000;
 
     private WebView web;
+    private FrameLayout all;
     private View pointer;
     private float x, y;
     private long pressedAt;
     private boolean entered;
+    /** The key of the website, or null: Home Assistant. */
+    private String site;
+    private PageLight light;
+    /** A video of the page that has the whole screen, and the word to the page that it has it no longer. */
+    private View film;
+    private WebChromeClient.CustomViewCallback filmEnds;
+    private final Runnable rest = () -> pointer.animate().alpha(0).setDuration(400);
 
-    /** What somebody typed, as an address: a name or number in the house is http and Home Assistant's own port, a name on the
-     *  internet is https. "": nothing that could be one. */
+    /** What somebody typed for Home Assistant, as an address. */
     static String address(String typed) {
+        return address(typed, ":8123");
+    }
+
+    /** What somebody typed, as an address: a name or number in the house is http and gets this port when it has none (":8123"
+     *  is Home Assistant's own, "" is none), a name on the internet is https. "": nothing that could be one. */
+    static String address(String typed, String port) {
         String text = typed.trim();
         String small = text.toLowerCase(Locale.ROOT);
         if (small.startsWith("http://") || small.startsWith("https://")) return text;
@@ -52,7 +76,7 @@ public class HouseActivity extends Activity {
         int colon = server.indexOf(':');
         String name = (colon < 0 ? server : server.substring(0, colon)).toLowerCase(Locale.ROOT);
         boolean inside = !name.contains(".") || name.endsWith(".local") || name.matches("[\\d.]+");
-        return (inside ? "http://" : "https://") + server + (inside && colon < 0 ? ":8123" : "") + path;
+        return (inside ? "http://" : "https://") + server + (inside && colon < 0 ? port : "") + path;
     }
 
     static String address(Context ctx) {
@@ -68,6 +92,12 @@ public class HouseActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        site = getIntent().getStringExtra(SITE);
+        Sites.Site shown = site == null ? null : Sites.find(this, site);
+        if (site != null && shown == null) {   // its tile was removed in this moment
+            finish();
+            return;
+        }
         try {
             web = new WebView(this);
         } catch (RuntimeException e) {   // a TV without WebView
@@ -79,6 +109,12 @@ public class HouseActivity extends Activity {
         may.setDomStorageEnabled(true);   // the login
         may.setAllowFileAccess(false);
         may.setAllowContentAccess(false);
+        if (shown != null) {
+            setTitle(shown.name);
+            may.setUseWideViewPort(true);   // a page made for a computer keeps its width and is made small enough
+            may.setLoadWithOverviewMode(true);
+            may.setSupportMultipleWindows(true);   // so that a page asks before it opens a window, and gets none
+        }
         web.setBackgroundColor(Color.BLACK);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -88,18 +124,27 @@ public class HouseActivity extends Activity {
 
             /** Back leaves the dashboard, and does not go to the login again. */
             @Override public void onPageFinished(WebView view, String url) {
-                if (entered || url.contains("/auth/")) return;
+                if (entered || site == null && url.contains("/auth/")) return;
                 entered = true;
                 view.clearHistory();
             }
 
+            /** A website that is there stays when one of its links leads nowhere. */
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) leave();
+                if (!request.isForMainFrame()) return;
+                if (site == null || !entered) {
+                    leave();
+                    return;
+                }
+                Toast.makeText(HouseActivity.this, R.string.site_silent, Toast.LENGTH_LONG).show();
+                if (view.canGoBack()) view.goBack();
             }
 
+            /** Nothing is loaded from a server that cannot show who it is. A website only ends when it is that server itself:
+             *  the pictures and advertisements of a page come from many others. */
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
-                leave();
+                if (site == null || !entered && sameServer(error.getUrl(), view.getUrl())) leave();
             }
 
             /** The TV needed the memory. Without this answer Android would end the home screen too. */
@@ -108,7 +153,36 @@ public class HouseActivity extends Activity {
                 return true;
             }
         });
-        FrameLayout all = new FrameLayout(this);
+        if (site != null) web.setWebChromeClient(new WebChromeClient() {
+            /** A video that asks for the whole screen gets it: over the page and under the pointer. */
+            @Override public void onShowCustomView(View view, CustomViewCallback ends) {
+                if (film != null) {
+                    ends.onCustomViewHidden();
+                    return;
+                }
+                film = view;
+                filmEnds = ends;
+                all.addView(view, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT));
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+
+            @Override public void onHideCustomView() {
+                small();
+            }
+
+            /** There is no second window. A link that somebody pressed opens in this one, and what a page opens by itself
+             *  is not shown. */
+            @Override public boolean onCreateWindow(WebView view, boolean dialog, boolean pressed, Message answer) {
+                if (pressed) view.requestFocusNodeHref(new Handler(Looper.getMainLooper(), found -> {
+                    String link = found.getData().getString("url");
+                    if (link != null && (link.startsWith("http://") || link.startsWith("https://"))) view.loadUrl(link);
+                    return true;
+                }).obtainMessage());
+                return false;
+            }
+        });
+        all = new FrameLayout(this);
         all.addView(web);
         int size = dp(22);
         pointer = new View(this);
@@ -121,7 +195,24 @@ public class HouseActivity extends Activity {
         setContentView(all);
         all.post(() -> point(all.getWidth() / 2f, all.getHeight() / 2f));
         web.requestFocus();
-        web.loadUrl(address(this));
+        if (shown != null) light = new PageLight(this, null, () -> { });
+        web.loadUrl(shown == null ? address(this) : shown.address);
+    }
+
+    private static boolean sameServer(String one, String other) {
+        return one == null || other == null
+                || String.valueOf(Uri.parse(one).getHost()).equals(String.valueOf(Uri.parse(other).getHost()));
+    }
+
+    /** The video is a part of its page again. */
+    private void small() {
+        if (film == null) return;
+        WebChromeClient.CustomViewCallback ends = filmEnds;
+        all.removeView(film);
+        film = null;
+        filmEnds = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ends.onCustomViewHidden();
     }
 
     private int dp(int size) {
@@ -129,7 +220,7 @@ public class HouseActivity extends Activity {
     }
 
     private void leave() {
-        Toast.makeText(this, R.string.house_silent, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, site == null ? R.string.house_silent : R.string.site_silent, Toast.LENGTH_LONG).show();
         finish();
     }
 
@@ -138,12 +229,17 @@ public class HouseActivity extends Activity {
         y = Math.max(0, Math.min(web.getHeight() - 1, toY));
         pointer.setTranslationX(x - pointer.getWidth() / 2f);
         pointer.setTranslationY(y - pointer.getHeight() / 2f);
+        if (site == null) return;
+        pointer.removeCallbacks(rest);
+        pointer.animate().cancel();
+        pointer.setAlpha(1);
+        pointer.postDelayed(rest, RESTS_MS);
     }
 
     private void finger(int action) {
         MotionEvent event = MotionEvent.obtain(pressedAt, SystemClock.uptimeMillis(), action, x, y, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        web.dispatchTouchEvent(event);
+        (film != null ? film : web).dispatchTouchEvent(event);
         event.recycle();
     }
 
@@ -183,8 +279,10 @@ public class HouseActivity extends Activity {
                 }
                 return true;
             case KeyEvent.KEYCODE_BACK:
-                if (!down && web.canGoBack()) web.goBack();
-                else if (!down) finish();
+                if (down) return true;
+                if (film != null) small();
+                else if (web.canGoBack()) web.goBack();
+                else finish();
                 return true;
             default:
                 return super.dispatchKeyEvent(event);
@@ -199,6 +297,7 @@ public class HouseActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (light != null) light.stop();
         if (web != null) web.onPause();
     }
 
@@ -206,10 +305,21 @@ public class HouseActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        if (light != null) light.start();
+    }
+
+    /** A website does not go on behind another app, where its video would still be heard. Under the screen saver and while
+     *  the TV sleeps it waits. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (site != null && !HomeKeyService.dreams() && getSystemService(PowerManager.class).isInteractive()) finish();
     }
 
     @Override
     protected void onDestroy() {
+        if (light != null) light.close();
+        if (pointer != null) pointer.removeCallbacks(rest);
         if (web != null) {
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();

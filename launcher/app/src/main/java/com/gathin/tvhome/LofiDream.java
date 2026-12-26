@@ -1,6 +1,10 @@
 package com.gathin.tvhome;
 
 import android.content.SharedPreferences;
+import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.service.dreams.DreamService;
 import android.view.KeyEvent;
 import android.view.View;
@@ -14,7 +18,7 @@ import java.util.Arrays;
 /**
  * Screensaver "Lofi": calm pictures (AmbientView) or lofi videos (LofiVideo) with a small clock, quiet sounds for those
  * who want them (AmbientSound), and the lights behind the TV in the colours of the picture. The remote changes the scene
- * and the sound, and both are remembered. SaverActivity shows the same from the menu of Home.
+ * and the sound, and both are remembered; the rest is chosen on a page of its own (SaverSettingsActivity).
  */
 public class LofiDream extends DreamService {
     /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
@@ -33,6 +37,9 @@ public class LofiDream extends DreamService {
             {R.array.nature_videos}, {R.array.city_videos}, {R.array.drive_videos}, {R.array.ocean_videos},
             {R.array.space_videos}, {R.array.fireplace_videos}, {R.array.cartoon_videos}};
     static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
+    /** How bright the picture is, in percent; and 0: clock and weather, 1: only the clock, 2: neither. */
+    static final String BRIGHTNESS_KEY = "saver_brightness", CLOCK_KEY = "saver_clock";
+    static final int[] BRIGHTNESS = {100, 80, 60, 40, 25};
 
     private Show show;
     private int[] colours;   // of Home, from before
@@ -76,6 +83,22 @@ public class LofiDream extends DreamService {
         return show != null && show.key(event) || super.dispatchKeyEvent(event);
     }
 
+    static float brightness(SharedPreferences settings) {
+        return Math.max(25, Math.min(100, settings.getInt(BRIGHTNESS_KEY, 100))) / 100f;
+    }
+
+    /** The lights see a copy of the picture from below the veil: it gets as dark as the screen. */
+    static void dim(Bitmap seen, float brightness) {
+        if (brightness < 1) new Canvas(seen).drawColor(Color.argb(Math.round(255 * (1 - brightness)), 0, 0, 0));
+    }
+
+    /** The first video of a kind (its id at YouTube), or null for a drawn scene. */
+    static String example(Resources resources, String scene) {
+        int kind = Arrays.asList(SCENES).indexOf(scene) - AmbientView.SCENES.length;
+        if (kind < 0 || scene.equals(ALL)) return null;
+        return resources.getStringArray(VIDEOS[kind % VIDEOS.length][0])[0].split("\\|", 2)[0];
+    }
+
     /** The place after (1) or before (-1) this one; behind the last comes the first. */
     static int next(int place, int by, int count) {
         return Math.floorMod(place + by, count);
@@ -90,6 +113,8 @@ public class LofiDream extends DreamService {
         private static final long QUIET_MS = 1_500L;
         /** With "all": how long each scene stays. Also how often a video that did not play is tried again. */
         private static final int SCENE_MINUTES = 5;
+        /** With the data saver "for half an hour": how long videos play. */
+        private static final int DATA_MINUTES = 30;
         private static final int CLOCK_MOVES_DP = 24;
         /** What stands still in a drawn picture (the moon) wanders by this part of the screen. A video fills the screen to
          *  its edges and changes by itself (LofiVideo). */
@@ -111,7 +136,7 @@ public class LofiDream extends DreamService {
         private LofiVideo video;
         /** The chosen scene (or "all") and sound, and the drawn scene that is shown last, by number. */
         private int scene, sound, lastSound, shown;
-        private int minutes, pressed;
+        private int minutes, pressed, watched;
         /** drawing: AmbientView runs. missing: the videos were chosen, and none plays. */
         private boolean running, drawing, missing;
         private boolean told;
@@ -134,6 +159,12 @@ public class LofiDream extends DreamService {
             picture.setColours(this::tell);
             picture.setScaleX(1 + PICTURE_MOVES);
             picture.setScaleY(1 + PICTURE_MOVES);
+            float brightness = brightness(settings);
+            picture.setBrightness(brightness);
+            View veil = root.findViewById(R.id.lofiVeil);
+            veil.setAlpha(1 - brightness);
+            veil.setVisibility(brightness < 1 ? View.VISIBLE : View.GONE);
+            if (settings.getInt(CLOCK_KEY, 0) == 2) clock.setVisibility(View.GONE);
             sounds = new AmbientSound(root.getContext());
             scene = Math.max(0, Arrays.asList(SCENES).indexOf(settings.getString(SCENE_KEY, "rain")));
             sound = Math.max(0, Arrays.asList(SOUNDS).indexOf(settings.getString(SOUND_KEY, "off")));
@@ -272,6 +303,7 @@ public class LofiDream extends DreamService {
 
         /** A drawn scene stays until a video plays: neither a slow network nor none at all leaves the screen black. */
         private void openVideo() {
+            watched = 0;
             int kind = scene - AmbientView.SCENES.length;
             int[] lists = kind < VIDEOS.length ? VIDEOS[kind]
                     : Arrays.stream(VIDEOS).flatMapToInt(Arrays::stream).distinct().toArray();
@@ -293,6 +325,7 @@ public class LofiDream extends DreamService {
             sounds.stop();
             hidePicture();
             setName();
+            if (video != null) lights.song(video.title());   // another video gets another music effect
         }
 
         private void noVideo() {
@@ -335,7 +368,7 @@ public class LofiDream extends DreamService {
 
         /** Beside the clock, and in the scene. */
         private void showWeather() {
-            Weather.show(weather);
+            if (settings.getInt(CLOCK_KEY, 0) == 0) Weather.show(weather);
             picture.setWeather(Weather.sky(root.getContext()));
         }
 
@@ -382,6 +415,10 @@ public class LofiDream extends DreamService {
             clock.animate().translationX((float) Math.random() * dp).translationY((float) Math.random() * dp).setDuration(2_000L);
             if (drawing) wander();
             showWeather();
+            if (video != null && settings.getInt(LofiVideo.DATA_KEY, 0) == 2 && ++watched >= DATA_MINUTES) {
+                draw();   // until somebody asks for a video again
+                return;
+            }
             boolean all = SCENES[scene].equals(ALL);
             if (!all && !missing || ++minutes % SCENE_MINUTES != 0) return;
             if (all) {

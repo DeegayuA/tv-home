@@ -330,6 +330,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             fresh.add(new Entry(HdmiTiles.name(ctx, FILMS, ctx.getString(R.string.films_tile)), new ComponentName(FILMS, "page"),
                     null, ctx.getDrawable(R.drawable.ic_films)));
         }
+        for (Sites.Site site : Sites.all(ctx)) {
+            fresh.add(new Entry(HdmiTiles.name(ctx, site.key, site.name), new ComponentName(site.key, "page"), null,
+                    ctx.getDrawable(R.drawable.ic_site)));
+        }
         Entry usb = removed.contains(HdmiTiles.USB) || !stick ? null
                 : new Entry(HdmiTiles.name(ctx, HdmiTiles.USB, ctx.getString(R.string.usb_tile)),
                         new ComponentName(HdmiTiles.USB, "page"), null, ctx.getDrawable(R.drawable.ic_input));
@@ -473,7 +477,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         card.setLayoutParams(cardLp);
         View name = v.findViewById(R.id.name);
         ViewGroup.MarginLayoutParams nameLp = (ViewGroup.MarginLayoutParams) name.getLayoutParams();
-        nameLp.width = w;
+        // Wider than the tile, up to its neighbour's name: "YouTube Music" does not fit under one of six.
+        nameLp.width = Math.max(w, Math.min(inner / dockSize - Math.round(4 * density), Math.round(w * 1.16f)));
         nameLp.topMargin = h + Math.round((dockRow ? 7 : 4) * density);
         if (!dockRow) {
             // Compact spacing (COMPACT_ITEM_EXTRA_DP): 4dp item padding and a 20dp name instead of 8dp and 22dp.
@@ -583,6 +588,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         if (e.pkg.equals(FILMS)) {
             ctx.startActivity(new Intent(ctx, VideosActivity.class));
+            return;
+        }
+        if (Sites.is(e.pkg)) {
+            ctx.startActivity(new Intent(ctx, HouseActivity.class).putExtra(HouseActivity.SITE, e.pkg));
             return;
         }
         if (e.pkg.equals(HdmiTiles.USB)) {
@@ -755,7 +764,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     boolean isAppAt(int position) {
         Entry e = position >= 0 && position < items.size() ? items.get(position) : null;
         return e != null && e.inputId == null && !e.pkg.equals(FILMS) && !e.pkg.equals(HdmiTiles.USB)
-                && !e.pkg.equals(ctx.getPackageName());
+                && !Sites.is(e.pkg) && !e.pkg.equals(ctx.getPackageName());
     }
 
     float focusScale() {

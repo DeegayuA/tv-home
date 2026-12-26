@@ -408,6 +408,15 @@ final class Lights {
         show(opened);
     }
 
+    /** The setting that the page in front goes by, when that is a page of this app with a picture of its own: a film or a
+     *  website (PageLight). Else null. */
+    static String page;
+
+    void page(String now) {
+        page = now;
+        if (now != null) app(now, now);
+    }
+
     /** A page of this app tries a look: that ends with the page (home), not with the word that its window is there. */
     boolean tries() {
         return open != null && application.getPackageName().equals(openedBy);
@@ -739,7 +748,7 @@ final class Lights {
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
         // With few looks the colours are on their way from one to the next all the time, instead of waiting and jumping.
-        if (Strip.soft == 0 && (source.equals(HOME) || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
+        if (Strip.soft == 0 && (source.equals(HOME) || page != null || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];

@@ -42,7 +42,7 @@ public final class SetUpActivity extends Activity {
 
     private static final String SAVER = "com.gathin.tvhome.LofiDream", LIGHTS = "com.gathin.tvhome.LightsActivity";
     /** Android's TV settings have this page, but do not say so to other apps. */
-    private static final ComponentName SAVER_PAGE = new ComponentName("com.android.tv.settings",
+    static final ComponentName SAVER_PAGE = new ComponentName("com.android.tv.settings",
             "com.android.tv.settings.device.display.daydream.DaydreamActivity");
 
     /** One line of the page. */

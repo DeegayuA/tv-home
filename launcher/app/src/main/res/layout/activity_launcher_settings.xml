@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Home screen settings" (LauncherSettingsActivity), laid out as the page "Lights": on the left a drawn TV that shows
-     Home as it is chosen, on the right the choices. -->
+<!-- Settings (LauncherSettingsActivity) and Screen saver (SaverSettingsActivity), laid out as the page "Lights": on the left
+     a drawn TV that shows Home or a video as it is chosen, on the right the choices. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/lights_wall">
 
     <TextView
+        android:id="@+id/settingsTitle"
         android:layout_width="400dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="56dp"
@@ -19,7 +20,6 @@
         android:letterSpacing="-0.02"
         android:maxLines="1"
         android:minHeight="46dp"
-        android:text="@string/launcher_settings"
         android:textColor="#FFFFFFFF" />
 
     <TextView
@@ -45,7 +45,16 @@
             android:id="@+id/settingsPreview"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:importantForAccessibility="no" />
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/settingsPicture"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
 
         <ImageView
             android:id="@+id/settingsIcon"

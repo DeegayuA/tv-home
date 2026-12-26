@@ -4,6 +4,12 @@ on:
   push:
     branches: [main, next, check]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Put it on the releases page, once the virtual TV has tried it
+        type: choice
+        options: ["no", beta, version]
+        default: "no"
 
 permissions:
   contents: read
@@ -107,11 +113,11 @@ jobs:
           path: ${{ runner.temp }}/tv-home-play.aab
           if-no-files-found: error
 
-  # Every update of the main branch is a version that people can download.
+  # Only when started by hand: gh workflow run build.yml -f publish=version (or beta).
   release:
     name: Publish it
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'DeegayuA/tv-home'
-    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'DeegayuA/tv-home' && (inputs.publish == 'beta' || inputs.publish == 'version')
+    needs: [build, try]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,8 +130,17 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           mv app-release.apk tv-home.apk
+          before=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          # What is new: the message of every commit since the last version, without the line breaks inside its paragraphs.
+          {
+            echo "## What's new"
+            gh api "repos/$GITHUB_REPOSITORY/compare/$before...$GITHUB_SHA" --jq '.commits[].commit.message | "\n### " + .' |
+              perl -0777 -pe 's/(?<=\S)\n(?![\n#*|-])/ /g'
+            echo
+            echo "**To install:** \`tv-home.apk\` below. [Every line that changed](https://github.com/$GITHUB_REPOSITORY/compare/$before...v$VERSION)"
+          } > notes.md
           gh release create "v$VERSION" tv-home.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "TV Home $VERSION" --generate-notes --prerelease
+            --title "TV Home $VERSION" --notes-file notes.md ${{ inputs.publish == 'beta' && '--prerelease' || '--latest' }}
 
   # Only when started by hand (gh workflow run build.yml): a virtual TV with the same Android as the real one.
   try:
