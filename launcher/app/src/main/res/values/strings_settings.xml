@@ -17,10 +17,10 @@
     <string name="saver_brightness">Brightness</string>
     <string name="saver_brightness_says">Darker than the TV, only in the screen saver. The lights behind the TV get darker with it.</string>
     <string name="saver_brightness_tv">As the TV</string>
-    <string name="saver_lights">Brightness of the lights</string>
+    <string name="saver_lights">Lights</string>
     <string name="saver_lights_says">The lights behind the TV, only in the screen saver: weaker than usual, or stronger. Usual is what the page Lights gives.</string>
     <string name="saver_clock_says">In the corner. It moves a little every minute, for the sake of the screen.</string>
-    <string name="saver_clock_weather">With the weather and the date</string>
+    <string name="saver_clock_weather">Weather and date</string>
     <string name="saver_clock_only">Only the clock</string>
     <string name="saver_quality">Quality</string>
     <string name="saver_quality_says">How sharp the videos may be, up to what this TV has. Where the internet is slower than that, they become smaller by themselves.</string>
@@ -40,7 +40,7 @@
     <string name="saver_change_says">When the next one comes. Up and down change it at any time.</string>
     <string name="saver_change_minutes">After %1$d minutes</string>
     <string name="saver_change_end">At its end</string>
-    <string name="saver_liked">Bookmarked videos</string>
+    <string name="saver_liked">Bookmarks</string>
     <string name="saver_liked_says">Hold OK on a video in the screen saver, and it has a bookmark: every second video is a bookmarked one then. OK here forgets all bookmarks.</string>
     <string name="saver_liked_forgotten">No video has a bookmark now</string>
     <string name="saver_when">In the TV\'s settings</string>

@@ -126,13 +126,13 @@ rows_saver='Start now|page|SaverActivity
 Picture|next
 Sound|next
 Brightness|next
-Brightness of the lights|next
+Lights|next
 Clock|next
 Quality|next
 Your own films|next
 Data saver|next
 Another video|next
-Bookmarked videos|out|OK forgets the bookmarks
+Bookmarks|out|OK forgets the bookmarks
 Starts by itself|next
 In the TV?s settings|out|opens the settings of the TV'
 
