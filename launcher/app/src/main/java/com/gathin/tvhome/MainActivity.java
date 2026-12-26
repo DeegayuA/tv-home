@@ -3202,7 +3202,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelPendingFocusScroll();
         int position = adapter.appCount();
         if (!adapter.isLibraryAt(position)) return;
-        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
+        RecyclerView.ViewHolder holder = laidOut(position);
         if (holder != null) {
             View button = holder.itemView.findViewById(R.id.btnLibrary);
             Rect visible = new Rect();
@@ -3215,7 +3215,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             grid.scrollToPosition(position);
             grid.post(() -> {
                 if (appLibrary != null || !hasWindowFocus()) return;
-                RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
+                RecyclerView.ViewHolder footer = laidOut(adapter.appCount());
                 if (footer != null && adapter.isLibraryAt(adapter.appCount())
                         && footer.itemView.findViewById(R.id.btnLibrary).requestFocus()) libraryFocusPending = false;
             });
@@ -3244,6 +3244,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /**
+     * The view of a tile or of the footer, or null when it is not on the screen. Tiles that were built again a moment
+     * ago are laid out first: until then RecyclerView answers null for every place, also for a tile that stands on the
+     * screen, and the focus waited for a scroll to that tile. The next change of the apps called that wait off, or the
+     * scroll had nowhere to go and never settled, and nothing asked for the focus again. Apps that changed in the
+     * moment in which Home started led there, and Home stood on the screen with no tile in focus.
+     */
+    private RecyclerView.ViewHolder laidOut(int position) {
+        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
+        if (holder != null || !grid.hasPendingAdapterUpdates() || !grid.isLaidOut() || grid.isComputingLayout()) {
+            return holder;
+        }
+        grid.scrollBy(0, 0);   // a scroll by nothing: RecyclerView first does the layout that it owes, at once
+        return grid.findViewHolderForAdapterPosition(position);
+    }
+
     private void focusTile(int position) {
         libraryFocusPending = false;
         cancelPendingFocusScroll();
@@ -3253,7 +3269,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         final int pos = adapter.focusablePosition(Math.max(0, Math.min(position, adapter.appCount() - 1)));
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
+        RecyclerView.ViewHolder vh = laidOut(pos);
         if (vh != null) {
             View card = vh.itemView.findViewById(R.id.card);
             // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
@@ -3265,7 +3281,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!animations) {
             grid.scrollToPosition(pos);
             grid.post(() -> {
-                RecyclerView.ViewHolder h = grid.findViewHolderForAdapterPosition(pos);
+                RecyclerView.ViewHolder h = laidOut(pos);
                 if (h != null) h.itemView.findViewById(R.id.card).requestFocus();
             });
             return;
