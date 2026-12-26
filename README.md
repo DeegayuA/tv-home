@@ -55,11 +55,11 @@ The light on the wall takes the colours of the picture.
 
 ## Every LED has its own colour
 
-A white square runs round the edge of a black screen, and the light runs with it.
+Move over the home screen, and the wall takes the colours of each picture: yellow on one side, red on the other.
 
-<img src="docs/follow.webp" width="880" alt="A TV on a wall in a dark room, shown 2.5 times as fast. A white square runs round the edge of the black screen, and one patch of white light on the wall behind the TV goes round with it, in steps.">
+<img src="docs/home-live.webp" width="880" alt="A TV on a wall in a dim room shows the home screen of TV Home. The selection moves from one suggestion to the next. Each time the light on the wall around the TV changes to the colours at the edge of the new picture: first yellow with red on the left, then blue and violet. The large pictures on the screen are blurred.">
 
-<sub>The same TV in the dark, shown 2.5 times as fast. An older film, in which the light still goes in steps. That is fixed: it now moves along the edge with the picture, [where the app can see the picture](#what-the-lights-can-and-cannot-follow). A new film follows.</sub>
+<sub>The same TV, filmed with a phone at real speed. The large pictures are blurred on purpose: they are covers of films and series, and not ours to show.</sub>
 
 The TV itself does the work: it takes the colours round the edge of the picture, blends them for every LED, and sends them to WLED
 over your home network, up to 60 times a second. If the colours stop coming, for example because the Wi-Fi is gone, the controller shows a soft
@@ -108,6 +108,12 @@ For the real colours of a console you need extra hardware between the console an
 **A light for each thing.** YouTube, games, music and films each have their own. Press <kbd>Info</kbd> twice to switch the light off or on.
 
 <img src="docs/lights-page.webp" width="880" alt="The page Lights: a drawn TV with glowing light around it, and one row for each kind of picture">
+
+**The wall answers while you choose.** Here the brightness goes from 15% up to 100% and back down, and then the selection moves down the rows.
+
+<img src="docs/lights-live.webp" width="880" alt="A TV on a wall shows the page Lights. The row Brightness goes from 15% up to 100% and back down, and the yellow light on the wall around the TV gets stronger and weaker with it. Then other rows are selected: the wall shows a rainbow while Colours and Movement are selected, and a dim red while Games is selected.">
+
+<sub>The same TV, filmed with a phone at real speed.</sub>
 
 ## The lofi screen saver
 
