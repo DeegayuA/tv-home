@@ -1,12 +1,17 @@
 package com.gathin.tvhome;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.AsyncTask;
+import android.provider.Settings;
 import android.view.Display;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
@@ -17,6 +22,13 @@ public final class SaverSettingsActivity extends RowsActivity {
             DATA = {R.string.off, R.string.saver_data_small, R.string.saver_data_short},
             DATA_SAYS = {R.string.saver_data_says, R.string.saver_data_small_says, R.string.saver_data_short_says},
             THREE = {0, 1, 2};
+    /** Minutes without a press before the TV starts its screen saver, and minutes from then until the TV sleeps. */
+    static final int[] STARTS = {2, 5, 10, 15, 30, 60}, LATER = {5, 10, 30, 60, 120, 240, Integer.MAX_VALUE};
+    /** Settings.Secure.SLEEP_TIMEOUT, which the SDK hides. The TV counts it from the last press, not from the start. */
+    private static final String SLEEP = "sleep_timeout";
+
+    /** Whether this app may move the TV's sleep too. Only a computer gives that right, over adb. */
+    private boolean secure;
 
     private Row best;
     private ImageView picture;
@@ -60,8 +72,72 @@ public final class SaverSettingsActivity extends RowsActivity {
                 minutes -> minutes == 0 ? getString(R.string.saver_change_end) : getString(R.string.saver_change_minutes, minutes));
 
         gap = true;
+        secure = checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
+        new Row(R.string.saver_starts, R.drawable.lights_moon, () -> R.string.saver_starts_says,
+                () -> getString(R.string.saver_change_minutes, starts()), by -> {
+                    if (secure || Settings.System.canWrite(this)) times(start(by), later());
+                    else allow();
+                }, null);
+        if (secure) {
+            new Row(R.string.saver_sleep, R.drawable.lights_tv, () -> R.string.saver_sleep_says, this::sleeps,
+                    by -> times(starts(), stepped(LATER, later(), by)), null);
+        }
         page(R.string.saver_when, R.drawable.lights_tv, R.string.saver_when_says, R.string.settings_open,
                 () -> open(new Intent("android.settings.DREAM_SETTINGS"), new Intent().setComponent(SetUpActivity.SAVER_PAGE)));
+    }
+
+    private int starts() {
+        return Math.max(1, Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600_000) / 60_000);
+    }
+
+    /** Minutes from the start of the screen saver to the TV's sleep; Integer.MAX_VALUE when the TV does not sleep by this. */
+    private int later() {
+        int sleep = Settings.Secure.getInt(getContentResolver(), SLEEP, -1);
+        return sleep <= 0 ? Integer.MAX_VALUE : Math.max(1, Math.round(sleep / 60_000f) - starts());
+    }
+
+    private String sleeps() {
+        int later = later();
+        return later == Integer.MAX_VALUE ? getString(R.string.saver_sleep_never)
+                : later >= 120 && later % 60 == 0 ? getString(R.string.saver_sleep_hours, later / 60)
+                : getString(R.string.saver_sleep_minutes, later);
+    }
+
+    /** The next start. Without the right to move the TV's sleep only a start before it: a later one would never show. */
+    private int start(int by) {
+        int sleep = Settings.Secure.getInt(getContentResolver(), SLEEP, -1), next = starts();
+        for (int tries = 0; tries < STARTS.length; tries++) {
+            next = stepped(STARTS, next, by);
+            if (secure || sleep <= 0 || next * 60_000 < sleep) break;
+        }
+        return next;
+    }
+
+    /** Both of the TV's times. Its sleep is counted from the last press too, so it moves along with the start. */
+    private void times(int start, int later) {
+        try {
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, start * 60_000);
+            if (secure) {
+                Settings.Secure.putInt(getContentResolver(), SLEEP, later == Integer.MAX_VALUE ? -1 : (start + later) * 60_000);
+            }
+        } catch (RuntimeException refused) {   // a TV that keeps these times to itself
+            open(new Intent("android.settings.DREAM_SETTINGS"), new Intent().setComponent(SetUpActivity.SAVER_PAGE));
+        }
+    }
+
+    /** Android lets an app change the TV's times only after somebody has switched that on, on the TV's own page. */
+    private void allow() {
+        Toast.makeText(this, R.string.saver_allow, Toast.LENGTH_LONG).show();
+        open(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())),
+                new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS));
+    }
+
+    /** The neighbour of now in the rising numbers, round the ends. now itself need not be one of them. */
+    static int stepped(int[] numbers, int now, int by) {
+        int at = 0;
+        while (at < numbers.length && numbers[at] < now) at++;   // the first that is not smaller
+        if ((at == numbers.length || numbers[at] != now) && by > 0) at--;   // between two: right takes the larger one
+        return numbers[Math.floorMod(at + by, numbers.length)];
     }
 
     /** A row that keeps one of these numbers; the first one until somebody chooses. */

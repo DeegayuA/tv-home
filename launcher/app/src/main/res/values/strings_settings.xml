@@ -38,8 +38,18 @@
     <string name="saver_change_says">When the next one comes. Up and down change it at any time.</string>
     <string name="saver_change_minutes">After %1$d minutes</string>
     <string name="saver_change_end">At its end</string>
-    <string name="saver_when">When it starts</string>
-    <string name="saver_when_says">The TV starts its screen saver by itself after a while. How long that is, and that it is this one, stands in the TV\'s own settings.</string>
+    <string name="saver_when">In the TV\'s settings</string>
+    <string name="saver_when_says">That the TV uses this screen saver, and when the TV goes to sleep, stands in the TV\'s own settings.</string>
+    <!-- The TV's own two times. Android lets an app change the first after somebody allowed it on the TV's page
+         "Modify system settings", the second only with the right that a computer gives (WRITE_SECURE_SETTINGS). -->
+    <string name="saver_starts">Starts by itself</string>
+    <string name="saver_starts_says">After this long without a press on the remote, while nothing plays. A film, YouTube or normal TV keep it away.</string>
+    <string name="saver_allow">Switch TV Home on here, then press Back. After that this time is changed in TV Home.</string>
+    <string name="saver_sleep">Then the TV sleeps</string>
+    <string name="saver_sleep_says">How long the screen saver runs before the TV switches itself off. The TV\'s own energy saving can end it earlier.</string>
+    <string name="saver_sleep_minutes">%1$d minutes later</string>
+    <string name="saver_sleep_hours">%1$d hours later</string>
+    <string name="saver_sleep_never">Never</string>
     <string name="settings_power">At switch-on</string>
     <string name="settings_power_same_says">The TV shows what it brings up by itself.</string>
     <string name="settings_power_home_says">Home comes up with your apps, the HDMI sockets and a USB stick. The TV tile is selected: OK shows normal TV.</string>

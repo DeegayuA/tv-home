@@ -364,6 +364,7 @@ This project has no server, and nothing is sent to its author. The [privacy poli
 | Files | For your own films in the TV's memory. |
 | Location | Only for the name of your Wi-Fi. The app never asks for it. You can allow it in the settings of the TV. |
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
+| Modify system settings | Only for the row "Starts by itself" of the screen saver's page: after how many minutes the TV starts it. Off until you switch it on, on the TV's own page. |
 
 - **YouTube:** the public lists of channels, among them the channels that you watch often, and the title of the YouTube video that
   plays, to find its preview pictures and its channel. The videos of the screen saver, and those after you held Info, play in
@@ -390,6 +391,8 @@ This project has no server, and nothing is sent to its author. The [privacy poli
   those that you tick. This needs WLED 16, a microphone in the controller and a single controller; else the app does it with the
   sound of the TV, as now
 - **Dark bars stay dark** when a subtitle stands in them
+- **When the screen saver starts** can be changed on its own page: after 2 to 60 minutes without a press. Android asks you once
+  to allow that, on the TV's page "Modify system settings"
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 

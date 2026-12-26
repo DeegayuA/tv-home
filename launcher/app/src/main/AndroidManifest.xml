@@ -21,6 +21,10 @@
          list (ServiceRepair). Granted with pm grant by build-and-install when a helper is enabled. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- The row "Starts by itself" of the screen saver's page: how long the TV waits. Android gives this only after
+         somebody switched it on, on the TV's page "Modify system settings", which that row opens. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Only so Hisense's Launch Management can list the launcher (BootListing below); nothing runs at boot. -->
     <!-- "Picture and music" (Beat): how loud the sound of the TV is. Asked for only when somebody chooses it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
