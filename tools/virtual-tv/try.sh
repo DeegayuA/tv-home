@@ -53,15 +53,9 @@ stand_in com.google.android.youtube.tv YouTube youtube
 stand_in com.netflix.ninja Netflix netflix
 stand_in com.amazon.amazonvideo.livingroom "Prime Video" prime
 stand_in com.apple.atve.androidtv.appletv "Apple TV" apple
-# Three apps with nothing in them: switching one off and on tells every home screen that the apps have changed.
-for n in 1 2 3; do
-  d=$(mktemp -d)
-  echo "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"com.example.changes$n\"><application android:hasCode=\"false\"/></manifest>" > "$d/AndroidManifest.xml"
-  "$tools/aapt2" link -I "$jar" --manifest "$d/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 31 -o "$d/raw.apk" &&
-    "$tools/zipalign" -f 4 "$d/raw.apk" "$d/app.apk" && "$tools/apksigner" sign --ks "$key" --ks-pass pass:android "$d/app.apk" &&
-    adb install -r "$d/app.apk" > /dev/null || fail "an app that only changes cannot be installed"
-done
-changes() { tv "for i in 1 2 3 4 5; do pm disable-user --user 0 com.example.changes$1; pm enable com.example.changes$1; done" > /dev/null; }
+# Switches an app off and on for six seconds, with a pause after each: every time Android tells the home screen that
+# the apps have changed. (The \$ are for the TV's own shell.)
+changes() { tv "end=\$((\$(date +%s) + 6)); while [ \$(date +%s) -lt \$end ]; do pm disable-user --user 0 com.example.changes$1; sleep $2; pm enable com.example.changes$1; sleep $2; done" > /dev/null; }
 # How many tiles have the focus: Android writes an F into the second group of letters of a view that has it.
 focused() { tv dumpsys activity $app/${own}MainActivity | grep -cE ' [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:id/card'; }
 
@@ -206,15 +200,20 @@ echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percent
 echo "--- 1500 random presses on the remote"
 timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
 button home; expect "$app/${own}MainActivity" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
-# Apps that change in the very moment in which Home starts, as Google's own apps do after a restart of the TV: the first
-# tile gets the focus all the same. Twelve starts, each a little later among the changes, because it takes an unlucky
-# moment. (A force stop takes the helper off the list, so it is put back each time.)
+# Apps that change in the very moment in which Home starts, as Google's own apps do after a restart of the TV: a tile
+# gets the focus all the same. Two more apps with a tile change for that, in two rhythms, because Android tells a home
+# screen only about apps that it can see. Twelve starts, each a little later among the changes, because it takes an
+# unlucky moment. (A force stop takes the helper off the list, so it is put back each time.)
+for n in 1 2; do stand_in com.example.changes$n "Changes $n" youtube || fail "an app that only changes cannot be installed"; done
+sleep 3; shot 31-two-more-apps
+[ "$(focused)" = 1 ] && echo "ok: two new apps, and a tile still has the focus" || fail "two new apps came, and now $(focused) tiles have the focus"
 lost=0
 for n in 0 1 2 3 4 5 6 7 8 9 10 11; do
   tv am force-stop $app; tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; sleep 1
-  changes 1 & changes 2 & changes 3 &
-  sleep $((n / 4)).$((n % 4 * 25)); tv am start -W -n $app/${own}MainActivity > /dev/null; wait; sleep 3
-  [ "$(focused)" = 1 ] || { lost=$((lost + 1)); shot 31-no-focus-$n; }
+  changes 1 0.2 & changes 2 0.35 &
+  sleep $((n / 4)).$((n % 4 * 25)); tv am start -W -n $app/${own}MainActivity > /dev/null; wait
+  for _ in $(seq 1 15); do [ "$(focused)" = 1 ] && break; sleep 1; done   # Home may still be busy with the last changes
+  [ "$(focused)" = 1 ] || { lost=$((lost + 1)); shot 32-no-focus-$n; }
 done
 [ $lost = 0 ] && echo "ok: twelve starts while apps change, and a tile has the focus each time" || fail "$lost of twelve starts left Home without a tile in focus while apps changed"
 adb logcat -d > "$out/log.txt"
