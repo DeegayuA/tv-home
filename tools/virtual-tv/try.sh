@@ -128,6 +128,12 @@ tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big B
 expect "$app/${own}TubeActivity" "a YouTube video opens on a page of this app"; sleep 6; shot 27-real-picture
 case "$(front)" in *TubeActivity*) key DPAD_RIGHT DPAD_CENTER; sleep 1; shot 28-real-picture-paused; key BACK; sleep 2; front;; esac
 go_home
+# Another app needs memory: Home gives its big picture back but keeps the tiles, or it would stand still when it comes back.
+key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front"
+tv am send-trim-memory $app RUNNING_CRITICAL; sleep 1
+tiles=$(tv dumpsys activity $app/${own}MainActivity | grep -c 'app:id/card')
+[ "$tiles" -ge 5 ] && echo "ok: $tiles tiles stay when memory is short" || fail "only $tiles tiles stay when memory is short"
+button home; expect "$app" "Home comes back when memory was short"; sleep 2; shot 29-after-short-memory
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
@@ -135,6 +141,7 @@ echo "--- 1500 random presses on the remote"
 timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
 button home; expect "$app" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
 adb logcat -d > "$out/log.txt"
-grep -E "FATAL EXCEPTION|ANR in" -A 12 "$out/log.txt" | grep -A 12 -E "$app|FATAL|ANR" | head -40 > "$out/crashes.txt"
-[ -s "$out/crashes.txt" ] && { cat "$out/crashes.txt"; fail "the log shows a crash"; }
+grep -E "FATAL EXCEPTION|ANR in|>>> $app" -A 12 "$out/log.txt" | head -80 > "$out/crashes.txt"; cat "$out/crashes.txt"
+if grep -qE "Process: $app|ANR in $app|>>> $app" "$out/crashes.txt"; then fail "the log shows a crash"
+elif [ -s "$out/crashes.txt" ]; then echo "::warning::another program crashed, not this app"; fi   # Android's own page for the screensaver does
 exit $bad

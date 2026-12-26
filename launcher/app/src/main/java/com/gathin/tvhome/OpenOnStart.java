@@ -43,9 +43,9 @@ final class OpenOnStart {
     }
 
     /** From a home screen, or when the app of last time is just back. A console that woke the TV, or the remote's
-     *  Netflix button, has put its own picture up, and that one stays.
+     *  Netflix button, has put its own picture up, and that one stays, unless Netflix was also the app of last time.
      *  @param front the app in front, "" when none came up yet
-     *  @param before the one when the TV was switched off, or null after a restart
+     *  @param before the one when the TV was switched off; null for Home, and after a restart
      *  @param tvApp the one that shows the HDMI sockets: normal television already, or the console */
     static boolean toTelevision(String front, String before, String tvApp, String self, String stockHome) {
         if (front.isEmpty() || front.equals(self) || front.equals(stockHome)) return true;

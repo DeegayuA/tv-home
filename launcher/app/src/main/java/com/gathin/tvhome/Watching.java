@@ -65,8 +65,8 @@ final class Watching implements DisplayManager.DisplayListener {
     private final Played played = new Played();
     private final Runnable switchedOn;
     private final String tvApp, stockHome;
-    /** The app in front while the screen was on, and what that was when it went off. The TV's own home screen does not
-     *  count: this one comes up behind the dark screen. */
+    /** The app in front while the screen was on, and what that was when it went off; null for Home. The TV's own home
+     *  screen does not count: this one comes up behind the dark screen. */
     private String shown = "", before;
     private String front = "";
     private NowPlaying.Track track;
@@ -133,6 +133,8 @@ final class Watching implements DisplayManager.DisplayListener {
     boolean toTelevision() {
         // The TV brings its last socket back. If that was the console's, and the console is off: no television, a dark picture.
         if (front.equals(tvApp) && input.equals(HdmiTiles.GAMES)) return !HdmiTiles.consoleOn(ctx);
+        // Home was there and is not any more: somebody opens an app, and that has no window yet.
+        if (before == null && front.equals(ctx.getPackageName()) && !MainActivity.inFront) return false;
         return OpenOnStart.toTelevision(front, before, tvApp, ctx.getPackageName(), stockHome);
     }
 
@@ -171,8 +173,8 @@ final class Watching implements DisplayManager.DisplayListener {
             inputAt = -INPUT_MS;
         }
         front = pkg;
-        // TubeActivity ends with the screen, and YouTube's app is below it.
-        if (awake && !pkg.equals(stockHome)) shown = TubeActivity.shown != null ? YOUTUBE : pkg;
+        // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
+        if (awake && !pkg.equals(stockHome)) shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
         listen();
         key();
         if (awake) FilmRules.front(ctx, pkg);

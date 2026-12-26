@@ -45,6 +45,8 @@ public class OpenOnStartTest {
         for (String back : new String[]{"", stock, tv, YOUTUBE}) assertTrue(back, OpenOnStart.toHome(back, YOUTUBE, tv, stock));
         assertFalse(OpenOnStart.toHome(netflix, YOUTUBE, tv, stock));   // the remote's button
         assertFalse(OpenOnStart.toHome(netflix, null, tv, stock));
+        assertTrue(OpenOnStart.toHome(SELF, SELF, tv, stock));     // another page of this app, such as the lights
+        assertFalse(OpenOnStart.toHome(SELF, null, tv, stock));    // Home was there, and what somebody opens has no window yet
     }
 
     @Test public void settingsGoRoundTheirChoices() {
