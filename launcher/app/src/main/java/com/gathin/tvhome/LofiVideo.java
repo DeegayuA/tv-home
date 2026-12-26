@@ -121,6 +121,8 @@ final class LofiVideo extends FrameLayout {
     private int clips, at, way = 1;
     /** Another number for every video that is shown, so that an answer which comes too late is not taken for a new one. */
     private volatile int turn;
+    /** Counts the looks at the picture: only the newest one asks for the next. */
+    private int looks;
     private boolean sound;
     private int[] told;
 
@@ -448,13 +450,14 @@ final class LofiVideo extends FrameLayout {
             return;
         }
         long position = clip == null ? 0 : clip.getCurrentPosition(), began = SystemClock.uptimeMillis();
-        int now = turn;
+        int now = turn, mine = ++looks;
         Bitmap seen = Bitmap.createBitmap(SEEN_WIDTH, SEEN_HEIGHT, Bitmap.Config.ARGB_8888);
         PixelCopy.OnPixelCopyFinishedListener copied = result -> {
             if (turn != now) return;
             if (result == PixelCopy.SUCCESS) {
                 later(() -> colours(seen), found -> {   // the next look only now: on a busy TV they must not queue up
                     tell(found);
+                    if (mine != looks) return;   // play was pressed meanwhile: that look goes on, or there would be two of them
                     main.removeCallbacks(follow);
                     main.postDelayed(follow, wall.nextLook(watcher == null ? LOOK_AT_IT_MS : WATCH_IT_MS, began));
                 });

@@ -37,6 +37,7 @@ final class WallpaperPlayer {
     private final List<File> files;
     private final long interval;
     private final String order;
+    private static final long FADE_MS = 400L;
     private final SharedPreferences preferences;
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
@@ -143,6 +144,8 @@ final class WallpaperPlayer {
     void releaseForMemoryPressure() {
         if (current == null) return;
         image.setImageDrawable(null);
+        image.animate().cancel();
+        image.setAlpha(0f);   // the next one comes softly
         // The renderer may still have a queued frame that references this hardware bitmap. Drop our references and
         // let Android reclaim its native buffer after rendering releases it instead of recycling it mid-frame.
         current = null;
@@ -287,9 +290,10 @@ final class WallpaperPlayer {
     private void show(Bitmap bitmap) {
         Bitmap old = current;
         current = bitmap;
-        // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
-        root.setBackground(null);
         image.setImageBitmap(bitmap);
+        // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
+        if (image.getAlpha() == 1f) root.setBackground(null);
+        else image.animate().alpha(1f).setDuration(FADE_MS).withEndAction(() -> root.setBackground(null)).start();
         if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
     }
 

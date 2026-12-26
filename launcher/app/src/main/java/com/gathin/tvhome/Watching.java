@@ -211,7 +211,7 @@ final class Watching implements DisplayManager.DisplayListener {
         String source = source();
         if (shown != null && !films.found()) pictures.play(shown, lights.wantsPictures(source));
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
-            if (!Lights.HOME.equals(source)) lights.app(source);
+            if (!Lights.HOME.equals(source)) lights.app(source, TubeActivity.shown != null ? YOUTUBE : front);
             else if (!lights.resting()) lights.home(null);   // music behind Home goes on to the next song: no reason to wake
         }
         lights.still(shown != null && !films.found() && pictures.still());

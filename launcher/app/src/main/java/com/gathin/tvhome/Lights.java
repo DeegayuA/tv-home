@@ -132,7 +132,7 @@ final class Lights {
     private final Runnable picture = () -> show(false), here = this::here;
     private boolean waiting;   // for the next here()
     /** What the TV shows now, and the app in front: the screen saver may lie over it. null: Home. */
-    private String source = HOME, open;
+    private String source = HOME, open, openedBy;
     /** Home's colours (warm until its first picture), and those of the video that plays or null. */
     private int[] home = LightColors.rich(new int[3], 3), scene;
     /** Switched on by hand: they shine by day too, until the TV goes to sleep. */
@@ -292,12 +292,14 @@ final class Lights {
     private boolean still;
 
     /** An app or a TV input is in front (TV to FILMS). Only a new one switches dark lights on: not the same one again,
-     *  also when the screen saver over it has ended. */
-    void app(String now) {
+     *  also when the screen saver over it has ended.
+     *  @param by the app itself, as many share one choice */
+    void app(String now, String by) {
         boolean opened = !now.equals(open);
-        // From one video to the next, songs or not, the last colours stay until the new ones are there.
-        if (opened && !(tube(now) && tube(open))) scene = null;
+        // From one video to the next in the same app, songs or not, the last colours stay until the new ones are there.
+        if (!by.equals(openedBy) || opened && !(tube(now) && tube(open))) scene = null;
         source = open = now;
+        openedBy = by;
         resting = false;
         main.removeCallbacks(picture);
         show(opened);

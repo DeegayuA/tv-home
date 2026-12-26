@@ -1534,7 +1534,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!MemoryTrimPolicy.shouldRelease(level, started)) return;
         Drawable up = shelfPicture();
         heroArt.setImageDrawable(null);
-        heroArt.setAlpha(0f);   // the next one comes softly
+        heroArt.animate().cancel();   // a picture that came after onPause may still be on its way
+        heroArt.setAlpha(0f);         // the next one comes softly
         free(up);
         shelfUp = null;
         wallpaperPlayer.releaseForMemoryPressure();

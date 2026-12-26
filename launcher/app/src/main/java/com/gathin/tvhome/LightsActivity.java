@@ -369,7 +369,7 @@ public final class LightsActivity extends Activity {
         lights.preview(selected == move || selected == speed || selected == strong || selected == full ? "picture"
                 : selected == sound || selected == music || selected == game ? "sound" : null,
                 selected == speed ? Strip.Move.RUN : null);   // smoothness needs something that runs
-        lights.app(shown);
+        lights.app(shown, getPackageName());
     }
 
     /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */

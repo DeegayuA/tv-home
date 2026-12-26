@@ -130,7 +130,7 @@ public class EffectsActivity extends Activity {
     private void tell() {
         LightsActivity.Look look = look();
         lights.preview(look == null ? null : look.key, null);
-        lights.app(look == null ? Lights.FILMS : key);
+        lights.app(look == null ? Lights.FILMS : key, getPackageName());
     }
 
     private void save() {
