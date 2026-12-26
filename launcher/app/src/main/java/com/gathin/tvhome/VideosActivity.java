@@ -92,8 +92,10 @@ public final class VideosActivity extends Activity {
     /** The TV's own player shows films through the video chip, so 4K and HDR arrive on the screen as they are. */
     private static final ComponentName TV_PLAYER = new ComponentName("com.tcl.ui_mediaCenter",
             "com.tcl.common.mediaplayer.video.UI.VideoPlayerActivity");
-    private static final String VLC = "org.videolan.vlc";
+    static final String VLC = "org.videolan.vlc";
     private static final int COLUMNS = 4;
+    /** "Add films" and "Home servers" stand before the films. */
+    private static final int TILES = 2;
     private static final int DELETE_REQUEST = 1, PLAY_REQUEST = 2;
     /** The words for FilmRules.ALL, in the same order. */
     private static final int[] RULES = {R.string.videos_rule_keep, R.string.videos_rule_watched, R.string.videos_rule_7,
@@ -302,9 +304,10 @@ public final class VideosActivity extends Activity {
         if (ticks != null) return;   // the screen for adding is up by now; the list is read again after it
         // The newest film is selected first. After that the same one again, or the one that took its place.
         View card = grid.getFocusedChild();
-        int at = card == null ? 1 : grid.getChildAdapterPosition(card);
-        if (card != null && at > 0 && found.contains(films.get(at - 1))) at = found.indexOf(films.get(at - 1)) + 1;
-        int selected = Math.min(at, found.size());
+        int at = card == null ? TILES : grid.getChildAdapterPosition(card);
+        if (card != null && at >= TILES && found.contains(films.get(at - TILES))) at = found.indexOf(films.get(at - TILES)) + TILES;
+        // One of the two tiles stays. Past the last film it is the last one, and "Add films" when none is left.
+        int selected = at < TILES ? at : found.isEmpty() ? 0 : Math.min(at, found.size() + TILES - 1);
 
         films = found;
         if (grid.getAdapter() == null) grid.setAdapter(cards);
@@ -327,9 +330,9 @@ public final class VideosActivity extends Activity {
     private void lookAtNext() {
         if (looking || starting || !resumed) return;
         GridLayoutManager rows = (GridLayoutManager) grid.getLayoutManager();
-        int last = Math.min(rows.findLastVisibleItemPosition(), films.size());
-        for (int at = Math.max(rows.findFirstVisibleItemPosition(), 1); at <= last; at++) {
-            Film film = films.get(at - 1);
+        int last = Math.min(rows.findLastVisibleItemPosition(), films.size() + TILES - 1);
+        for (int at = Math.max(rows.findFirstVisibleItemPosition(), TILES); at <= last; at++) {
+            Film film = films.get(at - TILES);
             if (looks.get(film) != null) continue;
             looking = true;
             pictures.execute(() -> {
@@ -338,7 +341,7 @@ public final class VideosActivity extends Activity {
                     looking = false;
                     looks.put(film, look);
                     int now = films.indexOf(film);
-                    if (now >= 0) cards.notifyItemChanged(now + 1);
+                    if (now >= 0) cards.notifyItemChanged(now + TILES);
                     lookAtNext();
                 });
             });
@@ -453,15 +456,24 @@ public final class VideosActivity extends Activity {
     /** VLC needs a task of its own: in ours it opens its player twice, and the two end each other.
      *  @param app a player, or null for any. */
     private Intent player(Film film, String app) {
-        return new Intent(Intent.ACTION_VIEW).setPackage(app)
-                .setDataAndType(film.uri != null ? film.uri : Uri.fromFile(film.file), "video/*")
-                .putExtra("position", place(film))   // VLC goes on there, in ms; our own player has left the film at this place
+        return player(film.uri != null ? film.uri : Uri.fromFile(film.file), app, place(film));
+    }
+
+    /** The same for any address, also that of a film on a media server (ServersActivity). */
+    static Intent player(Uri film, String app, long place) {
+        return new Intent(Intent.ACTION_VIEW).setPackage(app).setDataAndType(film, "video/*")
+                .putExtra("position", place)   // VLC goes on there, in ms; our own player has left the film at this place
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
     /** Where our own player has left this film, in ms. 0: at its beginning, or never. */
     private long place(Film film) {
-        return getSharedPreferences("film_places", MODE_PRIVATE).getLong(film.file.getPath(), 0);
+        return place(this, film.file.getPath());
+    }
+
+    /** @param key the path of a file, or the address of a film on a media server: what FilmActivity keeps it under */
+    static long place(android.content.Context context, String key) {
+        return context.getSharedPreferences("film_places", MODE_PRIVATE).getLong(key, 0);
     }
 
     /** Plays the film in the first of these players that is on this TV. */
@@ -814,7 +826,7 @@ public final class VideosActivity extends Activity {
         }
     }
 
-    /** "Add films", then the films. */
+    /** "Add films" and "Home servers", then the films. */
     private final class FilmCards extends RecyclerView.Adapter<Card> {
         private final int growMs;
 
@@ -824,11 +836,11 @@ public final class VideosActivity extends Activity {
         }
 
         @Override public int getItemCount() {
-            return films.size() + 1;
+            return films.size() + TILES;
         }
 
         @Override public long getItemId(int position) {
-            return position == 0 ? 0 : films.get(position - 1).id.getMostSignificantBits();
+            return position < TILES ? position : films.get(position - TILES).id.getMostSignificantBits();
         }
 
         @NonNull @Override public Card onCreateViewHolder(@NonNull ViewGroup parent, int type) {
@@ -836,19 +848,22 @@ public final class VideosActivity extends Activity {
         }
 
         @Override public void onBindViewHolder(@NonNull Card card, int position) {
-            Film film = position == 0 ? null : films.get(position - 1);
+            Film film = position < TILES ? null : films.get(position - TILES);
+            boolean add = position == 0;
             Look look = film == null ? null : looks.get(film);
             if (look == null) look = new Look();
-            card.icon.setImageResource(film == null ? R.drawable.ic_video_add : R.drawable.ic_play);
+            card.icon.setImageResource(film != null ? R.drawable.ic_play : add ? R.drawable.ic_video_add : R.drawable.ic_house);
             card.picture.setImageBitmap(look.picture);
-            card.name.setText(film == null ? getString(R.string.videos_add) : film.title());
-            card.note.setText(film == null ? getString(R.string.videos_add_note) : note(film, look.length));
+            card.name.setText(film != null ? film.title() : getString(add ? R.string.videos_add : R.string.servers_title));
+            card.note.setText(film != null ? note(film, look.length)
+                    : getString(add ? R.string.videos_add_note : R.string.servers_note));
             for (int i = 0; i < card.badges.getChildCount(); i++) {
                 TextView badge = (TextView) card.badges.getChildAt(i);
                 badge.setVisibility(i < look.badges.size() ? View.VISIBLE : View.GONE);
                 if (i < look.badges.size()) badge.setText(look.badges.get(i));
             }
-            card.itemView.setOnClickListener(film == null ? v -> openAdd() : v -> playBest(film));
+            card.itemView.setOnClickListener(film != null ? v -> playBest(film) : add ? v -> openAdd()
+                    : v -> startActivity(new Intent(VideosActivity.this, ServersActivity.class)));
             card.itemView.setOnLongClickListener(film == null ? null : v -> {
                 showChoices(film);
                 return true;

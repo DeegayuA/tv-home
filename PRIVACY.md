@@ -53,6 +53,10 @@ encrypted.
   the TV.
 - **Websites on Home:** if you add a website as a tile, the TV loads it from its own server when you open it, as a browser
   does. That server sees what any website sees. Its logins and cookies are kept by Android's browser component on the TV.
+- **Media servers at home:** while the page "Home servers" is open, the TV asks the home network which media servers (DLNA)
+  are there, and reads the folders of the one that you open. This connection is not encrypted and does not leave your home
+  network. Which folders you opened is not kept. Where you stopped a film is kept on the TV, under the address of that film,
+  until you have watched it to its end.
 
 ## How long it is kept, and how to delete it
 

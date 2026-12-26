@@ -377,6 +377,8 @@ screen saver.
 - **In your own network:** the lights, and your Home Assistant when you give its address
 - **A website that you put on Home** (from the next version on): the TV loads it from its own server when you open its tile, as a
   browser does
+- **Media servers at home** (from the next version on): the app asks the home network for media servers only while the page
+  "Home servers" is open, and speaks only to the server that you open
 
 </details>
 
@@ -398,6 +400,9 @@ screen saver.
 - **Your songs in the screen saver.** Choose "Your songs", and the screen saver plays the songs that were played in YouTube on
   this TV, in any order and each with its own sound. TV Home is not signed in to YouTube: it cannot read your lists there,
   advertisements can come, and some songs play only in YouTube's own app
+- **Films from a NAS or a computer at home.** "My films" finds the media servers in your home network that speak DLNA, and plays
+  their films in its own player. Plex and Jellyfin need their DLNA switch on, and folders with a password, such as Windows shares,
+  are not read
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 
