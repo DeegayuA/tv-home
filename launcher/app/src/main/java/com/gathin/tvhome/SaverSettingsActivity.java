@@ -23,9 +23,12 @@ public final class SaverSettingsActivity extends RowsActivity {
             DATA_SAYS = {R.string.saver_data_says, R.string.saver_data_small_says, R.string.saver_data_short_says},
             THREE = {0, 1, 2};
     /** Minutes without a press before the TV starts its screen saver, and minutes from then until the TV sleeps. */
-    static final int[] STARTS = {2, 5, 10, 15, 30, 60}, LATER = {5, 10, 30, 60, 120, 240, Integer.MAX_VALUE};
+    /** Minutes. Integer.MAX_VALUE: never. */
+    static final int[] STARTS = {2, 5, 10, 15, 30, 60, Integer.MAX_VALUE}, LATER = {5, 10, 30, 60, 120, 240, Integer.MAX_VALUE};
     /** Settings.Secure.SLEEP_TIMEOUT, which the SDK hides. The TV counts it from the last press, not from the start. */
     private static final String SLEEP = "sleep_timeout";
+    /** No TV offers a longer time than a day: what is above it means never. */
+    private static final int DAY_MS = 24 * 60 * 60_000;
 
     /** Whether this app may move the TV's sleep too. Only a computer gives that right, over adb. */
     private boolean secure;
@@ -83,7 +86,8 @@ public final class SaverSettingsActivity extends RowsActivity {
         gap = true;
         secure = checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
         new Row(R.string.saver_starts, R.drawable.lights_moon, () -> R.string.saver_starts_says,
-                () -> getString(R.string.saver_change_minutes, starts()), by -> {
+                () -> starts() == Integer.MAX_VALUE ? getString(R.string.saver_sleep_never)
+                        : getString(R.string.saver_change_minutes, starts()), by -> {
                     if (secure || Settings.System.canWrite(this)) times(start(by), later());
                     else allow();
                 }, null);
@@ -96,13 +100,23 @@ public final class SaverSettingsActivity extends RowsActivity {
     }
 
     private int starts() {
-        return Math.max(1, Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600_000) / 60_000);
+        return minutes(Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600_000));
+    }
+
+    /** The TV's time in minutes. "Never" is the largest number there: Integer.MAX_VALUE. (SaverSettingsActivityTest) */
+    static int minutes(int millis) {
+        return millis > DAY_MS ? Integer.MAX_VALUE : Math.max(1, millis / 60_000);
+    }
+
+    /** And back, for the TV. */
+    static int millis(int minutes) {
+        return minutes > DAY_MS / 60_000 ? Integer.MAX_VALUE : minutes * 60_000;
     }
 
     /** Minutes from the start of the screen saver to the TV's sleep; Integer.MAX_VALUE when the TV does not sleep by this. */
     private int later() {
         int sleep = Settings.Secure.getInt(getContentResolver(), SLEEP, -1);
-        return sleep <= 0 ? Integer.MAX_VALUE : Math.max(1, Math.round(sleep / 60_000f) - starts());
+        return sleep <= 0 || starts() == Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(1, Math.round(sleep / 60_000f) - starts());
     }
 
     private String sleeps() {
@@ -117,7 +131,7 @@ public final class SaverSettingsActivity extends RowsActivity {
         int sleep = Settings.Secure.getInt(getContentResolver(), SLEEP, -1), next = starts();
         for (int tries = 0; tries < STARTS.length; tries++) {
             next = stepped(STARTS, next, by);
-            if (secure || sleep <= 0 || next * 60_000 < sleep) break;
+            if (secure || sleep <= 0 || next == Integer.MAX_VALUE || next * 60_000 < sleep) break;
         }
         return next;
     }
@@ -125,9 +139,10 @@ public final class SaverSettingsActivity extends RowsActivity {
     /** Both of the TV's times. Its sleep is counted from the last press too, so it moves along with the start. */
     private void times(int start, int later) {
         try {
-            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, start * 60_000);
-            if (secure) {
-                Settings.Secure.putInt(getContentResolver(), SLEEP, later == Integer.MAX_VALUE ? -1 : (start + later) * 60_000);
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, millis(start));
+            if (secure) {   // without a screen saver the TV's sleep stays as it is
+                if (later == Integer.MAX_VALUE) Settings.Secure.putInt(getContentResolver(), SLEEP, -1);
+                else if (start != Integer.MAX_VALUE) Settings.Secure.putInt(getContentResolver(), SLEEP, (start + later) * 60_000);
             }
         } catch (RuntimeException refused) {   // a TV that keeps these times to itself
             open(new Intent("android.settings.DREAM_SETTINGS"), new Intent().setComponent(SetUpActivity.SAVER_PAGE));
