@@ -64,7 +64,7 @@ final class Watching implements DisplayManager.DisplayListener {
         }
     };
     private final Played played = new Played();
-    private final Runnable switchedOn;
+    private final Runnable switchedOn, switchedOff;
     private final String tvApp, stockHome;
     /** The app in front while the screen was on, and what that was when it went off: null for Home, "" when nobody knows.
      *  The TV's own home screen does not count: this one comes up behind the dark screen. */
@@ -77,12 +77,13 @@ final class Watching implements DisplayManager.DisplayListener {
     private boolean dreaming, awake = true, listening;
 
     /** @param tvApp config.xml live_tv_package: the app that shows HDMI when somebody uses the TV's own Source button
-     *  @param switchedOn runs when the screen comes on again */
-    Watching(AccessibilityService ctx, String tvApp, String stockHome, Runnable switchedOn) {
+     *  @param switchedOn runs when the screen comes on again, and switchedOff when it goes off or was off already */
+    Watching(AccessibilityService ctx, String tvApp, String stockHome, Runnable switchedOn, Runnable switchedOff) {
         this.ctx = ctx;
         this.tvApp = tvApp;
         this.stockHome = stockHome;
         this.switchedOn = switchedOn;
+        this.switchedOff = switchedOff;
         if (inputApp.isEmpty()) inputApp = tvApp;
         lights = Lights.of(ctx);
         pictures = new TubeColours(ctx, lights::scene, this::update);
@@ -100,6 +101,7 @@ final class Watching implements DisplayManager.DisplayListener {
         int boot = OpenOnStart.boot(ctx);
         if (!awake) {
             shown = last;
+            switchedOff.run();
         } else if (last != null && !last.equals(ctx.getPackageName()) && states().getInt(SHOWN_BOOT_KEY, boot) == boot) {
             // An update has ended the helper under an app. The window of that app is there already and does not come again:
             // without this the lights would stand still. Not after a restart of the TV, and Home comes by itself.
@@ -175,6 +177,22 @@ final class Watching implements DisplayManager.DisplayListener {
         return pkg.equals(before);
     }
 
+    /** The console's socket was in front when the TV was switched off. */
+    boolean console() {
+        return tvApp.equals(shown) && input.equals(HdmiTiles.GAMES);
+    }
+
+    /** Home stands behind the dark screen: what is over it at switch-on, somebody has opened. */
+    void homeWaits() {
+        if (!awake) shows(null);
+    }
+
+    private void shows(String pkg) {
+        shown = pkg;
+        states().edit().putString(SHOWN_KEY, pkg).putString(INPUT_KEY, input)
+                .putInt(SHOWN_BOOT_KEY, OpenOnStart.boot(ctx)).apply();
+    }
+
     private SharedPreferences states() {
         return ctx.getSharedPreferences(OpenOnStart.BOOT_PREFS, Context.MODE_PRIVATE);
     }
@@ -207,9 +225,7 @@ final class Watching implements DisplayManager.DisplayListener {
         front = pkg;
         // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
         if (awake && !pkg.equals(stockHome)) {
-            shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
-            states().edit().putString(SHOWN_KEY, shown).putString(INPUT_KEY, input)
-                    .putInt(SHOWN_BOOT_KEY, OpenOnStart.boot(ctx)).apply();
+            shows(TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg);
         }
         // YouTube's app was opened while the page waited: whoever leaves it does not want the old video again.
         if (pkg.equals(YOUTUBE) && TubeActivity.waits != null) TubeActivity.waits.finish();
@@ -303,6 +319,7 @@ final class Watching implements DisplayManager.DisplayListener {
             pictures.stop();
             films.play(null);
             count("", false);
+            switchedOff.run();
         }
     }
 

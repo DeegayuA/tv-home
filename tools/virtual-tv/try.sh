@@ -12,6 +12,7 @@ tv() { timeout 60 adb shell "$@" </dev/null | tr -d '\r'; }   # never waits for 
 shot() { timeout 60 adb exec-out screencap -p > "$out/$1.png"; echo "picture $1"; }
 key() { for k in "$@"; do tv input keyevent "$k"; sleep 0.7; done; }
 front() { tv dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
+top() { tv dumpsys activity activities | grep -m1 -E 'Hist +#'; }   # also behind a dark screen
 ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }   # the clock of GitHub's computers jumps, this one does not
 expect() { # package, what it proves: waits up to six seconds
   t=$(ms)
@@ -143,12 +144,23 @@ key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front befor
 old=$(tv pidof $app); key SLEEP; sleep 2; tv am force-stop $app
 tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; sleep 8; new=$(tv pidof $app)
 [ -n "$new" ] && [ "$new" != "$old" ] || fail "the app was not ended in the dark, or the helper did not come back: $old, $new"
-key WAKEUP; expect "$app/${own}MainActivity" "switched on, TV Home comes over YouTube"; sleep 2; shot 30-switched-on
-# The same with the page of a YouTube video in front: it must not open YouTube's app over Home.
+waits() {   # TV Home stands behind the dark screen already, and has not lit it
+  [ "$(awake)" = mWakefulness=Asleep ] || fail "the TV does not stay off: $(awake)"
+  top | grep -q "$app/${own}MainActivity" && echo "ok: TV Home waits behind the dark screen" || fail "behind the dark screen waits: $(top)"
+}
+waits; key WAKEUP; expect "$app/${own}MainActivity" "switched on, TV Home is there and not YouTube"
+[ $(($(ms) - t)) -lt 800 ] || fail "TV Home came late at switch-on"
+sleep 2; shot 30-switched-on
+# Off and on at once, with the page of a YouTube video in front: it must not open YouTube's app over Home.
 video() { tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big Buck Bunny'" --el at 20000 > /dev/null; }
 tv am force-stop com.google.android.youtube.tv; video; key SLEEP; sleep 2; key WAKEUP; sleep 4
 [ -z "$(tv pidof com.google.android.youtube.tv)" ] || fail "at switch-on the video's page opens YouTube, although TV Home was chosen"
 expect "$app/${own}MainActivity" "switched on, TV Home comes instead of the video's page"
+# After some seconds in the dark Home waits there, and not the page. What a button of the remote opens on the sleeping TV
+# stays in front, also the app of last time.
+key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front once more"; video; key SLEEP; sleep 6; waits
+tv am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p com.google.android.youtube.tv > /dev/null
+key WAKEUP; sleep 6; expect com.google.android.youtube.tv "switched on with YouTube's button, YouTube stays"
 # The page with a YouTube video waits in standby, and the video goes on in YouTube's app at the same second.
 at_switch_on 25c-switch-on-same DPAD_LEFT
 tv am force-stop com.google.android.youtube.tv   # Android shows only the link that started it

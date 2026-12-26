@@ -1299,14 +1299,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             snow.snow(45, 9000);
         }
-        if (festive && lamp != null) {
-            lamp.start();
-            LocalDate today = LocalDate.now();
-            if (!snows && !reducedMotion && !today.equals(lastPetalShower)) {
-                lastPetalShower = today;
-                handler.postDelayed(this::playPetalShower, 450);
-            }
-        } else if (!snows && !season.isEmpty() && !reducedMotion && !LocalDate.now().equals(lastPetalShower)) {
+        boolean lit = festive && lamp != null;
+        if (lit) lamp.start();
+        if ((lit || !season.isEmpty()) && !snows && !reducedMotion && !LocalDate.now().equals(lastPetalShower)
+                && getSystemService(PowerManager.class).isInteractive()) {   // nobody sees it behind the dark screen
             lastPetalShower = LocalDate.now();
             handler.postDelayed(this::playPetalShower, 450);
         }
@@ -1512,6 +1508,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(clockCheck);
         stopped = true;
         slept = !getSystemService(PowerManager.class).isInteractive();
+        if (slept) HomeKeyService.homeWaits();
         tileRefresh.onStop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
@@ -2394,6 +2391,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Shelf.Item item = shelfItems.get(shelfIndex);
         if (item.equals(shelfUp)) {   // back from an app: it is still there
             fadeHeroArt(heroArtAlpha);
+            tellLights(null);   // it may have come up behind the dark screen, where the lights do not look
             scheduleShelf();
             return;
         }

@@ -282,7 +282,8 @@ public class HomeKeyService extends AccessibilityService {
         }
         // home_key_service.xml subscribes to no events: ask for window changes, for Watching and the redirects.
         AccessibilityServiceInfo info = getServiceInfo();
-        if (watching == null) watching = new Watching(this, config.liveTvPackage, stockHomePackage, () -> televisionIn(TV_AFTER_WAKE_MS));
+        if (watching == null) watching = new Watching(this, config.liveTvPackage, stockHomePackage, () -> televisionIn(TV_AFTER_WAKE_MS),
+                () -> handler.postDelayed(inTheDark, DARK_MS));
         SharedPreferences boots = getSharedPreferences("boot", MODE_PRIVATE);
         int boot = OpenOnStart.boot(this);
         if (firstBindAfterBoot(boot, boots.getInt("tv_boot", -1), SystemClock.elapsedRealtime())) {
@@ -580,6 +581,23 @@ public class HomeKeyService extends AccessibilityService {
         if (SystemClock.elapsedRealtime() < homeUntil) this.handler.postDelayed(this.home, LOOK_AGAIN_MS);
     };
 
+    /** Switched off: Home goes up behind the dark screen, to be there at once at switch-on, where it would come 2 s later
+     *  over the app of last time. Not before the TV has ended the other apps, and not while it plays music with a dark
+     *  picture. The console's picture stays on top: the console may wake the TV. */
+    private static final long DARK_MS = 3000;
+    private final Runnable inTheDark = () -> {
+        if (running != this || !OpenOnStart.home(this) || getSystemService(PowerManager.class).isInteractive()
+                || watching.console()) return;
+        openHome();
+        // After Home: YouTube's app is below this page, and would light the screen when it comes to the front.
+        if (TubeActivity.waits != null) TubeActivity.waits.finish();
+    };
+
+    /** Home stands behind the dark screen now (MainActivity.onStop). */
+    static void homeWaits() {
+        if (running != null && running.watching != null && OpenOnStart.home(running)) running.watching.homeWaits();
+    }
+
     /** The buttons for YouTube, Netflix and other apps on the remotes of Google TV. */
     static boolean opensAnApp(int key) {
         return key >= KeyEvent.KEYCODE_BUTTON_1 && key <= KeyEvent.KEYCODE_BUTTON_16;
@@ -587,12 +605,13 @@ public class HomeKeyService extends AccessibilityService {
 
     private void televisionIn(long ms) {
         onAt = SystemClock.elapsedRealtime();
+        handler.removeCallbacks(inTheDark);
         stay();
         if (onAt - appAt < ms) return;   // such a button has switched the TV on: it comes before the display says so
         if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
         if (!OpenOnStart.home(this)) return;
         homeUntil = SystemClock.elapsedRealtime() + 3 * ms;
-        handler.postDelayed(home, ms);
+        handler.postDelayed(home, watching.console() ? 2 * ms : ms);   // the TV needs up to 2.4 s to see that the console is on
     }
 
     private void stay() {
