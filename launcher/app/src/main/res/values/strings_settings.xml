@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Home screen settings" (LauncherSettingsActivity): a short name for every row, and one line that says what it does. -->
+<resources>
+    <string name="settings_open">Open</string>
+    <string name="settings_edit_says">Move, add, rename and remove what is on Home.</string>
+    <string name="settings_lights_says">The lights behind the TV: colours, brightness and movement.</string>
+    <string name="settings_set_up">Set up this TV</string>
+    <string name="settings_set_up_says">Every step that makes Home and the remote work, and which ones are done.</string>
+    <string name="settings_saver">Screen saver</string>
+    <string name="settings_saver_start">Start now</string>
+    <string name="settings_saver_says">Shows the screen saver now.</string>
+    <string name="settings_scene">Its picture</string>
+    <string name="settings_scene_says">What the screen saver shows.</string>
+    <string name="settings_sound">Its sound</string>
+    <string name="settings_sound_says">What the screen saver plays.</string>
+    <string name="settings_power">At switch-on</string>
+    <string name="settings_power_same_says">The TV shows what it brings up by itself.</string>
+    <string name="settings_power_home_says">Home comes up with your apps, the HDMI sockets and a USB stick. The TV tile is selected: OK shows normal TV.</string>
+    <string name="settings_power_tv_says">The TV goes straight to normal television.</string>
+    <string name="settings_weather">Weather</string>
+    <string name="settings_weather_says">The town for the weather beside the clock.</string>
+    <string name="settings_season">Festival look</string>
+    <string name="settings_season_says">Decorations on Home on festival days.</string>
+    <string name="settings_house_says">Your smart home, with a button on Home.</string>
+    <string name="settings_columns">Apps in a row</string>
+    <string name="settings_columns_says">More apps in a row make every tile smaller.</string>
+    <string name="settings_rows">Rows below</string>
+    <string name="settings_rows_says">How many rows show below the first one.</string>
+    <string name="settings_dock">First row</string>
+    <string name="settings_dock_says">How strong the band behind the first row is.</string>
+    <string name="settings_clock_says">12 or 24 hours, or as the TV has it.</string>
+    <string name="settings_wallpaper_says">The picture behind Home.</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_says">Soft movements everywhere on Home.</string>
+    <string name="settings_advanced">More effects</string>
+    <string name="settings_forget">Suggestions</string>
+    <string name="settings_forget_value">Begin again</string>
+    <string name="settings_forget_says">Forgets what was watched on this TV.</string>
+    <string name="settings_privacy_says">What this app keeps, and what it never sends.</string>
+    <string name="settings_reset">Look of Home</string>
+    <string name="settings_reset_value">Reset</string>
+    <string name="settings_reset_says">Rows, clock, wallpaper and movements as they were at first.</string>
+    <string name="settings_default">Home app</string>
+    <string name="settings_default_says">Which app the Home button opens.</string>
+    <string name="settings_tv">TV settings</string>
+    <string name="settings_tv_says">Picture, sound, network and everything else of the TV.</string>
+    <!-- The tile of a USB stick that is plugged in. -->
+    <string name="usb_tile">USB</string>
+</resources>

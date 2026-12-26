@@ -148,6 +148,7 @@
             android:name=".LauncherSettingsActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:screenOrientation="landscape" />
         <!-- The pages of this home: all episodes of a series, the films in the TV's memory, the lights behind the TV,
              and what the owner has to allow. configChanges: a remote that goes to sleep and comes back must not start
@@ -315,6 +316,17 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:noHistory="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <!-- A YouTube video whose picture the lights can see. Only this app opens it, and the adb shell for a test: ordinary
+             apps cannot have that permission. -->
+        <activity
+            android:name=".TubeActivity"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <!-- tools/theme.sh writes the theme through this where the shell can't reach Android/data;

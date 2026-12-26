@@ -169,6 +169,7 @@
     <string name="weather_about">Until you choose one, it is the city of the TV\'s time zone. Only the name of the town is sent, to Open-Meteo.com, where the weather comes from.</string>
     <!-- The festival looks of Home. -->
     <string name="power_on_state">When the TV is switched on: %1$s</string>
+    <string name="power_on_same">As the TV does it</string>
     <string name="power_on_home">TV Home</string>
     <string name="power_on_tv">Normal TV</string>
     <string name="season_state">Festival look: %1$s</string>

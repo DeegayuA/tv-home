@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A YouTube video whose picture the lights can see (TubeActivity). -->
+<resources>
+    <string name="tube_help">OK: pause or play&#8195;&#8195;Left or right: 10 seconds&#8195;&#8195;Back: YouTube</string>
+    <!-- %1$s is where the video is, %2$s how long it is: "3:12 / 10:43". -->
+    <string name="tube_time" translatable="false">%1$s / %2$s</string>
+    <string name="tube_unknown">TV Home does not know this video yet. Try again in a moment.</string>
+    <string name="tube_refused">This video does not play here. It goes on in YouTube.</string>
+</resources>

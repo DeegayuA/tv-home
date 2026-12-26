@@ -5,8 +5,8 @@
 # The id 4660/22136 belongs to nobody, so the general key table is used. Some TVs have their own table for 1/1.
 set -eu
 case "${1:-}" in   # usages of a HID consumer control, low byte first
-  home) usage=35,2 ;; up) usage=66,0 ;; volume-up) usage=233,0 ;; volume-down) usage=234,0 ;;
-  *) echo "home, up, volume-up or volume-down"; exit 1 ;;
+  home) usage=35,2 ;; up) usage=66,0 ;; volume-up) usage=233,0 ;; volume-down) usage=234,0 ;; info) usage=96,0 ;;
+  *) echo "home, up, info, volume-up or volume-down"; exit 1 ;;
 esac
 file=$(mktemp)
 cat > "$file" <<X

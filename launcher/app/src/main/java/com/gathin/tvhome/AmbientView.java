@@ -113,7 +113,8 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
             }
         }
         requestRender();
-        if (lights == null || looking || now - told < (hidden ? COLOURS_NS : LOOK_NS)) return;
+        if (lights == null || looking || now - told < (hidden ? COLOURS_NS
+                : Lights.of(getContext()).lookEvery(LOOK_NS / 1_000_000) * 1_000_000)) return;
         told = now;
         try {
             looking = true;

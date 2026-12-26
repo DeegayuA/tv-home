@@ -210,6 +210,9 @@ public final class LightsActivity extends Activity {
                 R.string.lightspage_early_same, R.string.lightspage_early_200, R.string.lightspage_early_500,
                 R.string.lightspage_early_1000, R.string.lightspage_late_1000, R.string.lightspage_late_500,
                 R.string.lightspage_late_200);
+        new Row(R.id.lightsLooks, R.drawable.lights_video, R.string.lightspage_looks_about, null).names(Lights.LOOKS_KEY,
+                R.string.lightspage_speed_auto, R.string.lightspage_looks_1, R.string.lightspage_looks_2,
+                R.string.lightspage_looks_5, R.string.lightspage_looks_10, R.string.lightspage_looks_20, R.string.lightspage_looks_30);
         speed = new Row(R.id.lightsSpeed, R.drawable.lights_video, R.string.lightspage_speed_about, null);
         strong = new Row(R.id.lightsStrong, R.drawable.lights_sun, R.string.lightspage_strong_about, null).names(Lights.RANGE_KEY,
                 R.string.lightspage_strong_auto, R.string.lightspage_strong_sdr, R.string.lightspage_strong_hdr);
@@ -511,6 +514,7 @@ public final class LightsActivity extends Activity {
         if (selected == follow) return R.string.lightspage_follow_says;
         if (selected == byTime) return R.string.lightspage_by_time_says;
         if (Lights.DAY_KEY.equals(selected.number) || Lights.NIGHT_KEY.equals(selected.number)) return R.string.lightspage_over_says;
+        if (Lights.LOOKS_KEY.equals(selected.number)) return R.string.lightspage_looks_says;
         if (selected.names != null) return Lights.SOFT_KEY.equals(selected.number) ? R.string.lightspage_soft_says : R.string.lightspage_early_says;
         // Where the picture is not among the choices, the page says why.
         boolean hidden = look == Look.SOUND && !Arrays.asList(selected.looks).contains(Look.PICTURE);

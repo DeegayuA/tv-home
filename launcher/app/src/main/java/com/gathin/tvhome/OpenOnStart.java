@@ -16,10 +16,11 @@ final class OpenOnStart {
     static final String BOOT_PREFS = "boot";
     static final String BOOT_KEY = "live_tv_boot";
 
-    /** "tv": switched on, from standby too, the TV shows normal television. "home" or absent: this launcher. */
+    /** Switched on, from standby too: "tv" shows normal television and "home" this launcher. "" or absent: what the TV
+     *  brings up by itself. */
     static final String POWER_KEY = "power_on";
-    static final String[] POWER = {"home", "tv"};
-    static final int[] POWER_NAMES = {R.string.power_on_home, R.string.power_on_tv};
+    static final String[] POWER = {"", "home", "tv"};
+    static final int[] POWER_NAMES = {R.string.power_on_same, R.string.power_on_home, R.string.power_on_tv};
     /** On the intent for Home: go on to normal television. */
     static final String EXTRA_TV = "power_on_tv";
 
@@ -49,6 +50,17 @@ final class OpenOnStart {
     static boolean toTelevision(String front, String before, String tvApp, String self, String stockHome) {
         if (front.isEmpty() || front.equals(self) || front.equals(stockHome)) return true;
         return !front.equals(tvApp) && front.equals(before);
+    }
+
+    /** Somebody chose Home. Without a choice the TV does what it always did. */
+    static boolean home(Context ctx) {
+        return "home".equals(ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(POWER_KEY, ""));
+    }
+
+    /** Home covers what the TV brings back by itself: a socket, or the app of last time. An app that somebody opened with
+     *  a button of the remote stays. */
+    static boolean toHome(String front, String before, String tvApp, String stockHome) {
+        return front.isEmpty() || front.equals(tvApp) || front.equals(stockHome) || front.equals(before);
     }
 
     static int boot(Context ctx) {

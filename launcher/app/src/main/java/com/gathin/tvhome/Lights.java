@@ -64,6 +64,10 @@ final class Lights {
     static final String MOVE_KEY = "lights_move";
     /** So many changes of the LEDs a second; 0: as the TV can. */
     static final String SPEED_KEY = "lights_speed";
+    /** So many times a second the app looks at its own picture for the colours: Home, the screen saver and TubeActivity.
+     *  0: by itself. */
+    static final String LOOKS_KEY = "lights_looks";
+    static final int[] LOOKS = {0, 1, 2, 5, 10, 20, 30};
     /** The range of their light. 0: as the picture on the TV, 1: SDR, 2: HDR. */
     static final String RANGE_KEY = "lights_range";
     private static final int SDR = 1, HDR = 2;
@@ -253,7 +257,7 @@ final class Lights {
             show(false);
         } else {   // one message when the picture stands still, not twenty a second
             main.removeCallbacks(picture);
-            main.postDelayed(picture, PICTURE_MS);
+            main.postDelayed(picture, PICTURE_MS + lookEvery(0));   // longer than from one look to the next
         }
     }
 
@@ -310,6 +314,12 @@ final class Lights {
         if (still == now) return;
         still = now;
         show(false);
+    }
+
+    /** The time until the next look at the picture. */
+    long lookEvery(long usual) {
+        int times = LOOKS[Math.floorMod(settings.getInt(LOOKS_KEY, 0), LOOKS.length)];
+        return times == 0 ? usual : 1000 / times;
     }
 
     /** The colours of every scene are of use: else nobody has to look for them. */
@@ -598,6 +608,8 @@ final class Lights {
         int percent = percent();
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
+        // With few looks the colours are on their way from one to the next all the time, instead of waiting and jumping.
+        if (Strip.soft == 0 && source.equals(HOME) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];

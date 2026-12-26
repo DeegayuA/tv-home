@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import org.junit.Test;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -37,6 +38,20 @@ public class OpenOnStartTest {
         assertFalse(OpenOnStart.toTelevision(netflix, YOUTUBE, tv, SELF, stock));   // the remote's button
         assertFalse(OpenOnStart.toTelevision(netflix, null, tv, SELF, stock));
         assertFalse(OpenOnStart.toTelevision(tv, tv, tv, SELF, stock));   // on already, or the PS5 woke the TV
+    }
+
+    @Test public void homeUnlessSomebodyChoseSomething() {
+        String stock = "com.google.android.apps.tv.launcherx", tv = "com.tcl.tv", netflix = "com.netflix.ninja";
+        for (String back : new String[]{"", stock, tv, YOUTUBE}) assertTrue(back, OpenOnStart.toHome(back, YOUTUBE, tv, stock));
+        assertFalse(OpenOnStart.toHome(netflix, YOUTUBE, tv, stock));   // the remote's button
+        assertFalse(OpenOnStart.toHome(netflix, null, tv, stock));
+    }
+
+    @Test public void settingsGoRoundTheirChoices() {
+        Integer[] columns = {4, 5, 6, 7};
+        assertEquals(4, (int) LauncherSettingsActivity.next(columns, 7, 1));
+        assertEquals(7, (int) LauncherSettingsActivity.next(columns, 4, -1));
+        assertEquals(5, (int) LauncherSettingsActivity.next(columns, 9, 1));   // from a theme
     }
 
     @Test public void onlineTheAppOpensAtOnce() {

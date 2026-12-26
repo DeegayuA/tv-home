@@ -332,7 +332,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
         List<HdmiTiles.Socket> plugs = HdmiTiles.find(ctx, inputSources);
-        sockets = plugs.toString();
+        boolean stick = HdmiTiles.usb(ctx) != null;
+        sockets = HdmiTiles.state(plugs, stick);   // from the same look as the tiles: else a socket that comes now has none
         for (HdmiTiles.Socket s : plugs) {
             Drawable banner = bundledBanner(HdmiTiles.banner(s.name));
             fresh.add(new Entry(Entry.APP, s.name, new ComponentName(s.key, "input"), banner,
@@ -342,6 +343,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             fresh.add(new Entry(HdmiTiles.name(ctx, FILMS, ctx.getString(R.string.films_tile)), new ComponentName(FILMS, "page"),
                     null, ctx.getDrawable(R.drawable.ic_films)));
         }
+        Entry usb = removed.contains(HdmiTiles.USB) || !stick ? null
+                : new Entry(HdmiTiles.name(ctx, HdmiTiles.USB, ctx.getString(R.string.usb_tile)),
+                        new ComponentName(HdmiTiles.USB, "page"), null, ctx.getDrawable(R.drawable.ic_input));
+        boolean placed = usb != null && savedRanks.containsKey(usb.component.flattenToShortString());
+        if (placed) fresh.add(usb);
         Collections.sort(fresh, (a, b) -> {
             // The owner's own order first; tiles it does not know (new installs) follow by the rule below.
             int saved = Order.compare(savedRanks, a.component.flattenToShortString(), b.component.flattenToShortString());
@@ -366,6 +372,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         docked = 0;
         while (docked < fresh.size() && isDocked(fresh.get(docked))) docked++;
+        if (usb != null && !placed) {   // the first one after the first row, where everything keeps its place
+            int last = fresh.size();
+            if (last > 0 && fresh.get(last - 1).kind == Entry.HOME_SETTINGS) last--;
+            fresh.add(fillDock ? Math.min(dockSize, last) : docked, usb);
+        }
         emptySlots = dockRow && !reordering ? DockSlots.empty(docked, dockSize, fresh.size(), fillDock) : 0;
         for (int i = 0; i < emptySlots; i++) {
             fresh.add(docked + i, new Entry(Entry.EMPTY, "", new ComponentName(ctx, "empty-dock-slot-" + i),
@@ -566,6 +577,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ctx.startActivity(new Intent(ctx, VideosActivity.class));
             return;
         }
+        if (e.pkg.equals(HdmiTiles.USB)) {
+            try {
+                ctx.startActivity(HdmiTiles.usb(ctx));
+            } catch (RuntimeException ex) {   // pulled out, or the player was removed in this moment
+                Toast.makeText(ctx, ctx.getString(R.string.cant_open, e.label), Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_MAIN)
                 .setComponent(e.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -727,7 +746,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** An installed app, and not an HDMI socket or a page of this launcher. */
     boolean isAppAt(int position) {
         Entry e = position >= 0 && position < items.size() ? items.get(position) : null;
-        return e != null && e.inputId == null && !e.pkg.equals(FILMS) && !e.pkg.equals(ctx.getPackageName());
+        return e != null && e.inputId == null && !e.pkg.equals(FILMS) && !e.pkg.equals(HdmiTiles.USB)
+                && !e.pkg.equals(ctx.getPackageName());
     }
 
     float focusScale() {

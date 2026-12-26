@@ -1,9 +1,13 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
+import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.util.Log;
 
 import java.util.ArrayList;
@@ -86,6 +90,46 @@ final class HdmiTiles {
         }
         if (seen.size() > known) choices.edit().putStringSet(SEEN, seen).apply();
         return used.isEmpty() ? all : used;
+    }
+
+    /** A console is on, not only plugged in: any of them, also one without a tile. */
+    static boolean consoleOn(Context ctx) {
+        TvInputManager tv = ctx.getSystemService(TvInputManager.class);
+        if (tv == null) return false;
+        try {
+            for (TvInputInfo i : tv.getTvInputList()) {   // the sockets, and what says by itself what it is (CEC)
+                if (!i.isPassthroughInput() || tv.getInputState(i.getId()) != TvInputManager.INPUT_STATE_CONNECTED) continue;
+                String label = String.valueOf(i.loadLabel(ctx)), given = InputNames.tidy(i.loadCustomLabel(ctx));
+                if (kind(name(ctx, key(label, i.getId()), given != null ? given : label)).equals(GAMES)) return true;
+            }
+        } catch (RuntimeException e) {   // as in find()
+            Log.w("TvHome", "No inputs", e);
+        }
+        return false;
+    }
+
+    /** The tile of a USB stick, and the apps that can show what is on it: the TV's own first. */
+    static final String USB = "usb";
+    private static final String[] USB_APPS = {"com.tcl.ui_mediaCenter", "org.videolan.vlc", "org.xbmc.kodi"};
+
+    /** What opens a stick that is plugged in now, or null: no stick, or nothing on this TV can show it. */
+    static Intent usb(Context ctx) {
+        StorageManager storage = ctx.getSystemService(StorageManager.class);
+        boolean stick = false;
+        for (StorageVolume v : storage.getStorageVolumes()) {
+            stick |= v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState());
+        }
+        if (!stick) return null;
+        for (String app : USB_APPS) {
+            Intent open = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(app);
+            if (open != null) return open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        return null;
+    }
+
+    /** Which tiles there are: another text means that Home is out of date. */
+    static String state(List<Socket> sockets, boolean stick) {
+        return sockets + (stick ? USB : "");
     }
 
     /** The owner's name for a tile, or the one it has anyway. */

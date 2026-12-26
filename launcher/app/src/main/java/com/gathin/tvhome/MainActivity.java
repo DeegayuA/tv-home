@@ -468,6 +468,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateSockets();
         }
     };
+    /** A USB stick came or went: so does its tile. */
+    private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            updateSockets();
+        }
+    };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
     private final ConnectivityManager.NetworkCallback vpnCallback = new ConnectivityManager.NetworkCallback() {
         @Override
@@ -1207,6 +1214,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             registerReceiver(timeReceiver, timeFilter);
         }
+        IntentFilter sticks = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
+        sticks.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
+        sticks.addAction(Intent.ACTION_MEDIA_REMOVED);
+        sticks.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL);
+        sticks.addDataScheme("file");
+        registerReceiver(usbReceiver, sticks);   // only Android itself may send these
         FilmRules.front(this, getPackageName());
         AsyncTask.SERIAL_EXECUTOR.execute(() -> FilmRules.clean(getApplicationContext()));
         updateClockVisibility();
@@ -1488,6 +1501,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onStop();
         started = false;
         unregisterReceiver(timeReceiver);
+        unregisterReceiver(usbReceiver);
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
@@ -2421,11 +2435,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 int[] colours = result == PixelCopy.SUCCESS ? LightColors.screen(screenSeen) : insteadOfScreen;
                 handler.post(() -> {
                     if (resumed && colours != null) lights.live(colours);
-                    handler.postDelayed(this::lookAtScreen, LOOK_EVERY_MS);
+                    handler.postDelayed(this::lookAtScreen, lights.lookEvery(LOOK_EVERY_MS));
                 });
             }), handler);
         } catch (IllegalArgumentException e) {   // the window is not drawn yet
-            handler.postDelayed(this::lookAtScreen, LOOK_EVERY_MS);
+            handler.postDelayed(this::lookAtScreen, lights.lookEvery(LOOK_EVERY_MS));
         }
     }
 
@@ -3442,7 +3456,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** An HDMI socket was connected or renamed: its tile comes, or gets its new name. */
     private void updateSockets() {
         if (!tilesReady || reordering || openPopup != null) return;   // the next return to Home sees it
-        if (!HdmiTiles.find(this, inputSources).toString().equals(adapter.sockets())) reloadApps(false);
+        if (!HdmiTiles.state(HdmiTiles.find(this, inputSources), HdmiTiles.usb(this) != null).equals(adapter.sockets())) reloadApps(false);
     }
 
     private void updateLightsButton() {

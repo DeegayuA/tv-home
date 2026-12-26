@@ -55,7 +55,9 @@ public class HomeKeyService extends AccessibilityService {
     /** Two presses of Info that are closer than this belong together. */
     private static final long TWICE_MS = 600L;
     private long infoAt = -TWICE_MS;
-
+    /** Info held for this long is no press any more. */
+    private static final long INFO_HELD_MS = 700L;
+    private final Runnable infoHeld = this::infoHeld;
 
     /** restore_key_services was on when the config was read: this helper is noted for ServiceRepair. */
     private boolean repairRecord;
@@ -173,8 +175,7 @@ public class HomeKeyService extends AccessibilityService {
     public void onDestroy() {
         if (running == this) running = null;
         unregisterReceiver(dreams);
-        handler.removeCallbacks(recheckRedirect);
-        handler.removeCallbacks(stockHomeBack);
+        handler.removeCallbacksAndMessages(null);
         RemoteKeys.frontPackage = "";
         RemoteKeys.release(this);
         stopWaitingForUnlock();
@@ -291,7 +292,7 @@ public class HomeKeyService extends AccessibilityService {
             if (config.keyFilter) info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
             setServiceInfo(info);
         }
-        if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty()) probeAtBoot();
+        if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty() || OpenOnStart.home(this)) probeAtBoot();
         armStandbyExit();
         holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
         holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
@@ -318,9 +319,9 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        if (watching != null && event.getAction() == KeyEvent.ACTION_DOWN) watching.key();   // first: it may learn only now that the TV is on
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() != KeyEvent.KEYCODE_POWER
-                && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) handler.removeCallbacks(television);   // somebody chooses
-        if (watching != null && event.getAction() == KeyEvent.ACTION_DOWN) watching.key();
+                && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) stay();   // somebody chooses
         if (event.getKeyCode() == KeyEvent.KEYCODE_INFO) info(event);   // and the app in front gets it too
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
         if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN
@@ -385,14 +386,22 @@ public class HomeKeyService extends AccessibilityService {
         return true;
     }
 
-    /** Info twice, quickly: the lights behind the TV go off or on, whatever is in front. */
+    /** Info twice, quickly: the lights behind the TV go off or on, whatever is in front. Held: a YouTube video goes on
+     *  where the lights can see it. */
     private void info(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_UP) handler.removeCallbacks(infoHeld);
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return;
+        handler.postDelayed(infoHeld, INFO_HELD_MS);
         boolean twice = event.getEventTime() - infoAt < TWICE_MS;
         infoAt = twice ? -TWICE_MS : event.getEventTime();
         Lights lights = Lights.of(this);
         if (!twice || !lights.known()) return;
         Toast.makeText(this, lights.toggle() ? R.string.lights_on : R.string.lights_off, Toast.LENGTH_SHORT).show();
+    }
+
+    private void infoHeld() {
+        infoAt = -TWICE_MS;
+        if (watching != null) watching.real();
     }
 
     /** Unbound by Android: the user turned the helper off, so Home doesn't put it back (ServiceRepair). */
@@ -541,9 +550,27 @@ public class HomeKeyService extends AccessibilityService {
                 .putExtra(OpenOnStart.EXTRA_TV, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     };
 
+    /** Home with the apps, the sockets and the USB stick. */
+    private static final long LOOK_AGAIN_MS = 800;
+    private long homeUntil;
+    /** The TV brings its last socket up when it is ready, so this looks again for some seconds, or until somebody presses
+     *  a button. Not over a console that is on: it may have woken the TV. */
+    private final Runnable home = () -> {
+        if (watching != null && watching.toHome() && !MainActivity.inFront && !HdmiTiles.consoleOn(this)) openHome();
+        if (SystemClock.elapsedRealtime() < homeUntil) this.handler.postDelayed(this.home, LOOK_AGAIN_MS);
+    };
+
     private void televisionIn(long ms) {
-        handler.removeCallbacks(television);
+        stay();
         if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
+        if (!OpenOnStart.home(this)) return;
+        homeUntil = SystemClock.elapsedRealtime() + 3 * ms;
+        handler.postDelayed(home, ms);
+    }
+
+    private void stay() {
+        handler.removeCallbacks(television);
+        handler.removeCallbacks(home);
     }
 
     /** How long power_on_home stays armed after the screen turns on without a reboot. */
@@ -584,6 +611,7 @@ public class HomeKeyService extends AccessibilityService {
         HomeKeyService service = running;
         if (service == null) return;
         service.powerOnUntil = 0;
+        service.stay();
         // Home has the keys, so the redirect worked; what the key opens may send its window event late (an HDMI input).
         service.handler.removeCallbacks(service.recheckRedirect);
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of the page "Home screen settings": its name, and what is chosen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/LightsRow">
+    <TextView style="@style/LightsLabel" android:ellipsize="end" />
+    <TextView style="@style/LightsValue" android:ellipsize="end" android:paddingHorizontal="32dp" />
+</LinearLayout>

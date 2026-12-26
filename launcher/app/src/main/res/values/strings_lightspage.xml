@@ -77,7 +77,7 @@
     <string name="lightspage_game_nature">Nature</string>
     <string name="lightspage_game_night">Night</string>
     <string name="lightspage_youtube">YouTube</string>
-    <string name="lightspage_youtube_about">Videos on YouTube</string>
+    <string name="lightspage_youtube_about">Videos on YouTube. Hold the Info button on one, and the lights see its real picture.</string>
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
     <string name="lightspage_own">Your own films</string>
@@ -155,6 +155,15 @@
         <item name="android:duplicateParentState">true</item>
         <item name="android:accessibilityLiveRegion">polite</item>
     </style>
+    <string name="lightspage_looks">Colour samples</string>
+    <string name="lightspage_looks_about">For Home and the screen saver. Fewer is calmer and less work for the TV.</string>
+    <string name="lightspage_looks_says">How often the lights take new colours from the picture.</string>
+    <string name="lightspage_looks_1">1 a second</string>
+    <string name="lightspage_looks_2">2 a second</string>
+    <string name="lightspage_looks_5">5 a second</string>
+    <string name="lightspage_looks_10">10 a second</string>
+    <string name="lightspage_looks_20">20 a second</string>
+    <string name="lightspage_looks_30">30 a second</string>
     <string name="lightspage_soft">Smoothness</string>
     <string name="lightspage_soft_about">How long the lights take from one colour to the next.</string>
     <string name="lightspage_soft_says">How softly the colours change.</string>

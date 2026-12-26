@@ -61,6 +61,7 @@ import java.util.function.Consumer;
 /**
  * Real lofi videos as a scene of the screen saver (LofiDream). First the films that the owner sent for it
  * (FilmRules.SAVER), which the TV plays itself, then calm videos on YouTube (lofi_videos) in YouTube's own player. The lights behind the TV get their colours.
+ * TubeActivity shows one video in it, for somebody who watches that one: see watch().
  *
  * It begins with a video that was not shown for the longest time, and goes on to another one now and then.
  * What does not play is left out; when nothing is left, the screen saver hears of it and shows a drawn scene.
@@ -82,6 +83,8 @@ final class LofiVideo extends FrameLayout {
     private static final long CLIP_MS = 300_000L, TUBE_MS = 1_800_000L;
     /** How often the lights look at the picture, and how long after its start for the first time. */
     private static final long LOOK_AT_IT_MS = 80L, FIRST_LOOK_MS = 500L;
+    /** The same for a video that somebody watches: the pause between two looks, so about 30 a second. */
+    private static final long WATCH_IT_MS = 20L;
     private static final int SEEN_WIDTH = 96, SEEN_HEIGHT = 54;   // as LightColors
     private static final long STILL_MS = 1_000L, SHOW_MS = 250L;
     private static final int SEEN = 200;
@@ -89,6 +92,8 @@ final class LofiVideo extends FrameLayout {
      *  still for SLOW_MS the internet is too slow for this one. The next video, or the next day, tries a better one. */
     static final String SIZE_KEY = "saver_size", SIZE_DAY_KEY = "saver_size_day";
     private static final String[] SIZES = {"2", "1.34", "1", "0.67"};
+    /** Which of them is 1080p. An app's window has no more pixels on a TV, and what moves fast needs the decoder's time. */
+    private static final int FULL_HD = 2;
     private static final long SLOW_MS = 5_000L;
     private static final int TIMEOUT_MS = 5_000;
 
@@ -129,10 +134,14 @@ final class LofiVideo extends FrameLayout {
     /** The player can be talked to. It does not play; it has reported an error; somebody has paused it, but not we. */
     private boolean ready, waiting, error, paused;
     private Runnable late;
+    /** Of watch(), else null: hears what the page says. And where in the video it begins, in ms. */
+    private Consumer<String> watcher;
+    private long from;
 
     /**
      * @param window the one this view is in: the lights look at its picture
-     * @param lights gets the first colours of a video (LightColors.of) on the main thread; Lights.live the next ones
+     * @param lights gets the first colours of a video (LightColors.of) on the main thread; Lights.live the next ones,
+     *               unless somebody watches it
      * @param playing runs on the main thread whenever a video begins, or goes on after a pause
      * @param failed runs once on the main thread when nothing can be played; everything is given back by then
      */
@@ -163,6 +172,29 @@ final class LofiVideo extends FrameLayout {
         later(() -> own ? clips() : null, clips -> begin(clips, lists));
     }
 
+    /**
+     * One video for somebody who watches it, from this moment on: with its sound, and nothing comes after it. All its
+     * colours go to the lights that the constructor got.
+     *
+     * @param watcher hears on the main thread what the page says: "state 1" plays, "state 2" is paused, "state 0" is the
+     *                end, and twice a second "time 61.5 240", where it is and how long it is in seconds
+     */
+    void watch(String id, long ms, Consumer<String> watcher) {
+        stop();
+        sound = true;
+        from = ms;
+        this.watcher = watcher;
+        videos = new String[]{id};
+        names = new String[]{""};
+        bad = new boolean[1];
+        show(0);
+    }
+
+    /** For watch(): "play", "pause" or "seek 61.5". */
+    void order(String word) {
+        if (ready) say(word);
+    }
+
     void sound(boolean on) {
         sound = on;
         if (ready) say("sound " + (on ? "on" : "off"));
@@ -189,6 +221,7 @@ final class LofiVideo extends FrameLayout {
         closePage();
         videos = names = new String[0];
         clips = at = 0;
+        watcher = null;
     }
 
     @Override
@@ -237,7 +270,7 @@ final class LofiVideo extends FrameLayout {
         long today = LocalDate.now().toEpochDay();
         int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today));
         settings.edit().putInt(SIZE_KEY, now).putLong(SIZE_DAY_KEY, today).apply();
-        if (ready) say("size " + SIZES[now]);
+        if (ready) say("size " + SIZES[watcher == null ? now : Math.max(FULL_HD, now)]);
     }
 
     static int size(int before, int by, boolean anotherDay) {
@@ -405,9 +438,10 @@ final class LofiVideo extends FrameLayout {
         if (clip == null && !ready) return;
         if (clip != null && clips > 1 && SystemClock.elapsedRealtime() - since > CLIP_MS) clip.setLooping(false);   // to its end, then the next
         main.removeCallbacks(follow);
-        main.postDelayed(follow, STILL_MS);   // should no answer come
+        main.postDelayed(follow, 2 * STILL_MS);   // should no answer come
         String video = videos[at];
-        if (!Lights.of(getContext()).wantsPictures(Lights.HOME)) {   // but a calm light has the colours of the video too
+        Lights wall = Lights.of(getContext());
+        if (!wall.wantsPictures(watcher == null ? Lights.HOME : Lights.YOUTUBE)) {   // but a calm light has the colours of the video too
             if (clip == null) light(video, () -> cover(video));
             return;
         }
@@ -417,9 +451,11 @@ final class LofiVideo extends FrameLayout {
         PixelCopy.OnPixelCopyFinishedListener copied = result -> {
             if (turn != now) return;
             if (result == PixelCopy.SUCCESS) {
-                later(() -> colours(seen), this::tell);
-                main.removeCallbacks(follow);
-                main.postDelayed(follow, LOOK_AT_IT_MS);
+                later(() -> colours(seen), found -> {   // the next look only now: on a busy TV they must not queue up
+                    tell(found);
+                    main.removeCallbacks(follow);
+                    main.postDelayed(follow, wall.lookEvery(watcher == null ? LOOK_AT_IT_MS : WATCH_IT_MS));
+                });
             } else {   // Some TVs keep the picture to themselves: then one from the file or the cover, only one for each video.
                 light(video, () -> clip == null ? cover(video) : colours(frame(new File(folder, video), position)));
             }
@@ -553,6 +589,8 @@ final class LofiVideo extends FrameLayout {
 
     /** What the page says about the player, with the numbers of YouTube's own description. */
     private void hear(String word) {
+        if (watcher != null) watcher.accept(word);
+        if (web == null || word.startsWith("time")) return;   // the watcher has just closed it, or there is nothing new
         Log.d(TAG, videos[at] + ": " + word);
         switch (word) {
             case "ready":
@@ -560,14 +598,14 @@ final class LofiVideo extends FrameLayout {
                 web.animate().alpha(1).setDuration(SHOW_MS);
                 sound(sound);
                 size(0);
-                say("video " + videos[at]);
+                say("video " + videos[at] + (watcher == null ? "" : " " + from / 1000f));
                 until(ANSWER_MS, this::noTube);
                 break;
             case "error 0":   // not from YouTube: the page cannot get the player at all
                 noTube();
                 break;
             case "state 0":   // the end
-                show(after(at, 1, clips, bad));
+                if (watcher == null) show(after(at, 1, clips, bad));
                 break;
             case "state 1":   // it plays
                 main.removeCallbacks(smaller);
@@ -576,17 +614,25 @@ final class LofiVideo extends FrameLayout {
                 waiting = error = false;
                 playing.run();
                 Arrays.fill(bad, clips, bad.length, false);   // what was wrong with the others may be over
-                remember();
-                main.removeCallbacks(change);
-                main.postDelayed(change, TUBE_MS);
+                if (watcher == null) {
+                    remember();
+                    main.removeCallbacks(change);
+                    main.postDelayed(change, TUBE_MS);
+                }
                 main.removeCallbacks(follow);
-                main.postDelayed(follow, FIRST_LOOK_MS);
+                main.postDelayed(follow, watcher == null ? FIRST_LOOK_MS : 0);
                 break;
             default:
                 if (word.startsWith("quality")) break;   // for the log
                 error |= word.startsWith("error");
                 paused = word.equals("state 2");
                 main.removeCallbacks(smaller);
+                if (paused && watcher != null) {   // somebody wants it so, and for as long as they like
+                    main.removeCallbacks(late);
+                    main.removeCallbacks(look);
+                    waiting = false;
+                    break;
+                }
                 if (word.equals("state 3")) main.postDelayed(smaller, SLOW_MS);
                 if (!waiting) until(OFFLINE_MS, this::noTube);
                 if (!waiting || error) {
@@ -652,7 +698,7 @@ final class LofiVideo extends FrameLayout {
         if (colours == null || told != null && !TubeColours.differ(colours, told)) return;
         boolean first = told == null;
         told = colours;
-        if (first) lights.accept(colours);
+        if (first || watcher != null) lights.accept(colours);
         else Lights.of(getContext()).live(colours);
     }
 

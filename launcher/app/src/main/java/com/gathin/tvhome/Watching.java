@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Display;
+import android.widget.Toast;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -89,6 +90,8 @@ final class Watching implements DisplayManager.DisplayListener {
         IntentFilter filter = new IntentFilter(Intent.ACTION_DREAMING_STARTED);
         filter.addAction(Intent.ACTION_DREAMING_STOPPED);
         ctx.registerReceiver(dreams, filter);
+        // Android may start the helper anew while the screen is off.
+        awake = ctx.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_OFF;
         // Not the broadcasts for the screen: some TCL firmware keeps them from the app in front (ClockRefresh).
         ctx.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
         listen();
@@ -129,6 +132,33 @@ final class Watching implements DisplayManager.DisplayListener {
     /** The TV was just switched on: whether nobody asked for what it shows. */
     boolean toTelevision() {
         return OpenOnStart.toTelevision(front, before, tvApp, ctx.getPackageName(), stockHome);
+    }
+
+    /** The same for somebody who wants Home then. */
+    boolean toHome() {
+        if (front.equals(ctx.getPackageName())) {
+            before = null;   // Home was there: what comes now, somebody has opened
+            return false;
+        }
+        return OpenOnStart.toHome(front, before, tvApp, stockHome);
+    }
+
+    /** Info was held: the YouTube video in front goes on in this app, at the same second, where the lights see its picture
+     *  (TubeActivity). Or back again. */
+    void real() {
+        if (TubeActivity.shown != null) {
+            TubeActivity.shown.back();
+            return;
+        }
+        if (dreaming || !front.equals(YOUTUBE)) return;
+        String id = pictures.video();
+        if (track == null || id.isEmpty()) {
+            Toast.makeText(ctx, R.string.tube_unknown, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ctx.startActivity(new Intent(ctx, TubeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(TubeActivity.ID, id).putExtra(TubeActivity.TITLE, track.title)
+                .putExtra(TubeActivity.AT, track.durationMs > 0 ? track.positionMs() : 0));   // a live one begins now
     }
 
     /** Another app's screen came to the front. */
@@ -191,6 +221,7 @@ final class Watching implements DisplayManager.DisplayListener {
 
     /** Which of the lights' settings belongs to what is in front; null leaves the lights as they are. */
     private String source() {
+        if (TubeActivity.shown != null) return Lights.YOUTUBE;
         boolean song = track != null && track.pkg.equals(front) && front.equals(YOUTUBE) && pictures.song();
         String source = source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
                 ctx.getPackageManager().getLeanbackLaunchIntentForPackage(front) != null);

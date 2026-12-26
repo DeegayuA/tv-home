@@ -54,7 +54,7 @@ encrypted.
 
 ## How long it is kept, and how to delete it
 
-It stays until you delete it. "Forget what was watched" in the settings of TV Home deletes what the suggestions have
+It stays until you delete it. "Suggestions: Begin again" in the settings of TV Home deletes what the suggestions have
 learned. Clearing the storage of TV Home in the settings of the TV, or removing the app, deletes everything except the
 films in Movies/TV Home, which you can delete under "My films". The developer has no data of yours, so there is nothing
 to ask for or to delete there.

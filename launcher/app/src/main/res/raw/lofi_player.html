@@ -3,6 +3,8 @@
   The page of LofiVideo: YouTube's own player and nothing else. The app calls once, with the first video and the end of
   a line that no other script here can reach. On that line it says "video <id>", "sound on" or "sound off", or "size <times>", and the page
   answers "ready", "state <number>" or "error <number>": https://developers.google.com/youtube/iframe_api_reference
+  For somebody who watches a video it says "video <id> <second to begin at>", "play", "pause" and "seek <second>", and the
+  page also tells "time <second> <length>" twice a second.
 -->
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -23,13 +25,20 @@
     const line = event.ports[0];
     if (!line) return;   // YouTube's player talks to its script in this way too
     removeEventListener('message', call);
-    let shown = event.data, player;
+    let shown = event.data, player, clock;
+    const tell = () => line.postMessage(`time ${player.getCurrentTime() || 0} ${player.getDuration() || 0}`);
     line.onmessage = ({data}) => {   // not before "ready"
-      const [word, value] = data.split(' ');
+      const [word, value, from] = data.split(' ');
       if (word === 'sound') player[value === 'on' ? 'unMute' : 'mute']();
       else if (word === 'size') {
         document.documentElement.style.setProperty('--size', value);
         if (player.getPlayerState() === YT.PlayerState.BUFFERING) player.loadVideoById(shown, player.getCurrentTime());
+      } else if (word === 'play') player.playVideo();
+      else if (word === 'pause') player.pauseVideo();
+      else if (word === 'seek') player.seekTo(+value, true);
+      else if (from) {
+        player.loadVideoById(shown = value, +from);
+        clock = clock || setInterval(tell, 500);
       } else if (value === shown) player.playVideo();
       else player.loadVideoById(shown = value);
     };
