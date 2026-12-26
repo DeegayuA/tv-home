@@ -529,7 +529,8 @@ public class FilmActivity extends Activity implements Player.Listener {
     }
 
     private void tell() {
-        if (colours == null || player == null) return;
+        // Not before the film plays or its length is known: by the length FilmColours tells it from another file of that name.
+        if (colours == null || player == null || since == 0 && length() == 0) return;
         colours.play(new NowPlaying.Track(getPackageName(), film.getName(), "", length(), since != 0, 1,
                 player.getCurrentPosition(), SystemClock.elapsedRealtime(), null));
         colours.show(true);
