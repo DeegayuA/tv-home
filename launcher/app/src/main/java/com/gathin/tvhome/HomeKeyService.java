@@ -327,6 +327,7 @@ public class HomeKeyService extends AccessibilityService {
         if (watching != null && event.getAction() == KeyEvent.ACTION_DOWN) watching.key();   // first: it may learn only now that the TV is on
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() != KeyEvent.KEYCODE_POWER
                 && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) stay();   // somebody chooses
+        if (opensAnApp(event.getKeyCode())) appAt = SystemClock.elapsedRealtime();
         if (event.getKeyCode() == KeyEvent.KEYCODE_INFO) info(event);   // and the app in front gets it too
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
         if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN
@@ -561,10 +562,10 @@ public class HomeKeyService extends AccessibilityService {
 
     /** Home with the apps, the sockets and the USB stick. */
     private static final long LOOK_AGAIN_MS = 800, SWITCH_ON_MS = 5_000L;
-    private long homeUntil, onAt = -SWITCH_ON_MS;
+    private long homeUntil, onAt = -SWITCH_ON_MS, appAt = -SWITCH_ON_MS;
 
     /** The TV was switched on a moment ago, and Home or normal television comes by itself, as somebody chose. What stood
-     *  here before must not open an app now: that one would come up over it. */
+     *  here before must not open an app now. */
     static boolean comesByItself() {
         HomeKeyService service = running;
         return service != null && (OpenOnStart.home(service) || OpenOnStart.television(service))
@@ -579,9 +580,15 @@ public class HomeKeyService extends AccessibilityService {
         if (SystemClock.elapsedRealtime() < homeUntil) this.handler.postDelayed(this.home, LOOK_AGAIN_MS);
     };
 
+    /** The buttons for YouTube, Netflix and other apps on the remotes of Google TV. */
+    static boolean opensAnApp(int key) {
+        return key >= KeyEvent.KEYCODE_BUTTON_1 && key <= KeyEvent.KEYCODE_BUTTON_16;
+    }
+
     private void televisionIn(long ms) {
         onAt = SystemClock.elapsedRealtime();
         stay();
+        if (onAt - appAt < ms) return;   // such a button has switched the TV on: it comes before the display says so
         if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
         if (!OpenOnStart.home(this)) return;
         homeUntil = SystemClock.elapsedRealtime() + 3 * ms;

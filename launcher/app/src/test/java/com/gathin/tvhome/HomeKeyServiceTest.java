@@ -14,6 +14,12 @@ public class HomeKeyServiceTest {
         HomeKeyService.keyOnHome();
     }
 
+    @Test public void onlyTheButtonsOfAppsOpenApps() {
+        for (int app : new int[]{190, 191, 195}) assertTrue(HomeKeyService.opensAnApp(app));   // YouTube, Netflix, Prime Video
+        for (int other : new int[]{KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_POWER,
+                KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_BUTTON_A}) assertFalse(HomeKeyService.opensAnApp(other));
+    }
+
     @Test public void aTapIsAShortPress() {
         assertTrue(HomeKeyService.isShortPress(1_000, 1_120, 400));
     }

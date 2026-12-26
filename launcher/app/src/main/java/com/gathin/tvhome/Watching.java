@@ -69,9 +69,9 @@ final class Watching implements DisplayManager.DisplayListener {
     /** The app in front while the screen was on, and what that was when it went off: null for Home, "" when nobody knows.
      *  The TV's own home screen does not count: this one comes up behind the dark screen. */
     private String shown = "", before = "";
-    /** The same for the next start of this app: a TV that is short of memory may end it in standby, and Android brings the
-     *  helper back in the dark. Written with every new window: at the switch-off it may be too late. */
-    private static final String SHOWN_KEY = "front_at_switch_off";
+    /** The same for the next start of this app: an update or a shortage of memory may end it in standby, and Android brings
+     *  the helper back in the dark. Written with every new window: at the switch-off it may be too late. */
+    private static final String SHOWN_KEY = "front_at_switch_off", INPUT_KEY = "input_at_switch_off";
     private String front = "";
     private NowPlaying.Track track;
     private boolean dreaming, awake = true, listening;
@@ -97,6 +97,7 @@ final class Watching implements DisplayManager.DisplayListener {
         // Android may start the helper anew while the screen is off.
         awake = ctx.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_OFF;
         if (!awake) shown = states().getString(SHOWN_KEY, null);
+        input = states().getString(INPUT_KEY, input);
         // Not the broadcasts for the screen: some TCL firmware keeps them from the app in front (ClockRefresh).
         ctx.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
         listen();
@@ -136,8 +137,10 @@ final class Watching implements DisplayManager.DisplayListener {
 
     /** The TV was just switched on: whether nobody asked for what it shows. */
     boolean toTelevision() {
-        // The TV brings its last socket back. If that was the console's, and the console is off: no television, a dark picture.
-        if (front.equals(tvApp) && input.equals(HdmiTiles.GAMES)) return !HdmiTiles.consoleOn(ctx);
+        // A console that is on may have woken the TV, and its socket may still need a moment to come up.
+        if (HdmiTiles.consoleOn(ctx)) return false;
+        // The TV brings its last socket back. If that was the console's: no television, a dark picture.
+        if (front.equals(tvApp) && input.equals(HdmiTiles.GAMES)) return true;
         // Home was there and is not any more: somebody opens an app, and that has no window yet.
         if (before == null && front.equals(ctx.getPackageName()) && !MainActivity.inFront) return false;
         return OpenOnStart.toTelevision(front, before, tvApp, ctx.getPackageName(), stockHome);
@@ -195,7 +198,7 @@ final class Watching implements DisplayManager.DisplayListener {
         // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
         if (awake && !pkg.equals(stockHome)) {
             shown = TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg;
-            states().edit().putString(SHOWN_KEY, shown).apply();
+            states().edit().putString(SHOWN_KEY, shown).putString(INPUT_KEY, input).apply();
         }
         // YouTube's app was opened while the page waited: whoever leaves it does not want the old video again.
         if (pkg.equals(YOUTUBE) && TubeActivity.waits != null) TubeActivity.waits.finish();

@@ -59,7 +59,8 @@ final class OpenOnStart {
 
     /** Home covers what the TV brings back by itself: a socket, the app of last time, or another page of this app. Another
      *  app that somebody opened with a button of the remote stays (Netflix is there 1 s after it woke a TCL C645). Was it
-     *  also the app of last time, nobody can tell the two apart, and Home comes. */
+     *  also the app of last time, only the button tells the two apart (HomeKeyService.opensAnApp). Not every remote's
+     *  button is heard, and then Home comes. */
     static boolean toHome(String front, String before, String tvApp, String self, String stockHome) {
         if (front.isEmpty() || front.equals(self)) return before != null;   // else what somebody opens over Home has no window yet
         return front.equals(tvApp) || front.equals(stockHome) || front.equals(before);
