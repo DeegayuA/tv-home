@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This app's own player for films (FilmActivity). The time in its bar is tube_time. -->
+<resources>
+    <string name="film_help">OK: pause or play\u2003\u2003Left or right: 10 seconds\u2003\u2003Down: subtitles, sound</string>
+    <!-- The buttons in the bar. The first two are also the titles of the lists that they open. -->
+    <string name="film_subtitles">Subtitles</string>
+    <string name="film_sound">Sound</string>
+    <string name="film_beginning">From the beginning</string>
+    <!-- In the list of the sound, behind the name of such a track. -->
+    <string name="film_atmos" translatable="false">Dolby Atmos</string>
+</resources>

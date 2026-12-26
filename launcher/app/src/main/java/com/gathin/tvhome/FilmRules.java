@@ -19,8 +19,8 @@ import java.util.TreeMap;
  * What becomes of the films that were sent to this TV: each one stays until somebody deletes it, or goes by itself, one
  * day after it was watched or some days after somebody said so. That is one line per film in a small file of the app.
  *
- * The TV's player does not tell how much of a film it has shown. So this counts how long a player was in front, and the
- * day in between leaves time to see the note on the film's card and to keep it.
+ * This app's own player tells how much of a film it has shown (watched). The others do not: for them this counts how long
+ * they were in front. The day in between leaves time to see the note on the film's card and to keep it.
  */
 final class FilmRules {
     /** Stays; goes after watching; shows as the screen saver (and stays). Every other rule is a number of days. */
@@ -215,16 +215,27 @@ final class FilmRules {
         since = 0;
         // Much longer than the film: the TV did other things meanwhile, and nobody told this class.
         if (length <= 0 || time < 0 || time > length + LONGEST_PAUSE) return;
-        Film film = films.computeIfAbsent(playing, n -> new Film());
-        film.share += (double) time / length;
-        if (film.rule.equals(WATCHED) && film.share >= ENOUGH) film.from = now;
-        save();
+        add(playing, (double) time / length, now);
     }
 
     /** front(), from the main thread. */
     static void front(Context ctx, String app) {
         long now = System.currentTimeMillis();
         AsyncTask.SERIAL_EXECUTOR.execute(() -> of(ctx).front(app, ctx.getPackageName(), now));
+    }
+
+    /** This app's own player (FilmActivity) has closed the film after so much of it. Said also when that is nothing: the
+     *  app that comes next is not the player of this film, and is not counted. */
+    synchronized void watched(String name, double share, long now) {
+        playing = null;
+        add(name, share, now);
+    }
+
+    private void add(String name, double share, long now) {
+        Film film = films.computeIfAbsent(name, n -> new Film());
+        film.share += share;
+        if (film.rule.equals(WATCHED) && film.share >= ENOUGH) film.from = now;
+        save();
     }
 
     private void save() {

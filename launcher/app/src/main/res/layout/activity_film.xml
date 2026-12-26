@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This app's own player (FilmActivity): the film, its subtitles, and for a few seconds a bar with its title, its time and
+     the buttons. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/filmRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <!-- Takes the shape of the film. The rest of the screen stays black. -->
+    <androidx.media3.ui.AspectRatioFrameLayout
+        android:id="@+id/filmFrame"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:importantForAccessibility="noHideDescendants">
+
+        <SurfaceView
+            android:id="@+id/filmPicture"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </androidx.media3.ui.AspectRatioFrameLayout>
+
+    <!-- As large as the screen, not as the film: the words may stand in the black below it. -->
+    <androidx.media3.ui.SubtitleView
+        android:id="@+id/filmWords"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- clipToPadding: the button with the focus is a little wider than the text above it. -->
+    <LinearLayout
+        android:id="@+id/filmBar"
+        android:layout_width="640dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="32dp"
+        android:background="@drawable/pill_bg"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="28dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/filmTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#FFFFFFFF"
+                android:textSize="20sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/filmTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="#FFFFFFFF"
+                android:textSize="18sp"
+                android:fontFamily="@string/font_regular" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="12dp"
+            android:background="#40FFFFFF">
+
+            <View
+                android:id="@+id/filmLine"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#FFFFFFFF" />
+        </FrameLayout>
+
+        <!-- -26dp: the first button's margin and padding, so that its text stands below the title. -->
+        <LinearLayout
+            android:id="@+id/filmButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-26dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/filmSubtitles"
+                style="@style/TopButtonBase"
+                android:background="@drawable/input_row_bg"
+                android:paddingEnd="16dp"
+                android:text="@string/film_subtitles" />
+
+            <TextView
+                android:id="@+id/filmSound"
+                style="@style/TopButtonBase"
+                android:background="@drawable/input_row_bg"
+                android:paddingEnd="16dp"
+                android:text="@string/film_sound" />
+
+            <TextView
+                android:id="@+id/filmBeginning"
+                style="@style/TopButtonBase"
+                android:background="@drawable/input_row_bg"
+                android:paddingEnd="16dp"
+                android:text="@string/film_beginning" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/film_help"
+            android:textColor="#D9FFFFFF"
+            android:textSize="16sp"
+            android:fontFamily="@string/font_regular" />
+    </LinearLayout>
+</FrameLayout>
