@@ -350,7 +350,9 @@ It is one line in [`config.xml`](launcher/app/src/main/res/values/config.xml), a
 
 ## Privacy
 
-This project has no server, and nothing is sent to its author. The [privacy policy](PRIVACY.md) has the details.
+This project has no server, and nothing is sent to its author. The [privacy policy](PRIVACY.md) has the details. From the next
+version on, the list of the songs that were played in YouTube on this TV stays on the TV, and you can empty it on the page of the
+screen saver.
 
 <details>
 <summary>What you allow, and which services the TV asks</summary>
@@ -390,6 +392,9 @@ This project has no server, and nothing is sent to its author. The [privacy poli
   those that you tick. This needs WLED 16, a microphone in the controller and a single controller; else the app does it with the
   sound of the TV, as now
 - **Dark bars stay dark** when a subtitle stands in them
+- **Your songs in the screen saver.** Choose "Your songs", and the screen saver plays the songs that were played in YouTube on
+  this TV, in any order and each with its own sound. TV Home is not signed in to YouTube: it cannot read your lists there,
+  advertisements can come, and some songs play only in YouTube's own app
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 

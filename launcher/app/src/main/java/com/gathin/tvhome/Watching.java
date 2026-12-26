@@ -286,6 +286,10 @@ final class Watching implements DisplayManager.DisplayListener {
         films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before
         boolean tube = shown != null && shown.pkg.equals(YOUTUBE);
         count(tube ? shown.title : "", shown != null && shown.playing);
+        // For "Your songs" in the screen saver. sure(): it is this video, and no advertisement under its title.
+        if (tube && shown.playing && pictures.sure() && pictures.song() && !Songs.newest(ctx, pictures.video())) {
+            Songs.add(ctx, pictures.video(), shown.title);
+        }
         // Songs stay: their lights move with the music, by a choice of its own.
         if (tube && shown.playing && TubeActivity.shown == null && lights.real() && Lights.YOUTUBE.equals(source)
                 && lights.wantsPictures(source) && pictures.sure() && byItself(pictures.video(), opened, shown.durationMs)) real();

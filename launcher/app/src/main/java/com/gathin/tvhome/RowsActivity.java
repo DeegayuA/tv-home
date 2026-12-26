@@ -161,7 +161,7 @@ abstract class RowsActivity extends Activity {
         if (row.icon != 0) icon.setImageResource(row.icon);
         icon.animate().alpha(row.icon != 0 ? 0.92f : 0).setDuration(motion);
         look(row.icon == 0);
-        text(says, getString(row.says.getAsInt()), 0);
+        text(says, says(row), 0);
     }
 
     private void step(Row row, int by) {
@@ -179,8 +179,13 @@ abstract class RowsActivity extends Activity {
     private void show(int by) {
         config = Config.load(this);
         for (Row row : rows) text(row.value, row.chosen.get(), row == selected ? by : 0);
-        text(says, getString(selected.says.getAsInt()), 0);
+        text(says, says(selected), 0);
         draw();
+    }
+
+    /** The line about a row. A page that has to count something in it says it itself. */
+    String says(Row row) {
+        return getString(row.says.getAsInt());
     }
 
     /** A row that has no meaning now: the arrows go past it. */

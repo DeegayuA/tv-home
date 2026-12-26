@@ -22,15 +22,16 @@ import java.util.Arrays;
  */
 public class LofiDream extends DreamService {
     /** In the launcher settings: a scene, or all the drawn ones one after the other; and what there is to hear. */
-    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all", WEATHER = "weather";
-    /** The drawn ones, the kinds of videos (VIDEOS), all videos, all drawn ones. */
+    static final String SCENE_KEY = "saver_scene", SOUND_KEY = "saver_sound", VIDEO = "video", ALL = "all", WEATHER = "weather",
+            SONGS = "songs";
+    /** The drawn ones, the kinds of videos (VIDEOS), all videos, the songs that were played on this TV (Songs), all drawn ones. */
     static final String[] SCENES = {"rain", "sea", "lanterns", "fire", WEATHER, VIDEO, "colours", "calm", "oled", "nature", "city", "drive", "ocean", "space",
-            "fireplace", "cartoon", "videos", ALL}, SOUNDS = {"off", "nature", "music"};
+            "fireplace", "cartoon", "videos", SONGS, ALL}, SOUNDS = {"off", "nature", "music"};
     static final int[] SCENE_NAMES = {R.string.lofi_rain, R.string.lofi_sea, R.string.lofi_lanterns,
             R.string.lofi_fire, R.string.lofi_weather, R.string.lofivideo_name, R.string.lofivideo_colours, R.string.lofivideo_calm,
             R.string.lofivideo_oled, R.string.lofivideo_nature, R.string.lofivideo_city,
             R.string.lofivideo_drive, R.string.lofivideo_ocean, R.string.lofivideo_space, R.string.lofivideo_fireplace,
-            R.string.lofivideo_cartoon, R.string.lofivideo_all, R.string.lofi_all};
+            R.string.lofivideo_cartoon, R.string.lofivideo_all, R.string.songs_name, R.string.lofi_all};
     /** The videos of each kind, in the order of SCENES from VIDEO on. */
     private static final int[][] VIDEOS = {{R.array.lofi_videos}, {R.array.colour_videos},
             {R.array.nature_videos, R.array.ocean_videos, R.array.space_videos, R.array.fireplace_videos}, {R.array.oled_videos},
@@ -92,11 +93,12 @@ public class LofiDream extends DreamService {
         if (brightness < 1) new Canvas(seen).drawColor(Color.argb(Math.round(255 * (1 - brightness)), 0, 0, 0));
     }
 
-    /** The first video of a kind (its id at YouTube), or null for a drawn scene. */
+    /** The first video of a kind (its id at YouTube), or null for a drawn scene. Of the lofi videos where the kind has no
+     *  list of its own. */
     static String example(Resources resources, String scene) {
         int kind = Arrays.asList(SCENES).indexOf(scene) - AmbientView.SCENES.length;
         if (kind < 0 || scene.equals(ALL)) return null;
-        return resources.getStringArray(VIDEOS[kind % VIDEOS.length][0])[0].split("\\|", 2)[0];
+        return resources.getStringArray(VIDEOS[kind < VIDEOS.length ? kind : 0][0])[0].split("\\|", 2)[0];
     }
 
     /** The place after (1) or before (-1) this one; behind the last comes the first. */
@@ -140,6 +142,8 @@ public class LofiDream extends DreamService {
         /** drawing: AmbientView runs. missing: the videos were chosen, and none plays. */
         private boolean running, drawing, missing;
         private boolean told;
+        /** The sound is on only because songs play, and nobody has chosen it. */
+        private boolean forced;
         private final TextView weather;
 
         /** @param leave closes the screen saver */
@@ -259,10 +263,26 @@ public class LofiDream extends DreamService {
             return scene >= AmbientView.SCENES.length && !SCENES[scene].equals(ALL);
         }
 
+        /** "Your songs" is chosen, and there are some. With none it is what the lofi videos are. */
+        private boolean songs() {
+            return SCENES[scene].equals(SONGS) && Songs.list(root.getContext()).length > 0;
+        }
+
         /** Shows the chosen scene. */
         private void play() {
             minutes = 0;
             missing = false;
+            // Songs are there to be heard, whatever is chosen for the other scenes. OK silences them as it does everything.
+            // That is not saved: the other scenes are as loud as before.
+            boolean songs = songs();
+            if (songs && sound == 0) {
+                sound = lastSound;
+                forced = true;
+            } else if (!songs && forced) {
+                sound = 0;
+                forced = false;
+            }
+            if (video != null) video.sound(sound != 0);   // the player stays for the next kind, and would stay as it was
             if (videos()) {
                 clock.removeCallbacks(hear);
                 sounds.stop();
@@ -305,7 +325,12 @@ public class LofiDream extends DreamService {
         private void openVideo() {
             watched = 0;
             int kind = scene - AmbientView.SCENES.length;
-            int[] lists = kind < VIDEOS.length ? VIDEOS[kind]
+            if (SCENES[scene].equals(SONGS)) kind = songs() ? -1 : 0;
+            if (kind >= 0 && forced) {   // the songs are gone: the lofi videos are as loud as somebody chose
+                sound = 0;
+                forced = false;
+            }
+            int[] lists = kind < 0 ? new int[]{LofiVideo.SONGS} : kind < VIDEOS.length ? VIDEOS[kind]
                     : Arrays.stream(VIDEOS).flatMapToInt(Arrays::stream).distinct().toArray();
             boolean own = kind == 0 || kind == VIDEOS.length;   // the owner's films are among the lofi videos
             if (video != null) {
@@ -348,6 +373,7 @@ public class LofiDream extends DreamService {
 
         private void setSound(int now) {
             sound = now;
+            forced = false;
             if (sound != 0) lastSound = sound;
             settings.edit().putString(SOUND_KEY, SOUNDS[sound]).putString(LAST_SOUND_KEY, SOUNDS[lastSound]).apply();
             clock.removeCallbacks(hear);
@@ -357,7 +383,7 @@ public class LofiDream extends DreamService {
         private void hear() {
             if (video != null) video.sound(sound != 0);
             if (sound == 0) sounds.stop();
-            else if (video == null) sounds.play(heard(), SOUNDS[sound]);
+            else if (video == null && !forced) sounds.play(heard(), SOUNDS[sound]);   // forced is for the songs only
         }
 
         /** The weather sounds like the rain, or like a quiet evening. */

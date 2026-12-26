@@ -109,6 +109,7 @@ public final class LauncherSettingsActivity extends RowsActivity {
         page(R.string.settings_forget, R.drawable.lights_video, R.string.settings_forget_says, R.string.settings_forget_value,
                 () -> ask(R.string.settings_forget_says, () -> {
                     AsyncTask.SERIAL_EXECUTOR.execute(() -> Taste.of(this).forget());   // a file
+                    Songs.clear(this);   // what was played here is what was watched here
                     Toast.makeText(this, R.string.forget_taste_done, Toast.LENGTH_SHORT).show();
                 }));
         page(R.string.settings_reset, R.drawable.ic_home_settings, R.string.settings_reset_says, R.string.settings_reset_value,

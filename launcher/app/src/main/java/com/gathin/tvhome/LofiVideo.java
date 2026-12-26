@@ -63,7 +63,8 @@ import java.util.function.Consumer;
 /**
  * Real lofi videos as a scene of the screen saver (LofiDream). First the films that the owner sent for it
  * (FilmRules.SAVER), which the TV plays itself, then calm videos on YouTube (lofi_videos) in YouTube's own player. The lights behind the TV get their colours.
- * TubeActivity shows one video in it, for somebody who watches that one: see watch().
+ * TubeActivity shows one video in it, for somebody who watches that one: see watch(). In place of the calm videos it plays
+ * the songs that were played in YouTube on this TV (Songs), each to its end.
  *
  * It begins with a video that was not shown for the longest time, and goes on to another one now and then.
  * What does not play is left out; when nothing is left, the screen saver hears of it and shows a drawn scene.
@@ -90,6 +91,8 @@ final class LofiVideo extends FrameLayout {
     private static final int SEEN_WIDTH = 96, SEEN_HEIGHT = 54;   // as LightColors
     private static final long STILL_MS = 1_000L, SHOW_MS = 250L;
     private static final int SEEN = 200;
+    /** In place of a list of videos: the songs that were played in YouTube on this TV (Songs). No resource has this number. */
+    static final int SONGS = 0;
     /** YouTube sends the quality that fits the size of its player, here in heights of the screen. When the video stands
      *  still for SLOW_MS the internet is too slow for this one. The next video, or the next day, tries a better one. */
     static final String SIZE_KEY = "saver_size", SIZE_DAY_KEY = "saver_size_day";
@@ -143,6 +146,10 @@ final class LofiVideo extends FrameLayout {
     private WebMessagePort line;
     /** The player can be talked to. It does not play; it has reported an error; somebody has paused it, but not we. */
     private boolean ready, waiting, error, paused;
+    /** The error says that this video is not for a player outside YouTube, or is no longer there. */
+    private boolean gone;
+    /** The videos are the songs. */
+    private boolean songs;
     private Runnable late;
     /** Of watch(), else null: hears what the page says. And where in the video it begins, in ms. */
     private Consumer<String> watcher;
@@ -168,7 +175,7 @@ final class LofiVideo extends FrameLayout {
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);   // the buttons belong to the screen saver, not to a page
     }
 
-    /** @param lists videos on YouTube (string arrays), @param own also the owner's films, and those first */
+    /** @param lists videos on YouTube (string arrays), or SONGS alone, @param own also the owner's films, and those first */
     void start(boolean sound, boolean own, int... lists) {
         stop();
         this.sound = sound;
@@ -232,6 +239,7 @@ final class LofiVideo extends FrameLayout {
         videos = names = new String[0];
         clips = at = 0;
         watcher = null;
+        songs = false;
     }
 
     @Override
@@ -245,11 +253,13 @@ final class LofiVideo extends FrameLayout {
     /** @param own the names of the files, or null when they could not be read. */
     private void begin(String[] own, int... lists) {
         Set<String> all = new LinkedHashSet<>();   // some are of two kinds
-        for (int list : lists) Collections.addAll(all, getResources().getStringArray(list));
+        songs = lists.length == 1 && lists[0] == SONGS;
+        for (int list : lists) Collections.addAll(all, songs ? Songs.list(getContext()) : getResources().getStringArray(list));
         String[] tube = all.toArray(new String[0]);
         List<String> seen = seen();
         if (own != null) unseenFirst(own, seen);
-        unseenFirst(tube, seen);
+        if (songs) mixed(tube, seen.isEmpty() ? "" : seen.get(seen.size() - 1));
+        else unseenFirst(tube, seen);
         clips = own == null ? 0 : own.length;
         videos = new String[clips + tube.length];
         names = new String[videos.length];
@@ -325,7 +335,7 @@ final class LofiVideo extends FrameLayout {
             return;
         }
         at = next;
-        waiting = error = false;
+        waiting = error = gone = false;
         told = null;
         if (at < clips) {
             closePage();
@@ -668,12 +678,13 @@ final class LofiVideo extends FrameLayout {
                 main.removeCallbacks(smaller);
                 main.removeCallbacks(late);
                 main.removeCallbacks(look);
-                waiting = error = false;
+                waiting = error = gone = false;
                 playing.run();
-                Arrays.fill(bad, clips, bad.length, false);   // what was wrong with the others may be over
+                // What was wrong with the others may be over. A song that was refused stays out until the next start.
+                if (!songs) Arrays.fill(bad, clips, bad.length, false);
                 if (watcher == null) {
                     remember();
-                    changeLater();
+                    if (!songs) changeLater();   // a song plays to its end
                 }
                 main.removeCallbacks(follow);
                 main.postDelayed(follow, watcher == null ? FIRST_LOOK_MS : 0);
@@ -681,6 +692,7 @@ final class LofiVideo extends FrameLayout {
             default:
                 if (word.startsWith("quality")) break;   // for the log
                 error |= word.startsWith("error");
+                gone |= word.equals("error 100") || word.equals("error 101") || word.equals("error 150");
                 paused = word.equals("state 2");
                 main.removeCallbacks(smaller);
                 if (paused && watcher != null) {   // somebody wants it so, and for as long as they like
@@ -712,6 +724,8 @@ final class LofiVideo extends FrameLayout {
             }
         }, answer -> {
             if (!waiting) return;   // it plays again
+            // Such a song would be refused every time: it leaves the list too. Any other error may be over tomorrow.
+            if (answer != null && gone && songs) Songs.remove(getContext(), id);
             if (answer == null) main.postDelayed(look, LOOK_MS);
             else if (error) broken("refused");
             else if (!paused) until(STUCK_MS, () -> broken("does not play"));
@@ -805,6 +819,12 @@ final class LofiVideo extends FrameLayout {
     static void unseenFirst(String[] videos, List<String> seen) {
         Collections.shuffle(Arrays.asList(videos));
         Arrays.sort(videos, Comparator.comparingInt(video -> seen.indexOf(video.split("\\|", 2)[0])));
+    }
+
+    /** Shuffles them. The one that was shown last does not begin: never the same song twice in a row. */
+    static void mixed(String[] videos, String last) {
+        Collections.shuffle(Arrays.asList(videos));
+        if (videos.length > 1 && videos[0].startsWith(last + '|')) Collections.swap(Arrays.asList(videos), 0, 1);
     }
 
     /**

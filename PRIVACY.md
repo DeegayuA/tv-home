@@ -26,7 +26,7 @@ have allowed it to know the location. It never uses the location for anything el
 
 ## What stays on the TV
 
-Your settings, the order of your apps, when an app was last opened from the home screen, the videos you opened,
+Your settings, the order of your apps, when an app was last opened from the home screen, the videos you opened, the songs that were played in YouTube on this TV (for the screen saver; its page can empty that list),
 the series, channels and words in titles that you like, pictures that were loaded, and the films that you sent to the TV. This is kept in the app's own
 storage, except for the films, which are in the folder Movies/TV Home. It is not part of Android's backup.
 
