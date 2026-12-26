@@ -23,6 +23,9 @@ import java.util.function.Supplier;
  */
 public final class ServersActivity extends RowsActivity {
     private static final int PLAY_REQUEST = 1;
+    /** So many entries of a folder at a time. Two thousand rows at once stood still for four seconds on a TV, and Android
+     *  lays all of them out again whenever one of them changes. */
+    static final int PART = 100;
 
     /** A folder that is open, or the top of a server. */
     private static final class Level {
@@ -30,6 +33,8 @@ public final class ServersActivity extends RowsActivity {
         final List<Dlna.Entry> entries;
         /** The row that led further down: Back comes out on it. */
         int at;
+        /** The first entry on the screen: a long folder is shown in parts. */
+        int first;
 
         Level(String title, List<Dlna.Entry> entries) {
             this.title = title;
@@ -141,9 +146,11 @@ public final class ServersActivity extends RowsActivity {
         } else if (level.entries.isEmpty()) {
             row(getText(R.string.servers_empty), R.drawable.ic_films, R.string.servers_back_says, () -> "", () -> { });
         } else {
-            for (int i = 0; i < level.entries.size(); i++) {
+            int first = level.first, end = Math.min(level.entries.size(), first + PART);
+            if (first > 0) part(level, first - PART, R.string.servers_before);
+            for (int i = first; i < end; i++) {
                 Dlna.Entry entry = level.entries.get(i);
-                int place = i;
+                int place = row(i, first);
                 if (entry.folder) {
                     row(entry.title, R.drawable.ic_films, R.string.servers_open_says,
                             () -> loading == entry ? getString(R.string.servers_loading) : "",
@@ -153,6 +160,7 @@ public final class ServersActivity extends RowsActivity {
                     row(entry.title, R.drawable.ic_play, R.string.servers_play_says, () -> length, () -> play(entry));
                 }
             }
+            if (end < level.entries.size()) part(level, end, R.string.servers_more);
         }
         select(level == null ? at : level.at);
     }
@@ -161,6 +169,30 @@ public final class ServersActivity extends RowsActivity {
     private void row(CharSequence name, int icon, int says, Supplier<String> value, Runnable open) {
         Row row = new Row(name, icon, () -> says, value, null, open);
         row.value.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+    }
+
+    /** The row that leads to another part of a long folder, the one that begins with this entry. At its end stands which
+     *  entries that part holds. */
+    private void part(Level level, int first, int name) {
+        String which = getString(R.string.servers_part, first + 1, Math.min(level.entries.size(), first + PART),
+                level.entries.size());
+        row(getText(name), R.drawable.ic_films, R.string.servers_open_says, () -> which, () -> {
+            level.at = rowAfter(level.first, first);
+            level.first = first;
+            show();
+        });
+    }
+
+    /** The row of an entry in the part that begins with first: above it stands the row that leads back, but not in the
+     *  first part. (ServersActivityTest) */
+    static int row(int entry, int first) {
+        return entry - first + (first > 0 ? 1 : 0);
+    }
+
+    /** The row that has the focus in a new part: its first entry after a step down, its last one after a step back up.
+     *  (ServersActivityTest) */
+    static int rowAfter(int from, int to) {
+        return row(to > from ? to : to + PART - 1, to);
     }
 
     /** "1:42", or nothing when the server does not say it. (ServersActivityTest) */

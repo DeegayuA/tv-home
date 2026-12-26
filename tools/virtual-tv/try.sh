@@ -99,6 +99,7 @@ page() { # class, picture, seconds, the keys that open it from Home
   key "$@"; expect "$app/$own$name" "the remote opens $name"; sleep "$wait"; shot "$picture"
 }
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
+tv appops set $app WRITE_SETTINGS allow   # as the README says for a TV without the page "Modify system settings": walk.sh presses the row
 page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
 key BACK; expect "$app/${own}MainActivity" "Back leaves the films"
 settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER"   # the gear

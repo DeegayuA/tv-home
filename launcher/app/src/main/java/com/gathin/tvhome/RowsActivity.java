@@ -243,13 +243,18 @@ abstract class RowsActivity extends Activity {
 
     /** The first of these that this TV has. */
     void open(Intent... intents) {
+        if (!opens(intents)) Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
+    }
+
+    /** Opens the first of these that this TV has, and says whether there was one. */
+    boolean opens(Intent... intents) {
         for (Intent intent : intents) {
             try {
                 startActivity(intent);
-                return;
+                return true;
             } catch (ActivityNotFoundException | SecurityException notThisOne) {
             }
         }
-        Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
+        return false;
     }
 }

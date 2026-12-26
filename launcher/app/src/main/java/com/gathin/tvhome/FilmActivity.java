@@ -31,6 +31,7 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.CueGroup;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -98,6 +99,8 @@ public class FilmActivity extends Activity implements Player.Listener {
     private long target = -1;
     /** Dolby did not work as it is: the TV gets ordinary sound. */
     private boolean plain;
+    /** The subtitles that a media server named cannot be fetched: the film plays without them. */
+    private boolean bare;
     /** How many files with subtitles lie beside the film, and whether this player knows which subtitles it begins with. */
     private int files;
     private boolean chosen;
@@ -239,7 +242,7 @@ public class FilmActivity extends Activity implements Player.Listener {
             beside.add(new MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file)).setMimeType(MimeTypes.APPLICATION_SUBRIP)
                     .setLanguage(language(film.getName(), name)).setLabel(name).build());
         }
-        String sent = getIntent().getStringExtra(SUBTITLES);   // a media server names them with the film
+        String sent = bare ? null : getIntent().getStringExtra(SUBTITLES);   // a media server names them with the film
         if (sent != null) {
             beside.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(sent)).setMimeType(MimeTypes.APPLICATION_SUBRIP)
                     .setLabel(getString(R.string.film_subtitles)).build());
@@ -293,6 +296,23 @@ public class FilmActivity extends Activity implements Player.Listener {
         close();
         plain = true;
         open();
+    }
+
+    /** Subtitles that are gone end the whole film in this player, though the film is there: the same film from the same
+     *  place, without them. */
+    private void withoutSubtitles() {
+        close();
+        bare = true;
+        open();
+    }
+
+    /** Whether what could not be fetched is this address, the one of the subtitles, and so not the film. */
+    private static boolean missing(Throwable error, String address) {
+        for (Throwable cause = error; address != null && cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpDataSource.HttpDataSourceException
+                    && address.equals(String.valueOf(((HttpDataSource.HttpDataSourceException) cause).dataSpec.uri))) return true;
+        }
+        return false;
     }
 
     private void toggle() {
@@ -381,6 +401,7 @@ public class FilmActivity extends Activity implements Player.Listener {
                 || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED;
         if (sound && !plain) plainSound();
+        else if (!bare && missing(error, getIntent().getStringExtra(SUBTITLES))) withoutSubtitles();
         else cannot();
     }
 

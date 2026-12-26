@@ -45,6 +45,7 @@
     <string name="saver_starts">Starts by itself</string>
     <string name="saver_starts_says">After this long without a press on the remote, while nothing plays. A film, YouTube or normal TV keep it away.</string>
     <string name="saver_allow">Switch TV Home on here, then press Back. After that this time is changed in TV Home.</string>
+    <string name="saver_no_page">This TV has no page to allow that. A computer can allow it once: the README of TV Home says how.</string>
     <string name="saver_sleep">Then the TV sleeps</string>
     <string name="saver_sleep_says">How long the screen saver runs before the TV switches itself off. The TV\'s own energy saving can end it earlier.</string>
     <string name="saver_sleep_minutes">%1$d minutes later</string>

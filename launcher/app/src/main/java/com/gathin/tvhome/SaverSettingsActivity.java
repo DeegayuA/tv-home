@@ -149,11 +149,12 @@ public final class SaverSettingsActivity extends RowsActivity {
         }
     }
 
-    /** Android lets an app change the TV's times only after somebody has switched that on, on the TV's own page. */
+    /** Android lets an app change the TV's times only after somebody has switched that on, on the TV's own page. Some TVs
+     *  have no such page: there only a computer can allow it (README), and the row says that instead of promising a page. */
     private void allow() {
-        Toast.makeText(this, R.string.saver_allow, Toast.LENGTH_LONG).show();
-        open(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())),
+        boolean page = opens(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())),
                 new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS));
+        Toast.makeText(this, page ? R.string.saver_allow : R.string.saver_no_page, Toast.LENGTH_LONG).show();
     }
 
     /** The neighbour of now in the rising numbers, round the ends. now itself need not be one of them. */

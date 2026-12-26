@@ -6,14 +6,17 @@
 # a dialog is closed with Back, and the same row has to have the focus again. Rows that leave the app, ask for a
 # permission or restart something are not pressed: the tables below say which ones, and why.
 # PART TWO presses the arrows on Home faster than a hand can. Then Home has to show the tile that has the focus.
+# PART THREE opens "My films" and its page "Home servers", which has to end its search with the row "Look again".
 #
-# The time, counted for the virtual TV (27, 20 and 10 rows, six tiles on Home): 387 seconds.
+# The time, counted for the virtual TV (27, 20 and 10 rows, six tiles on Home): 440 seconds.
 #   90 looks at the screen of 3.2 s: Android waits a second for a still screen, and needs two to start and to read   288 s
 #   the three pages, opened as try.sh opens them: Home 5.2 s, 1 s for each of 17 keys, 1 s to stand, the picture      39 s
 #   80 commands with keys of 0.3 s, and the 11 quick ones of part two                                                 29 s
 #   the five pages behind rows: until they are in front, a second there, until they are gone                          10 s
 #   part two: Home at its beginning and at its end, two slow presses                                                  12 s
 #   0.8 s after each of the 11 quick commands                                                                          9 s
+#   the row "Starts by itself", which try.sh allows as the README says for a TV without the page for it               4 s
+#   part three: nine looks, twice the five seconds of a search, Home, ten commands with keys                          49 s
 # The 3.2 s are not measured: nobody has run this yet. One row more costs 3.5 s, one with a dialog 7 s.
 
 xml=/data/local/tmp/walk.xml; odd=0
@@ -129,7 +132,7 @@ Quality|next
 Your own films|next
 Data saver|next
 Another video|next
-Starts by itself|out|OK opens the page of the TV where an app is allowed to change its settings
+Starts by itself|next
 In the TV?s settings|out|opens the settings of the TV'
 
 rule() { # a table, the name of a row: sets the kind of the row and the note; new when the table does not know it
@@ -198,7 +201,7 @@ done
 quick() { # keys as letters: sends them at once, waits 0.8 s, and Home has to show the tile that has the focus
   keys=$(echo $1 | sed 's/r/DPAD_RIGHT /g; s/l/DPAD_LEFT /g; s/u/DPAD_UP /g; s/d/DPAD_DOWN /g')
   from=$(ms); tv input keyevent $keys; took=$(($(ms) - from)); sleep 0.8; see
-  if [ "$alive $act $where" = "$was $app/${own}MainActivity tile" ] && [ "$large" = "${shows[$row]-}" ]
+  if [ "$alive $act $where" = "$was $app/${own}MainActivity tile" ] && [ -n "${shows[$row]+known}" ] && [ "$large" = "${shows[$row]}" ]
   then line "$1" "$row" "$large" "$took ms"
   else surprise "$1" "$row" "$large" "$took ms, and Home is not as after a slow press on this tile (in front: $act)"; fi
 }
@@ -206,6 +209,45 @@ if [ ${#shows[@]} -gt 1 ]; then
   for burst in rrlrl ruudlr lrrlrrl rruudrl llrrrrlr rlrlrlrrl lluudrrrlr rrrrrllllrl rlrruudllrlr llllllrrrrlr; do quick $burst; done
   quick rlrlrlrlrlrlrlrlrlrlrlrlrlrlrl   # 30 presses
 else surprise "one slow press" "$row" "$large" "Home has no row of tiles to walk along (in front: $act)"; fi
+
+# PART THREE. "My films" and its page "Home servers". The virtual TV has no media server in its network: after the search
+# the page has to say so with the row "Look again", and OK there has to search once more. Nothing may crash on the way.
+# Whether OK searched again shows in the row itself: every search builds its rows anew, so the row after it is another one.
+# About 49 seconds: nine looks, and twice the five seconds of a search.
+screen="My films"; echo "My films | step | what has the focus | its value | what happened" >> "$out/walk.txt"
+rowview() { # the first row of the page "Home servers", as Android names it: another one after each search
+  tv dumpsys activity top | sed -n '/ACTIVITY .*ServersActivity/,$p' | grep -m1 -A1 'app:id/settingsRows}' | tail -1 | grep -o '{[0-9a-f]*'
+}
+servers() {
+  go_home; see; was=$alive; old=
+  for _ in 1 2 3 4 5 6 7 8; do [ "$row" = "My films" ] && break; tv input keyevent DPAD_RIGHT; see; done
+  [ "$where $row" = "tile My films" ] || { surprise "the tile on Home" "$row" "" "the first row of Home has no tile \"My films\" (in front: $act)"; return; }
+  tv input keyevent DPAD_CENTER
+  comes "$app/${own}VideosActivity" || { surprise "OK on the tile" "" "" "the page \"My films\" did not open (in front: $(front))"; return; }
+  for _ in 1 2 3; do see; [ "$row" = "Add films" ] && break; done   # the page reads its films first, and then "Add films" has the focus
+  tv input keyevent DPAD_RIGHT; see   # the second tile is beside it
+  [ "$row" = "Home servers" ] || { surprise "Right in My films" "$row" "$value" "the focus is not on the tile \"Home servers\""; return; }
+  line "Right in My films" "$row" "$value" "the second tile has the focus"
+  tv input keyevent DPAD_CENTER
+  comes "$app/${own}ServersActivity" || { surprise "OK on Home servers" "" "" "its page did not open (in front: $(front))"; return; }
+  for press in "the search" "OK on Look again"; do
+    sleep 5; see   # the search listens for three seconds
+    [ "$press" = "the search" ] && shot 35-walk-servers
+    if [ "$alive $act $where $row" != "$was $app/${own}ServersActivity row Look again" ]; then
+      surprise "$press" "$row" "$value" "the page does not end its search with the row \"Look again\" (in front: $act)"; return
+    fi
+    new=$(rowview)
+    if [ -n "$old" ] && [ "$new" = "$old" ]; then
+      surprise "$press" "$row" "$value" "OK on \"Look again\" did not search again: the row is the one from before"; return
+    fi
+    line "$press" "$row" "$value" "no server answered, and the page says how one shows up"
+    old=$new
+    [ "$press" = "the search" ] && tv input keyevent DPAD_CENTER
+  done
+  tv input keyevent BACK; comes "$app/${own}VideosActivity" || { surprise "Back" "" "" "Back does not lead to \"My films\" (in front: $(front))"; return; }
+  tv input keyevent BACK; comes "$app/${own}MainActivity" || surprise "Back" "" "" "Back does not lead to Home (in front: $(front))"
+}
+servers
 
 for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done   # each look switched the helper off for a moment
 go_home   # the first tile again, as try.sh expects for what comes next

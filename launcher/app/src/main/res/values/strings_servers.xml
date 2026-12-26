@@ -17,6 +17,12 @@
     <string name="servers_open_says">Press OK to open.</string>
     <string name="servers_play_says">Press OK to play.</string>
 
+    <!-- A folder with more than a hundred entries is shown in parts. The rows that lead to the next part and to the one
+         before, and at the end of such a row the entries of that part: "101 to 200 of 2000". -->
+    <string name="servers_more">More</string>
+    <string name="servers_before">Before these</string>
+    <string name="servers_part">%1$d to %2$d of %3$d</string>
+
     <!-- At the end of the row of a server or a folder that was opened, until its answer is there. -->
     <string name="servers_loading">Loading…</string>
     <string name="servers_failed">This server does not answer.</string>
