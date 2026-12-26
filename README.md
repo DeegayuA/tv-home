@@ -55,6 +55,13 @@ The light on the wall takes the colours of the picture.
 
 ## Every LED has its own colour
 
+The wall is never one colour: each LED takes the colour of the part of the picture beside it. Here the screen saver plays a calm
+video, and the wall is warm yellow above the bright lamp at the top of the picture, pale blue at its blue sides, and red and yellow below.
+
+<img src="docs/led-live.webp" width="880" alt="A TV on a wall shows a blurred picture, mostly blue, with a bright spot at the top. The light on the wall around the TV has a different colour at every place: warm yellow above the middle, orange and red at the corners, pale blue at the sides, red and yellow below. The colours change a little while the picture moves.">
+
+<sub>A 65-inch TV with 257 LEDs, filmed with a phone at real speed in a lit room and steadied afterwards. The screen is blurred on purpose: it shows a video from YouTube, and that is not ours to show.</sub>
+
 Move over the home screen, and the wall takes the colours of each picture: yellow on one side, red on the other.
 
 <img src="docs/home-live.webp" width="880" alt="A TV on a wall in a dim room shows the home screen of TV Home. The selection moves from one suggestion to the next. Each time the light on the wall around the TV changes to the colours at the edge of the new picture: first yellow with red on the left, then blue and violet. The large pictures on the screen are blurred.">
