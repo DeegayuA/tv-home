@@ -96,6 +96,16 @@ public class LightColorsTest {
         assertEquals(0x80C0FF, around[Strip.WIDE + Strip.HIGH + 5]);
     }
 
+    @Test public void aSubtitleInABarDoesNotMakeItSmaller() {   // else the lights above and below show the bar: black
+        int[] pixels = new int[48 * 27];
+        Arrays.fill(pixels, BLACK);
+        for (int i = 48 * 4; i < 48 * 23; i++) pixels[i] = 0xFF4080C0;
+        for (int x = 14; x < 34; x++) pixels[48 * 25 + x] = WHITE;
+        int[] around = LightColors.edges(pixels, 48, true);
+        assertEquals(0x4080C0, around[5]);
+        assertEquals(0x4080C0, around[Strip.WIDE + Strip.HIGH + 5]);
+    }
+
     @Test public void onlyTheVeryEdgeCounts() {
         for (int width : new int[]{48, 96}) {
             int[] pixels = new int[width * width * 9 / 16];
