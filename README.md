@@ -55,12 +55,18 @@ The light on the wall takes the colours of the picture.
 
 ## Every LED has its own colour
 
-The wall is never one colour: each LED takes the colour of the part of the picture beside it. Here the screen saver plays a calm
-video, and the wall is warm yellow above the bright lamp at the top of the picture, pale blue at its blue sides, and red and yellow below.
+The wall is never one colour: each LED takes the colour of the part of the picture beside it. Here the screen saver plays one of
+its calm videos from YouTube, a train on a rainy evening. The wall is warm yellow above the bright lamp at the top of the picture,
+pale blue beside the blue windows, and red and yellow below.
 
-<img src="docs/led-live.webp" width="880" alt="A TV on a wall shows a blurred picture, mostly blue, with a bright spot at the top. The light on the wall around the TV has a different colour at every place: warm yellow above the middle, orange and red at the corners, pale blue at the sides, red and yellow below. The colours change a little while the picture moves.">
+<img src="docs/led-live.webp" width="880" alt="A TV on a wall shows a drawn picture of an empty train carriage in the evening: blue windows, a bright lamp at the top, and the time in a corner. The light on the wall around the TV has a different colour at every place: warm yellow above the lamp, orange and red at the corners, pale blue at the sides, red and yellow below. The colours change a little while the picture moves.">
 
-<sub>A 65-inch TV with 257 LEDs, filmed with a phone at real speed in a lit room and steadied afterwards. The screen is blurred on purpose: it shows a video from YouTube, and that is not ours to show.</sub>
+<sub>A 65-inch TV with 257 LEDs, filmed with a phone at real speed in a lit room and steadied afterwards. On the screen is a video from YouTube, as the screen saver plays it. One word beside the clock is blurred: the name of the town.</sub>
+
+**That video is the screen saver, in up to 4K.** It plays calm videos from YouTube: more than 70 chosen ones, such as lofi, nature,
+cities at night, drives, the ocean and space, and black ones for OLED. The picture is as sharp as your TV and your internet allow,
+or as you choose, and a data saver is there for a slow line. The lights look at the video about ten times a second, and the
+clock with the weather stays on top. YouTube may show an advertisement.
 
 Move over the home screen, and the wall takes the colours of each picture: yellow on one side, red on the other.
 
