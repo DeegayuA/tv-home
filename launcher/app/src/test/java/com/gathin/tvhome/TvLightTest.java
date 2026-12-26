@@ -30,8 +30,10 @@ public class TvLightTest {
         assertEquals(20, TvLight.percent(60, 40, 0.5f));
         assertEquals(100, TvLight.percent(60, 40, 4));
         assertEquals(60, TvLight.percent(60, -1, 2));
-        assertEquals(5, TvLight.percent(60, 0, 2));
-        assertEquals(5, TvLight.percent(60, 6, 0.5f));
+        assertEquals(2, TvLight.percent(60, 0, 2));   // 0 counts as 1
+        assertEquals(1, TvLight.percent(60, 0, 1));
+        assertEquals(1, TvLight.percent(60, 0, 0.5f));
+        assertEquals(3, TvLight.percent(60, 6, 0.5f));
     }
 
     @Test public void byDayTheLightsAreTwiceAsBrightUntilSomebodyChooses() {

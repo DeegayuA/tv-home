@@ -117,13 +117,15 @@ public class StripTest {
     }
 
     @Test public void darkColoursKeepTheirTone() {
-        int[] around = new int[Strip.AROUND];
-        Arrays.fill(around, 0x503820);   // a dim orange, at a fifth of the brightness
-        int[] leds = Strip.leds(Strip.places(300, Strip.usual(300)), around, 20);
-        for (int bits = 16; bits >= 0; bits -= 8) {
-            double wanted = Math.pow((0x503820 >> bits & 255) / 255.0, 2.2) * Strip.EVEN[2 - bits / 8] / 100 * 0.2 * 255, sum = 0;
-            for (int led : leds) sum += led >> bits & 255;
-            assertEquals(wanted < 0.2 ? 0 : wanted, sum / leds.length, 0.01);
+        for (int[] dim : new int[][]{{0x503820, 20}, {0x5A3C28, 1}}) {   // an orange and a brown, and how bright the lights are
+            int[] around = new int[Strip.AROUND];
+            Arrays.fill(around, dim[0]);
+            int[] leds = Strip.leds(Strip.places(300, Strip.usual(300)), around, dim[1]);
+            for (int bits = 16; bits >= 0; bits -= 8) {
+                double wanted = Math.pow((dim[0] >> bits & 255) / 255.0, 2.2) * Strip.EVEN[2 - bits / 8] / 100 * dim[1] / 100 * 255, sum = 0;
+                for (int led : leds) sum += led >> bits & 255;
+                assertEquals(wanted, sum / leds.length, 0.01);
+            }
         }
     }
 

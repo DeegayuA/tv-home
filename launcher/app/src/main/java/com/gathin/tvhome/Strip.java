@@ -465,9 +465,12 @@ final class Strip {
             double most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 255.0;
             double more = strong ? Math.min(0.4 + 1.1 * most, 100.0 / percent) : 1;
             more *= Math.max(0, Math.min(1, (most * 255 - DEEP) / DEEP));
+            // Black stays black, without single dots. The colour as a whole decides: each part on its own would make a
+            // dark brown red when the lights are low.
+            boolean black = Math.pow(most, 2.2) * percent / 100 * more * 255 < BLACK;
             for (int k = 0; k < 3; k++) {
                 double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
-                double wanted = part * 255 < BLACK ? 0 : part * 255 + left[k];   // black stays black, without single dots
+                double wanted = black ? 0 : part * 255 + left[k];
                 int step = (int) Math.max(0, Math.min(255, Math.round(wanted)));
                 left[k] = wanted - step;
                 out[i] = out[i] << 8 | step;
