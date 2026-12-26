@@ -171,6 +171,15 @@ public class TubeColoursTest {
         assertNull(found.choose(30_000));   // an advertisement under its title
     }
 
+    @Test public void onlyACoverStandsStill() {
+        TubeColours.Story trailer = TubeColours.Story.of(TRAILER), live = TubeColours.Story.of(null);
+        assertFalse(TubeColours.still("x", trailer, 30_882, false));
+        assertFalse(TubeColours.still(null, null, 30_882, false));   // being looked for
+        assertTrue(TubeColours.still(null, null, 30_882, true));     // YouTube wants no questions now
+        assertTrue(TubeColours.still("", null, 30_882, false));      // not found
+        assertTrue(TubeColours.still("x", live, 0, false));
+    }
+
     @Test public void beingRefusedSaysNothingAboutAVideo() {
         assertTrue(TubeColours.isRefusal(429) && TubeColours.isRefusal(503));
         assertFalse(TubeColours.isRefusal(404) || TubeColours.isRefusal(200));

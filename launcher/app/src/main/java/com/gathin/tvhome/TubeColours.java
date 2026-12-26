@@ -285,6 +285,17 @@ final class TubeColours {
         return song = now;
     }
 
+    /** What plays has only its cover, so its colours would stand still. Not while its pictures are looked for. */
+    boolean still() {
+        if (track == null) return false;
+        String id = id();
+        return still(id, id == null ? null : stories.get(id), track.durationMs, SystemClock.uptimeMillis() < refused);
+    }
+
+    static boolean still(String id, Story story, long durationMs, boolean refused) {
+        return "".equals(id) || (story == null ? refused : !story.fits(durationMs));
+    }
+
     /** The channel of the video ("UC..."), or "" as long as it is not known. */
     String channel() {
         Story story = stories.get(video());
@@ -407,6 +418,7 @@ final class TubeColours {
                 main.post(() -> {
                     refused = SystemClock.uptimeMillis() + REFUSED_MS;
                     busy.remove(what);
+                    tell();
                     show();
                 });
                 return;

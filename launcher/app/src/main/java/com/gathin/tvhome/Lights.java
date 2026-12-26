@@ -132,6 +132,8 @@ final class Lights {
     private int[] home = LightColors.rich(new int[3], 3), scene;
     /** Switched on by hand: they shine by day too, until the TV goes to sleep. */
     private boolean always;
+    /** And after Android has restarted the app, or an update. The value is the start of the TV that it belongs to. */
+    private static final String ALWAYS_KEY = "lights_always";
     private boolean resting, saver;
     private final Strip strip = new Strip();
     /** Where every LED sits. null: nobody knows yet how many there are. */
@@ -161,6 +163,7 @@ final class Lights {
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         // The app may have been restarted while they shone: their timer still needs renewing.
         Strip.even = Strip.even(settings.getString(EVEN_KEY, null));
+        always = settings.getInt(ALWAYS_KEY, -2) == OpenOnStart.boot(application);
         places();
         strip.others = others();
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
@@ -194,7 +197,7 @@ final class Lights {
     void setOn(boolean on) {
         always = on;
         resting = false;
-        settings.edit().putBoolean(ON_KEY, on).apply();
+        settings.edit().putBoolean(ON_KEY, on).putInt(ALWAYS_KEY, on ? OpenOnStart.boot(application) : -2).apply();
         searchedAt = -SEARCH_AGAIN_MS;   // somebody is looking at the lights
         if (on) show(true);
         else send(BACK);
@@ -274,6 +277,8 @@ final class Lights {
         saver = runs;
     }
 
+    private boolean still;
+
     /** An app or a TV input is in front (TV to FILMS). Only a new one switches dark lights on: not the same one again,
      *  also when the screen saver over it has ended. */
     void app(String now) {
@@ -290,6 +295,13 @@ final class Lights {
         if (source.equals(HOME)) return;
         scene = colours;
         if (choice(source).matches("picture|sound|beat")) show(false);
+    }
+
+    /** Of what plays there is only a cover: the lights move with its sound then, where they would follow the picture. */
+    void still(boolean now) {
+        if (still == now) return;
+        still = now;
+        show(false);
     }
 
     /** The colours of every scene are of use: else nobody has to look for them. */
@@ -527,7 +539,7 @@ final class Lights {
             show(true);
         } else if (on()) {
             always = false;
-            settings.edit().putBoolean(DARK_KEY, true).apply();
+            settings.edit().putBoolean(DARK_KEY, true).remove(ALWAYS_KEY).apply();
             send(OFF);
         }
     }
@@ -564,6 +576,7 @@ final class Lights {
             status(text -> show(false));
         }
         String look = !shines() ? "off" : preview != null ? preview : choice(source);
+        if (still && preview == null && look.equals("picture") && !source.equals(HOME)) look = hears() ? "beat" : "sound";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);

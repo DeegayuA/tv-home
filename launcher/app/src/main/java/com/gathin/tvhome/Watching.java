@@ -178,6 +178,7 @@ final class Watching implements DisplayManager.DisplayListener {
             if (!Lights.HOME.equals(source)) lights.app(source);
             else if (!lights.resting()) lights.home(null);   // music behind Home goes on to the next song: no reason to wake
         }
+        lights.still(shown != null && !films.found() && pictures.still());
         films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before
         count(shown == null || !shown.pkg.equals(YOUTUBE) ? "" : shown.title, shown != null && shown.playing);
     }
