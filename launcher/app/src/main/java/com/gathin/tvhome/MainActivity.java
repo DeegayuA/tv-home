@@ -1212,10 +1212,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
-        if (slept) {
-            slept = false;
-            comeIn();
-        }
+        if (slept || !came) comeIn();
+        slept = false;
+        came = true;
     }
 
     @Override
@@ -1355,7 +1354,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             ambient.setAlpha(0f);
         }
         if (rebuild) reloadTiles();
-        if (animate && entrance && animations && !reducedMotion) {
+        if (animate && entrance && !coming && animations && !reducedMotion) {
             grid.scheduleLayoutAnimation();
             // A rebuild redraws the grid anyway; without one the entrance needs a draw to start.
             if (!rebuild) grid.invalidate();
@@ -3456,14 +3455,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         startActivity(LightsActivity.intent(this, Lights.of(this).colours()));
     }
 
-    /** The TV was switched on with Home in front: everything settles into its place while the lights open behind it. */
+    /** Home has shown itself once; and it is on its way in, all of it as one, so nothing in it has an entrance of its own. */
+    private boolean came, coming;
+
+    /** The TV was switched on with Home in front, or Home has just started: everything settles into its place while the
+     *  lights open behind it. It begins after the first frame, which takes long and would swallow the movement. */
     private void comeIn() {
         if (!animations || reducedMotion) return;
+        coming = true;
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));   // behind a root that is not opaque yet
         root.setAlpha(0f);
         root.setScaleX(1.05f);
         root.setScaleY(1.05f);
-        root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).withLayer()
-                .setInterpolator(new PathInterpolator(0.16f, 1f, 0.3f, 1f)).start();
+        root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                handler.post(() -> root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).withLayer()
+                        .setInterpolator(new PathInterpolator(0.16f, 1f, 0.3f, 1f)).withEndAction(() -> {
+                            coming = false;
+                            getWindow().setBackgroundDrawable(null);
+                        }).start());
+                return true;
+            }
+        });
     }
 
     private void refreshPillsAfterNextDraw() {

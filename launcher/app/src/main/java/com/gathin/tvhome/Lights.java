@@ -153,6 +153,13 @@ final class Lights {
     /** The newest message that is not delivered yet; an older one is forgotten. */
     private final AtomicReference<String> wanted = new AtomicReference<>();
     private volatile long searchedAt = -SEARCH_AGAIN_MS;
+    /** After the TV was switched on nothing shines before this moment: it may go from Home to an HDMI socket at once, and
+     *  the lights come up one time, with what stays. */
+    private static final long SETTLE_MS = 1_500L;
+    private long settled;
+    private final Runnable settle = () -> show(true);
+    /** The lights are dark between two looks. */
+    private boolean dipped;
     private String sent;   // background thread, like the next two
     private long fadedAt, othersAt;   // othersAt: one of them did not answer, not before then again
     private boolean lost;
@@ -425,6 +432,8 @@ final class Lights {
         int[] leds = new int[boxes.get(0).count];
         Arrays.fill(leds, 0x404040);
         strip.show(boxes.get(0).address, leds, false, Strip.Move.STILL, 0);
+        strip.open();
+        strip.glow(true, 0);
     }
 
     /** From now on these strips: the first one is behind the TV, the others show the same. Those that are no longer in
@@ -512,8 +521,11 @@ final class Lights {
         strip.others = setUp ? Collections.emptyList() : others();
         if (setUp && address != null) {
             strip.show(address, leds, false, Strip.Move.STILL, 0);
+            strip.open();
+            strip.glow(true, 0);
         } else {
             strip.stop();
+            strip.close();
             show(true);
         }
     }
@@ -538,8 +550,10 @@ final class Lights {
         asleep = !awake;
         resting = false;
         main.removeCallbacks(picture);
+        main.removeCallbacks(settle);
         if (awake) {
-            show(true);
+            settled = SystemClock.elapsedRealtime() + SETTLE_MS;
+            main.postDelayed(settle, SETTLE_MS);
         } else if (on()) {
             always = false;
             settings.edit().putBoolean(DARK_KEY, true).remove(ALWAYS_KEY).apply();
@@ -572,7 +586,7 @@ final class Lights {
         // Some TCL firmware does not tell an app that the screen is on again (see ClockRefresh): look at it.
         asleep = asleep && application.getSystemService(DisplayManager.class)
                 .getDisplay(Display.DEFAULT_DISPLAY).getState() != Display.STATE_ON;
-        if (!on() || asleep || resting || setUp) return;
+        if (!on() || asleep || resting || setUp || SystemClock.elapsedRealtime() < settled) return;
         if (!waiting) waiting = main.postDelayed(here, HERE_MS);
         if (places == null && known() && !asked) {
             asked = true;
@@ -662,6 +676,11 @@ final class Lights {
 
     private void deliver(String message) {
         if (!message.equals(wanted.get())) return;   // delivered, or a newer one waits: no queue for a dead controller
+        bring();
+        strip.close();   // also when nobody answers: no packets for nothing
+    }
+
+    private void bring() {
         faded();
         ConnectivityManager wifi = application.getSystemService(ConnectivityManager.class);
         for (int i = 0; i < WIFI_SECONDS && wifi.getActiveNetwork() == null; i++) SystemClock.sleep(1000L);   // standby
@@ -704,6 +723,16 @@ final class Lights {
         String message = wanted.get(), before = settings.getString(BEFORE_KEY, null);
         boolean back = message.equals(BACK), switches = message.startsWith("{\"on\":");
         String look = message.substring(Math.max(0, message.indexOf("\"seg\"")));   // the same one is not sent twice
+        if (back || message.equals(OFF)) {   // dark first: what the controller shows by itself has other colours
+            if (strip.shines()) {
+                strip.glow(false, GONE * 100L);
+                SystemClock.sleep(GONE * 100L + 50L);
+            } else if (back && before != null && ask("/json/state", OFF) != null) {
+                SystemClock.sleep(GONE * 100L + 50L);
+            }
+        } else if (dipped || strip.wanted() != strip.shines() || switches && !lit) {
+            return turn(message, look, before, switches);
+        }
         // While the TV is on they only go off when they are on: else somebody did it, and Home leaves them dark.
         boolean filmOff = message.equals(OFF) && !asleep;
         boolean needed = back ? before != null : switches && !filmOff || !look.equals(sent);
@@ -715,13 +744,56 @@ final class Lights {
         }
         if (needed) {
             boolean off = message.equals(OFF);
-            if (ask("/json/state", back ? asBefore(before) : switches && !off && !lit ? message.replace(fade(QUICK), OPEN) : message) == null) return false;
+            if (ask("/json/state", back ? asBefore(before) : message) == null) return false;
             if (back || switches) lit = !back && !off;
             fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
             tellOthers(message, back);
         }
         if (back) settings.edit().remove(BEFORE_KEY).remove(DARK_KEY).apply();
+        sent = look;
+        wanted.compareAndSet(message, null);
+        return true;
+    }
+
+    /**
+     * From dark to light, or between the colours for single LEDs (Strip) and an effect of the controller. It cannot
+     * blend those two, and would show old colours in between: so the old look goes down, everything changes in the dark,
+     * and the new one comes up.
+     */
+    private boolean turn(String message, String look, String before, boolean switches) {
+        String now = ask("/json/state", null);
+        if (now == null) return false;
+        if (before == null) settings.edit().putString(BEFORE_KEY, now).apply();
+        boolean shone = now.startsWith("{\"on\":true"), light = shone || switches || dipped, single = strip.wanted();
+        if (shone) {
+            boolean soft = strip.shines();
+            if (soft) {
+                strip.glow(false, DIP * 100L);
+                SystemClock.sleep(DIP * 100L + 50L);
+            }
+            if (ask("/json/state", "{\"on\":false," + fade(soft ? 0 : DIP) + "}") == null) return false;
+            dipped = true;
+            SystemClock.sleep(soft ? 50L : DIP * 100L + 50L);
+        }
+        if (!single) {
+            strip.close();
+            SystemClock.sleep(100L);   // it hears that no more colours come
+        }
+        if (ask("/json/state", "{" + fade(0) + "," + look) == null) return false;
+        if (single) {
+            strip.open();
+            SystemClock.sleep(100L);   // the first, dark ones
+        }
+        if (light && ask("/json/state", "{\"on\":true,\"bri\":255," + (switches || lit ? TIMER : "") + fade(single ? 0 : COME) + "}") == null) return false;
+        if (single) strip.glow(true, COME * 100L);
+        dipped = false;
+        if (switches) {
+            lit = true;
+            settings.edit().putBoolean(DARK_KEY, false).apply();
+        }
+        fadedAt = SystemClock.elapsedRealtime() + COME * 100L + 100L;
+        tellOthers(message, false);
         sent = look;
         wanted.compareAndSet(message, null);
         return true;
@@ -821,12 +893,10 @@ final class Lights {
 
     // ---- the controller's language (LightColorsTest) ----------------------------------------------
 
-    /** Fades in tenths of a second: lights that go off, and another picture. */
-    private static final int GONE = 4, QUICK = 15, TRY = 3;
+    /** Fades in tenths of a second: lights that go off, that come on, down between two looks, and another picture. */
+    private static final int GONE = 7, COME = 12, DIP = 4, QUICK = 15, TRY = 3;
     private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
     private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(GONE) + "}";
-    /** Dark lights open from the middle of the strip to its ends, in less than a second. */
-    private static final String OPEN = fade(8).replace("\"bs\":0", "\"bs\":5");
     /** Effect "Running" with a gradient: a soft wave between the middle colour and the two others that takes 44
      *  seconds. No gap, no edge, no change of brightness as a whole; three times the same colour stands still. */
     private static final String FLOW = "\"fx\":15,\"sx\":3,\"ix\":4,\"pal\":4";

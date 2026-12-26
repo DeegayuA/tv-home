@@ -22,7 +22,7 @@ final class Strip {
      *  the bottom, and along the left and the right. */
     static final int WIDE = 20, HIGH = 12, AROUND = 2 * (WIDE + HIGH);
     private static final int PORT = 21324, SECONDS = 3, MOST = 489;
-    private static final long FADE_MS = 500L, CUT_MS = 200L, OFTEN_MS = 400L, LEAST_MS = 60L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
+    private static final long FADE_MS = 500L, CUT_MS = 200L, OFTEN_MS = 400L, CALM_MS = 900L, LEAST_MS = 60L, STILL_MS = 1_000L, TURN_MS = 40_000L, BETWEEN_MS = 3_000L, WATCH_MS = 3_000L,
             BETTER_MS = 60_000L, QUICK_TURN_MS = 6_000L;
     /** So many times a second. By itself it begins with the first. */
     static final int[] SPEEDS = {60, 30, 20, 15, 10};
@@ -63,6 +63,11 @@ final class Strip {
     private int[] from, to;
     private long since;
     private long fade;
+    /** Packets go out. ending: the last colours stay until close(), so that somebody can dim them first. */
+    private boolean open, ending;
+    /** The light as a whole comes and goes softly (glow): from this part of it to that one. */
+    private float dimFrom, dimTo;
+    private long dimSince, dimMs = 1;
 
     /** The LEDs turn into these colours (0xRRGGBB, one each). fade: a new scene quickly, a small change softly; else at
      *  once. */
@@ -70,9 +75,12 @@ final class Strip {
         this.move = move;
         this.speed = speed;
         long now = System.nanoTime() / 1_000_000L;
-        from = fade && to != null && to.length == leds.length ? at(now) : leds;
+        boolean dark = !open || dim(now) == 0;   // nobody sees the colours before these
+        ending = false;
+        from = fade && !dark && to != null && to.length == leds.length ? at(now) : leds;
         to = leds;
         this.fade = !fade ? 1 : soft > 0 ? soft : fade(from, leds, now - since);
+        if (fade && now - dimSince < 2 * dimMs) this.fade = Math.max(this.fade, CALM_MS);   // while they come up
         since = now;
         this.address = address;
         if (sender == null) {
@@ -82,10 +90,64 @@ final class Strip {
         notifyAll();
     }
 
-    /** The controller's own effect again. */
+    /** Not needed any longer: the last colours stay until close(). */
     synchronized void stop() {
+        ending = to != null;
+    }
+
+    /** The controller's own effect again, unless show() has come since stop(). */
+    synchronized void close() {
+        if (!ending) return;
         to = null;
+        open = ending = false;
+        dimFrom = dimTo = 0;
         notifyAll();
+    }
+
+    /** From now on the LEDs show the colours of show(), but dark until glow(). */
+    synchronized void open() {
+        if (!open) dimFrom = dimTo = 0;
+        open = true;
+        notifyAll();
+    }
+
+    /** The light comes up, or goes down to nothing, in so many ms. */
+    synchronized void glow(boolean up, long ms) {
+        long now = System.nanoTime() / 1_000_000L;
+        dimFrom = dim(now);
+        dimTo = up ? 1 : 0;
+        dimSince = now;
+        dimMs = Math.max(1, ms);
+        notifyAll();
+    }
+
+    /** Somebody wants the colours of show(). */
+    synchronized boolean wanted() {
+        return to != null && !ending;
+    }
+
+    /** They are on the wall, or on their way there. */
+    synchronized boolean shines() {
+        return open && dimTo > 0;
+    }
+
+    private float dim(long now) {
+        return dimFrom + (dimTo - dimFrom) * ease((now - dimSince) / (float) dimMs);
+    }
+
+    /** Begins and ends softly. */
+    static float ease(float part) {
+        float p = Math.max(0, Math.min(1, part));
+        return p * p * (3 - 2 * p);
+    }
+
+    /** The LEDs at this part of their light, as the eye sees it: half of it is a fifth of the power. */
+    static int[] dimmed(int[] leds, float part) {
+        if (part >= 1) return leds;
+        double power = Math.pow(part, 2.2);
+        int[] out = new int[leds.length];
+        for (int i = 0; i < out.length; i++) out[i] = light(leds[i], power);
+        return out;
     }
 
     private int[] at(long now) {
@@ -106,8 +168,11 @@ final class Strip {
                 int[] leds;
                 String address;
                 boolean moves;
-                long began = System.nanoTime() / 1_000_000L;
+                long began;
+                float dim;
                 synchronized (this) {
+                    while (!open && this.to != null) wait();
+                    began = System.nanoTime() / 1_000_000L;
                     address = this.address;
                     if (this.to == null) {
                         sender = null;
@@ -116,7 +181,8 @@ final class Strip {
                         return;
                     }
                     leds = at(began);
-                    moves = began - since < fade || move != Move.STILL;
+                    dim = dim(began);
+                    moves = began - since < fade || began - dimSince < dimMs || move != Move.STILL;
                 }
                 if (!address.equals(known)) to = InetAddress.getByName(known = address);
                 if (music && beat == null) beat = new Beat();
@@ -127,6 +193,7 @@ final class Strip {
                 boolean heard = beat != null && beat.hears();
                 moves |= heard;
                 leds = heard ? beat.show(leds, began) : moved(leds, move, began, quick ? QUICK_TURN_MS : TURN_MS);
+                leds = dimmed(leds, dim);
                 for (int first = 0; first < leds.length; first += MOST) packet(line, to, bytes(leds, first));
                 for (Box box : others) {
                     int[] same = stretched(leds, box.count);

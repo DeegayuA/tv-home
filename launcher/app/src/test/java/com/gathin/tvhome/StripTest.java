@@ -222,4 +222,17 @@ public class StripTest {
         assertNull("black", Strip.slide(a, spot(0), 0.5f));
         assertNull("only three colours", Strip.slide(new int[3], new int[3], 0.5f));
     }
+
+    /** The light as a whole goes down without a jump, keeps its colour, and ends in black. */
+    @Test public void theLightComesAndGoesSoftly() {
+        int[] leds = {0xFF8040};
+        int last = 256;
+        for (int ms = 0; ms <= 700; ms += 16) {
+            int red = Strip.dimmed(leds, 1 - Strip.ease(ms / 700f))[0] >> 16;
+            assertTrue(ms + " ms: from " + last + " to " + red, red <= last && last - red < 16);
+            last = red;
+        }
+        assertEquals(0, Strip.dimmed(leds, 1 - Strip.ease(1.1f))[0]);
+        assertEquals(0xFF8040, Strip.dimmed(leds, Strip.ease(2))[0]);
+    }
 }
