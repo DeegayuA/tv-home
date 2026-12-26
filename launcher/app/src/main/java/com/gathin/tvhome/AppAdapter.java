@@ -566,8 +566,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         h.card.setOnClickListener(v -> launch(e));
         h.card.setContentDescription(e.label);
-        // Without the tile menu a long press is a press: nobody ends up in the settings of an app by accident.
-        h.card.setOnLongClickListener(!tileMenu ? null : v -> {
+        // Without the tile menu a long press is a press: nobody ends up in the settings of an app by accident. A website
+        // has none, and its menu is where it is changed and removed, so its tile always has one.
+        h.card.setOnLongClickListener(!tileMenu && !Sites.is(e.pkg) ? null : v -> {
             int pos = h.getBindingAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) listener.onTileLongPress(pos, v);
             return true;
