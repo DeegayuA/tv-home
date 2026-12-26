@@ -589,6 +589,7 @@ public class HomeKeyService extends AccessibilityService {
         if (running != this || !OpenOnStart.home(this) || getSystemService(PowerManager.class).isInteractive()
                 || watching.console()) return;
         openHome();
+        if (!stockHomeStays()) watching.homeWaits();   // Android's own Home is not stopped in the dark, and so does not say it
         // After Home: YouTube's app is below this page, and would light the screen when it comes to the front.
         if (TubeActivity.waits != null) TubeActivity.waits.finish();
     };
@@ -612,7 +613,8 @@ public class HomeKeyService extends AccessibilityService {
         if (OpenOnStart.television(this)) handler.postDelayed(television, first);
         if (!OpenOnStart.home(this)) return;
         homeUntil = SystemClock.elapsedRealtime() + 3 * ms;
-        handler.postDelayed(home, first);
+        // Home that has waited is there already: only a look whether something else came, such as a console that woke the TV.
+        handler.postDelayed(home, watching.waited() ? 2 * ms : first);
     }
 
     private void stay() {

@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
@@ -46,9 +47,18 @@ public class LofiVideoTest {
     }
 
     @Test public void aSlowInternetGetsASmallerVideoAndLaterAnotherTry() {
-        assertEquals(1, LofiVideo.size(0, 1, false));
-        assertEquals("720p is the least", 3, LofiVideo.size(3, 1, false));
-        assertEquals(2, LofiVideo.size(3, 0, true));
-        assertEquals("4K is the most", 0, LofiVideo.size(0, -1, true));
+        int best = LofiVideo.best(0);
+        assertEquals(2, LofiVideo.size(1, 1, false, best));
+        assertEquals("480p is the least", 5, LofiVideo.size(5, 1, false, best));
+        assertEquals(4, LofiVideo.size(5, 0, true, best));
+        assertEquals("4K is the most", 1, LofiVideo.size(1, -1, true, best));
+        assertEquals("unless somebody wants 8K", 0, LofiVideo.size(1, -1, false, LofiVideo.best(4320)));
+        assertEquals("or less", 3, LofiVideo.size(1, -1, true, LofiVideo.best(1080)));
+    }
+
+    @Test public void theChoiceEndsWithTheScreen() {
+        assertArrayEquals(new int[]{0, 2160, 1440, 1080, 720, 480}, LofiVideo.sizes(2160));
+        assertEquals(4320, LofiVideo.sizes(4320)[1]);
+        assertArrayEquals(new int[]{0, 1080, 720, 480}, LofiVideo.sizes(720));
     }
 }

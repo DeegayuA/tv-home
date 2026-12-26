@@ -388,7 +388,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The bulb: the lights behind the TV, once they were set up. */
     private View btnLights;
     /** The TV went to standby with Home in front. */
-    private boolean slept;
+    private boolean slept, woke;
     /** Key of the tile being carried in reorder mode, or null. */
     private String movingKey;
     /** Tile order when reorder mode started, to save only when something moved. */
@@ -614,6 +614,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.forceHasOverlappingRendering(false);
         heroMeta = findViewById(R.id.heroMeta);
         heroDots = findViewById(R.id.heroDots);
+        hero.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fitHero());
         heroArt = findViewById(R.id.heroArt);
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
@@ -925,8 +926,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         launcherSettingsButton = cfg.launcherSettingsButton;
         if (launcherSettingsButton) {
-            ((TextView) btnSettings).setText(R.string.launcher_settings);
-            ((TextView) btnSettings).setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home_settings_pill, 0, 0, 0);
+            ((TextView) btnSettings).setText(R.string.settings);
         }
         boolean buttonPanel = cfg.settingsButtonPanel;
         btnSettings.setOnClickListener(v -> {
@@ -948,7 +948,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         findViewById(R.id.btnHouse).setOnClickListener(v -> open(new Intent(this, HouseActivity.class)));
         View btnSaver = findViewById(R.id.btnSaver);
-        btnSaver.setOnClickListener(v -> open(new Intent(this, SaverActivity.class)));
+        btnSaver.setOnClickListener(v -> open(new Intent(this, SaverSettingsActivity.class)));
         btnReorder = findViewById(R.id.btnReorder);
         btnReorder.setOnClickListener(v -> toggleReorder());
         btnReorder.setVisibility(cfg.reorderButton ? View.VISIBLE : View.GONE);
@@ -1230,9 +1230,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
-        if (slept && OpenOnStart.home(this)) firstTile();   // as the settings promise: OK is normal television
-        if (slept || !came) comeIn();
+        woke = slept;
         slept = false;
+        if (woke && OpenOnStart.home(this)) firstTile();   // as the settings promise: OK is normal television
+        if (woke || !came) comeIn();
         came = true;
     }
 
@@ -1276,6 +1277,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateLightsButton();
         shelf.refresh();
         loadShelfPicture();   // the picture that belongs to the title, then they go on where they stopped
+        woke = false;
         // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
         // when the network or the inputs change, so this refresh only catches anything missed. Its binder calls
         // (about 7 ms on a TCL C755, most of it WifiManager.getConnectionInfo) would hold up the first frame back
@@ -2220,7 +2222,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             hero.animate().cancel();
             ambient.animate().cancel();
             fillHero(position, label);
-            hero.setTranslationY(y);
+            moveHero(y);
             hero.setTranslationX(0f);
             hero.setAlpha(1f);
             if (ambientGlow) {
@@ -2236,7 +2238,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             hero.animate().cancel();
             ambient.animate().cancel();
             fillHero(position, label);
-            hero.setTranslationY(y);
+            moveHero(y);
             hero.setTranslationX(0f);
             hero.animate().alpha(1f).setDuration(260).start();
             if (ambientGlow) {
@@ -2248,7 +2250,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (advancedEffects) hero.animate().cancel();
             hero.animate().alpha(0f).translationX(-12 * density).setDuration(120).withEndAction(() -> {
                 fillHero(position, label);
-                hero.setTranslationY(y);
+                moveHero(y);
                 hero.setTranslationX(12 * density);
                 hero.animate().alpha(1f).translationX(0f).setDuration(200).start();
             }).start();
@@ -2265,7 +2267,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }).start();
             }
         } else {
-            hero.setTranslationY(y);
+            moveHero(y);
             // onPause cancels the fade-ins, and a second Home during one lands on the same tile, which starts none:
             // finish them, or the shelf and the glow stay dim until focus moves to another app.
             if (hero.getAlpha() < 1f) hero.animate().alpha(1f).setDuration(260).start();
@@ -2273,6 +2275,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 ambient.animate().alpha(1f).setDuration(600).start();
             }
         }
+    }
+
+    /** Moves the shelf up or down, so that it hangs right above the dock. */
+    private void moveHero(float y) {
+        hero.setTranslationY(y);
+        fitHero();
+    }
+
+    /** More rows below the dock lift it, and a long title grows upwards: the whole shelf gets smaller before it reaches the
+     *  clock. */
+    private void fitHero() {
+        View clock = findViewById(R.id.leftBlock);
+        if (hero.getHeight() == 0 || clock.getHeight() == 0) return;
+        Rect header = new Rect(0, 0, clock.getWidth(), clock.getHeight());
+        root.offsetDescendantRectToMyCoords(clock, header);
+        float fits = heroScale(hero.getBottom() + hero.getTranslationY() - header.bottom, hero.getHeight());
+        hero.setPivotX(0);
+        hero.setPivotY(hero.getHeight());
+        hero.setScaleX(fits);
+        hero.setScaleY(fits);
+    }
+
+    static float heroScale(float room, float tall) {
+        return Math.max(0.5f, Math.min(1, room / tall));
     }
 
     /** The shelf's text: the video that is showing, or just the tile's name when it has none. */
@@ -2391,7 +2417,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Shelf.Item item = shelfItems.get(shelfIndex);
         if (item.equals(shelfUp)) {   // back from an app: it is still there
             fadeHeroArt(heroArtAlpha);
-            tellLights(null);   // it may have come up behind the dark screen, where the lights do not look
+            if (woke) tellLights(null);   // it came up behind the dark screen, where the lights do not look
             scheduleShelf();
             return;
         }
@@ -4375,8 +4401,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!launcherSettingsButton) addSettingsMenuRow(rows, popup, R.drawable.ic_home_settings, R.string.launcher_settings,
                 () -> startActivityForResult(new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
         addSettingsMenuRow(rows, popup, R.drawable.ic_swap_vert, R.string.edit_home, this::startEditing);
-        addSettingsMenuRow(rows, popup, R.drawable.ic_lights, R.string.lights_title, this::openLights);
-        addSettingsMenuRow(rows, popup, R.drawable.ic_picture, R.string.saver_start, () -> open(new Intent(this, SaverActivity.class)));
         // Firmware that ships its own settings app next to the AOSP one (Xiaomi China is one): the
         // vendor app holds pages the AOSP settings has no row for, such as Account & Security with
         // the ADB switch. Offered here only while one of them is installed.

@@ -348,10 +348,10 @@ final class Strip {
         return out;
     }
 
-    /** From the settings, "red,green,blue" in per cent. Anything else: the usual ones. */
+    /** From the settings, "red,green,blue" in per cent. Anything else: the usual ones, and so are the usual ones of before. */
     static int[] even(String saved) {
         String[] parts = saved == null ? new String[0] : saved.split(",");
-        if (parts.length != 3) return EVEN;
+        if (parts.length != 3 || saved.equals("100,96,79")) return EVEN;
         int[] out = new int[3];
         try {
             for (int k = 0; k < 3; k++) out[k] = Math.max(10, Math.min(100, Integer.parseInt(parts[k].trim())));

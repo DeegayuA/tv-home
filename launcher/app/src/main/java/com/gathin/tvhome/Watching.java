@@ -188,7 +188,12 @@ final class Watching implements DisplayManager.DisplayListener {
 
     /** Home stands behind the dark screen: what is over it at switch-on, somebody has opened. */
     void homeWaits() {
-        if (!awake) shows(null);
+        if (!awake) shown = null;   // not in the note: an update in the dark would take Home for the app of last time
+    }
+
+    /** Home stood behind the dark screen, so it is on the screen already, unless something came over it. */
+    boolean waited() {
+        return before == null;
     }
 
     private void shows(String pkg) {

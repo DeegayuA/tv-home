@@ -124,8 +124,17 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           mv app-release.apk tv-home.apk
+          before=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')
+          # What is new: the message of every commit since then, without the line breaks inside its paragraphs.
+          {
+            echo "## What's new"
+            gh api "repos/$GITHUB_REPOSITORY/compare/$before...$GITHUB_SHA" --jq '.commits[].commit.message | "\n### " + .' |
+              perl -0777 -pe 's/(?<=\S)\n(?![\n#*|-])/ /g'
+            echo
+            echo "**To install:** \`tv-home.apk\` below. [Every line that changed](https://github.com/$GITHUB_REPOSITORY/compare/$before...v$VERSION)"
+          } > notes.md
           gh release create "v$VERSION" tv-home.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "TV Home $VERSION" --generate-notes --prerelease
+            --title "TV Home $VERSION" --notes-file notes.md --prerelease
 
   # Only when started by hand (gh workflow run build.yml): a virtual TV with the same Android as the real one.
   try:

@@ -446,11 +446,12 @@ public final class VideosActivity extends Activity {
                 .setDataAndType(Uri.parse("file://" + film.file.getPath()), "video/*");
     }
 
-    /** @param app a player, or null for any. */
+    /** VLC needs a task of its own: in ours it opens its player twice, and the two end each other.
+     *  @param app a player, or null for any. */
     private Intent player(Film film, String app) {
         return new Intent(Intent.ACTION_VIEW).setPackage(app)
                 .setDataAndType(film.uri != null ? film.uri : Uri.fromFile(film.file), "video/*")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
     /** Plays the film in the first of these players that is on this TV. */
@@ -561,8 +562,29 @@ public final class VideosActivity extends Activity {
         return row;
     }
 
+    /** The TV's own player stands still every second in films with Dolby Digital Plus sound, as it takes the time from
+     *  the sound and gets that wrong (TCL C645). Without that sound it is the better one: it shows HDR as it is. */
     private void playBest(Film film) {
-        play(film, tvPlayer(film), player(film, VLC), player(film, null));
+        Intent tv = tvPlayer(film), vlc = player(film, VLC), any = player(film, null);
+        disk.execute(() -> {
+            boolean plus = dolbyPlus(film.file);
+            runOnUiThread(() -> play(film, plus ? vlc : tv, plus ? tv : vlc, any));
+        });
+    }
+
+    private static boolean dolbyPlus(File file) {
+        MediaExtractor film = new MediaExtractor();
+        try {
+            film.setDataSource(file.getPath());
+            for (int i = 0; i < film.getTrackCount(); i++) {
+                String type = film.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                if (type != null && type.startsWith("audio/eac3")) return true;
+            }
+        } catch (IOException | RuntimeException unreadable) {   // the player will say so too
+        } finally {
+            film.release();
+        }
+        return false;
     }
 
     /** Disk thread. Our own films go at once, with their subtitles. For one that another app brought, Android itself asks. */

@@ -8,6 +8,8 @@ import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -80,7 +82,7 @@ final class LofiVideo extends FrameLayout {
     /** The network is there and a video still does not play: the next one. Not sooner, as an advertisement may run. */
     private static final long STUCK_MS = 180_000L;
     /** Where there are several own clips, each is repeated for at least this time. A video of YouTube makes room after. */
-    private static final long CLIP_MS = 300_000L, TUBE_MS = 1_800_000L;
+    private static final long CLIP_MS = 300_000L;
     /** How often the lights look at the picture, and how long after its start for the first time. */
     private static final long LOOK_AT_IT_MS = 80L, FIRST_LOOK_MS = 500L;
     /** The same for a video that somebody watches: the pause between two looks, so about 30 a second. */
@@ -88,12 +90,18 @@ final class LofiVideo extends FrameLayout {
     private static final int SEEN_WIDTH = 96, SEEN_HEIGHT = 54;   // as LightColors
     private static final long STILL_MS = 1_000L, SHOW_MS = 250L;
     private static final int SEEN = 200;
-    /** YouTube sends the quality that fits the size of its player: up to 4K, 1440p, 1080p, 720p. When the video stands
+    /** YouTube sends the quality that fits the size of its player, here in heights of the screen. When the video stands
      *  still for SLOW_MS the internet is too slow for this one. The next video, or the next day, tries a better one. */
     static final String SIZE_KEY = "saver_size", SIZE_DAY_KEY = "saver_size_day";
-    private static final String[] SIZES = {"2", "1.34", "1", "0.67"};
+    private static final int[] LINES = {4320, 2160, 1440, 1080, 720, 480};
+    private static final String[] SIZES = {"4", "2", "1.34", "1", "0.67", "0.45"};
     /** Which of them is 1080p. An app's window has no more pixels on a TV, and what moves fast needs the decoder's time. */
-    private static final int FULL_HD = 2;
+    private static final int FULL_HD = 3;
+    /** Chosen on the page of the screen saver. The best size, in LINES, or 0: up to 4K, by the speed of the internet; films
+     *  in HDR too; the data saver (0: off, 1: the smallest size, 2: and only for a while, see LofiDream); and after how many
+     *  minutes another video comes, 0: at its end. */
+    static final String BEST_KEY = "saver_best", HDR_KEY = "saver_hdr", DATA_KEY = "saver_data", CHANGE_KEY = "saver_change";
+    static final int[] CHANGE = {30, 10, 60, 0};
     private static final long SLOW_MS = 5_000L;
     private static final int TIMEOUT_MS = 5_000;
 
@@ -270,15 +278,28 @@ final class LofiVideo extends FrameLayout {
     /** The size of the player, for this internet. @param by 1: a smaller one, -1: a larger one, 0: the one that is right */
     private String size(int by) {
         long today = LocalDate.now().toEpochDay();
-        int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today));
+        int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today), best(settings.getInt(BEST_KEY, 0)));
         settings.edit().putInt(SIZE_KEY, now).putLong(SIZE_DAY_KEY, today).apply();
-        String size = SIZES[watcher == null ? now : Math.max(FULL_HD, now)];
+        String size = SIZES[watcher != null ? Math.max(FULL_HD, now) : settings.getInt(DATA_KEY, 0) > 0 ? SIZES.length - 1 : now];
         if (ready) say("size " + size);
         return size;
     }
 
-    static int size(int before, int by, boolean anotherDay) {
-        return Math.max(0, Math.min(SIZES.length - 1, before + by - (anotherDay ? 1 : 0)));
+    static int size(int before, int by, boolean anotherDay, int best) {
+        return Math.max(best, Math.min(SIZES.length - 1, before + by - (anotherDay ? 1 : 0)));
+    }
+
+    /** The place in SIZES of the best one that somebody allows. 8K only for those who ask for it. */
+    static int best(int lines) {
+        for (int i = 0; i < LINES.length; i++) if (LINES[i] == lines) return i;
+        return 1;
+    }
+
+    /** What there is to choose on a screen with so many lines: 0, by itself, and then from the best to the smallest. */
+    static int[] sizes(int screen) {
+        int[] fit = Arrays.stream(LINES).filter(lines -> lines <= Math.max(1080, screen)).toArray(), all = new int[fit.length + 1];
+        System.arraycopy(fit, 0, all, 1, fit.length);
+        return all;
     }
 
     /** Another video, unless this is the only one that plays. This one played for a long time: perhaps a better one does too. */
@@ -286,7 +307,13 @@ final class LofiVideo extends FrameLayout {
         size(-1);
         int next = after(at, 1, clips, bad);
         if (next != at) show(next);
-        else main.postDelayed(change, TUBE_MS);
+        else changeLater();
+    }
+
+    private void changeLater() {
+        main.removeCallbacks(change);
+        int minutes = settings.getInt(CHANGE_KEY, CHANGE[0]);
+        if (minutes > 0) main.postDelayed(change, minutes * 60_000L);
     }
 
     /** Shows the video at this place, or gives up (-1). */
@@ -368,11 +395,31 @@ final class LofiVideo extends FrameLayout {
     /** The films for the screen saver that are there, by name. */
     private String[] clips() {
         List<String> names = new ArrayList<>();
+        boolean hdr = settings.getBoolean(HDR_KEY, true);
         for (String name : FilmRules.of(getContext()).with(FilmRules.SAVER)) {
-            if (VideoInfo.arriving(name) == null && new File(folder, name).length() > 0) names.add(name);
+            File film = new File(folder, name);
+            if (VideoInfo.arriving(name) == null && film.length() > 0 && (hdr || !hdr(film))) names.add(name);
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
         return names.toArray(new String[0]);
+    }
+
+    /** The TV turns to its full light for such a film. */
+    private static boolean hdr(File film) {
+        MediaExtractor tracks = new MediaExtractor();
+        try {
+            tracks.setDataSource(film.getPath());
+            for (int i = 0; i < tracks.getTrackCount(); i++) {
+                MediaFormat track = tracks.getTrackFormat(i);
+                if ("video/dolby-vision".equals(track.getString(MediaFormat.KEY_MIME))) return true;
+                int curve = track.containsKey(MediaFormat.KEY_COLOR_TRANSFER) ? track.getInteger(MediaFormat.KEY_COLOR_TRANSFER) : 0;
+                if (curve == MediaFormat.COLOR_TRANSFER_ST2084 || curve == MediaFormat.COLOR_TRANSFER_HLG) return true;
+            }
+        } catch (IOException | RuntimeException damaged) {   // the player will say so too
+        } finally {
+            tracks.release();
+        }
+        return false;
     }
 
     private void openClip() {
@@ -455,6 +502,7 @@ final class LofiVideo extends FrameLayout {
         PixelCopy.OnPixelCopyFinishedListener copied = result -> {
             if (turn != now) return;
             if (result == PixelCopy.SUCCESS) {
+                if (clip != null) LofiDream.dim(seen, LofiDream.brightness(settings));   // a page was copied with the veil over it
                 later(() -> colours(seen), found -> {   // the next look only now: on a busy TV they must not queue up
                     tell(found);
                     if (mine != looks) return;   // play was pressed meanwhile: that look goes on, or there would be two of them
@@ -625,8 +673,7 @@ final class LofiVideo extends FrameLayout {
                 Arrays.fill(bad, clips, bad.length, false);   // what was wrong with the others may be over
                 if (watcher == null) {
                     remember();
-                    main.removeCallbacks(change);
-                    main.postDelayed(change, TUBE_MS);
+                    changeLater();
                 }
                 main.removeCallbacks(follow);
                 main.postDelayed(follow, watcher == null ? FIRST_LOOK_MS : 0);
@@ -714,11 +761,24 @@ final class LofiVideo extends FrameLayout {
 
     /** The colours of the picture that YouTube shows for a video. */
     private static int[] cover(String id) throws IOException {
+        return colours(cover(id, 8));
+    }
+
+    /** That picture itself, for the page of the screen saver; null without internet. */
+    static Bitmap still(String id) {
+        try {
+            return cover(id, 2);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static Bitmap cover(String id, int every) throws IOException {
         BitmapFactory.Options small = new BitmapFactory.Options();
-        small.inSampleSize = 8;
+        small.inSampleSize = every;
         for (String size : new String[]{"maxresdefault", "hqdefault"}) {
             try (InputStream in = picture(id, size).getInputStream()) {
-                return colours(BitmapFactory.decodeStream(in, null, small));
+                return BitmapFactory.decodeStream(in, null, small);
             } catch (FileNotFoundException noSuchSize) {   // 404
             }
         }

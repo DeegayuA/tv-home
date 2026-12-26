@@ -110,7 +110,7 @@
     <string name="lightspage_rest">More settings</string>
     <string name="lightspage_rest_more">Show</string>
     <string name="lightspage_rest_less">Hide</string>
-    <string name="lightspage_rest_says">Colours, smoothness, light range, patterns and more.</string>
+    <string name="lightspage_rest_says">Home screen, light range, patterns and more.</string>
     <string name="lightspage_calm">Calm colours</string>
     <string name="lightspage_white">Soft white</string>
     <!-- %1$d is the brightness, 1 to 100. -->

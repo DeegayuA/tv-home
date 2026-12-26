@@ -1,137 +1,63 @@
 package com.gathin.tvhome;
 
 import android.animation.ValueAnimator;
-import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.AsyncTask;
-import android.os.Bundle;
-import android.text.InputType;
-import android.text.TextUtils;
-import android.util.AttributeSet;
-import android.view.KeyEvent;
-import android.view.SoundEffectConstants;
-import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.Interpolator;
-import android.widget.ImageView;
 import android.provider.Settings;
+import android.text.InputType;
+import android.util.AttributeSet;
 import android.view.View;
-import android.widget.TextView;
 import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.IntConsumer;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 
 /**
- * "Home screen settings", laid out and used as the page "Lights": left and right change a row, OK too, or it opens what is
- * behind it. The drawn TV shows Home as it is chosen. The TV's own settings stay one row away.
+ * Behind the gear: the TV's own settings, and everything about Home. What has its own button on Home, the lights and the
+ * screen saver, is not here again. The drawn TV shows Home as it is chosen.
  */
-public final class LauncherSettingsActivity extends Activity {
-    @Override
-    protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
-    }
-
+public final class LauncherSettingsActivity extends RowsActivity {
     /** In the result: Home goes into edit mode. */
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
     private static final Integer[] COLUMNS = {4, 5, 6, 7}, ROWS = {0, 1, 2, 3}, DOCK = {30, 50, 70, 100};
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
-    private static final int MOVE_MS = 160;
 
-    /** One line of the page. */
-    private final class Row {
-        final View view;
-        final TextView value;
-        final int icon;
-        final IntSupplier says;
-        final Supplier<String> chosen;
-        /** An arrow, -1 or 1. null: nothing to choose, OK opens something. */
-        final IntConsumer change;
-        final Runnable open;
-
-        Row(int name, int icon, IntSupplier says, Supplier<String> chosen, IntConsumer change, Runnable open) {
-            view = getLayoutInflater().inflate(R.layout.row_setting, list, false);
-            value = (TextView) ((ViewGroup) view).getChildAt(1);
-            ((TextView) ((ViewGroup) view).getChildAt(0)).setText(name);
-            view.setId(name);   // Android gives the focus back by it when the page starts anew
-            this.icon = icon;
-            this.says = says;
-            this.chosen = chosen;
-            this.change = change;
-            this.open = open;
-            view.setOnFocusChangeListener((v, focused) -> { if (focused) select(this); });
-            view.setOnClickListener(v -> {
-                if (open != null) open.run();
-                else step(this, 1);
-            });
-            if (gap) ((LinearLayout.LayoutParams) view.getLayoutParams()).topMargin = Math.round(14 * density);
-            gap = false;
-            list.addView(view);
-            rows.add(this);
-        }
-    }
-
-    private final List<Row> rows = new ArrayList<>();
-    private final Interpolator ease = new DecelerateInterpolator(1.6f);
-    private SharedPreferences choices;
-    private Config config;
-    private ViewGroup list;
-    private Row selected, effects;
-    /** The next row begins a new group. */
-    private boolean gap;
-    private float density;
-    /** How long a movement takes. 0 until the page stands: nothing moves while it opens. */
-    private int motion;
-    private View frame, less, more;
-    private ImageView icon;
-    private TextView says;
+    private Row effects;
     private Preview preview;
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        setContentView(R.layout.activity_launcher_settings);
-        choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
-        config = Config.load(this);
-        density = getResources().getDisplayMetrics().density;
-        list = findViewById(R.id.settingsRows);
-        frame = findViewById(R.id.settingsFrame);
-        less = findViewById(R.id.settingsLess);
-        more = findViewById(R.id.settingsMore);
-        icon = findViewById(R.id.settingsIcon);
-        says = findViewById(R.id.settingsSays);
+    void fill() {
+        this.<TextView>findViewById(R.id.settingsTitle).setText(R.string.settings);
         preview = findViewById(R.id.settingsPreview);
+        preview.setVisibility(View.VISIBLE);
         try {
             this.<TextView>findViewById(R.id.version).setText(getString(R.string.version_state,
                     getPackageManager().getPackageInfo(getPackageName(), 0).versionName));
         } catch (PackageManager.NameNotFoundException impossible) {   // it is this app
         }
-        // Mirror text alignment without globally opting the launcher into RTL.
-        if (getResources().getBoolean(R.bool.rtl_menu_bar))
-            findViewById(android.R.id.content).setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-
+        page(R.string.settings_tv, R.drawable.ic_settings, R.string.settings_tv_says, R.string.settings_open,
+                () -> open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
+        // Firmware with its own settings app beside Android's (Xiaomi China is one) keeps pages there that the other has not.
+        Intent vendor = SystemSettings.vendorIntent(this);
+        if (vendor != null) page(R.string.native_settings, R.drawable.ic_settings, R.string.settings_tv_says, R.string.settings_open,
+                () -> open(vendor));
         page(R.string.edit_home, R.drawable.ic_swap_vert, R.string.settings_edit_says, R.string.settings_open, () -> {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
             finish();
         });
-        page(R.string.lights_title, R.drawable.lights_bulb, R.string.settings_lights_says, R.string.settings_open,
-                () -> open(LightsActivity.intent(this, null)));
+        // Once they are found they have their own button on Home, and one way there is enough.
+        if (!Lights.of(this).known()) page(R.string.lights_title, R.drawable.lights_bulb, R.string.settings_lights_says,
+                R.string.settings_open, () -> open(LightsActivity.intent(this, null)));
         page(R.string.settings_set_up, R.drawable.lights_tv, R.string.settings_set_up_says, R.string.settings_open,
                 () -> open(new Intent(this, SetUpActivity.class)));
 
@@ -151,16 +77,6 @@ public final class LauncherSettingsActivity extends Activity {
                 () -> getString(Seasons.NAMES[at(Seasons.KEY, Seasons.KEYS)]), by -> next(Seasons.KEY, Seasons.KEYS, by), null);
         new Row(R.string.house_title, R.drawable.ic_house, () -> R.string.settings_house_says,
                 () -> orOff(HouseActivity.address(this)), null, this::askHouse);
-
-        gap = true;
-        page(R.string.settings_saver, R.drawable.ic_saver, R.string.settings_saver_says, R.string.settings_saver_start,
-                () -> open(new Intent(this, SaverActivity.class)));
-        new Row(R.string.settings_scene, R.drawable.ic_picture, () -> R.string.settings_scene_says,
-                () -> getString(LofiDream.SCENE_NAMES[at(LofiDream.SCENE_KEY, LofiDream.SCENES)]),
-                by -> next(LofiDream.SCENE_KEY, LofiDream.SCENES, by), null);
-        new Row(R.string.settings_sound, R.drawable.ic_sound_on, () -> R.string.settings_sound_says,
-                () -> getString(LofiDream.SOUND_NAMES[at(LofiDream.SOUND_KEY, LofiDream.SOUNDS)]),
-                by -> next(LofiDream.SOUND_KEY, LofiDream.SOUNDS, by), null);
 
         gap = true;
         new Row(R.string.settings_columns, 0, () -> R.string.settings_columns_says, () -> String.valueOf(config.columns),
@@ -203,92 +119,20 @@ public final class LauncherSettingsActivity extends Activity {
                         .setPositiveButton(android.R.string.ok, null).show());
         page(R.string.settings_default, R.drawable.lights_home, R.string.settings_default_says, R.string.settings_open,
                 () -> open(new Intent(this, HomeSettingsActivity.class)));
-        page(R.string.settings_tv, R.drawable.ic_settings, R.string.settings_tv_says, R.string.settings_open,
-                () -> open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
-
-        select(rows.get(0));
-        rows.get(0).view.requestFocus();
-    }
-
-    /** A row that opens something. */
-    private void page(int name, int icon, int says, int value, Runnable open) {
-        new Row(name, icon, () -> says, () -> getString(value), null, open);
+        // A launcher may not restart the TV itself; the helper for the Home button can open the TV's own menu for it.
+        if (HomeKeyService.canOpenPowerMenu()) page(R.string.power_menu, R.drawable.ic_power, R.string.settings_restart_says,
+                R.string.settings_open, HomeKeyService::openPowerMenu);
     }
 
     @Override
-    protected void onStart() {
-        super.onStart();
-        refresh();
-        frame.post(this::pace);   // after the first frame, and not while the page opens
-    }
-
-    private void pace() {
-        motion = !config.animations || !ValueAnimator.areAnimatorsEnabled() ? 0
-                : config.reducedMotion ? Motion.REDUCED_MS : MOVE_MS;
-    }
-
-    /** A choice changes when the button goes down, as on the page "Lights". */
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
-        int by = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
-        boolean ok = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
-        // What opens something waits until the button is let go: else what comes next hears that.
-        if (by == 0 && (!ok || selected.open != null)) return super.dispatchKeyEvent(event);
-        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
-        if (ok) {
-            selected.view.performClick();
-        } else if (selected.change != null) {
-            selected.view.playSoundEffect(by < 0 ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
-            step(selected, by);
-        }
-        return true;
-    }
-
-    private void select(Row row) {
-        selected = row;
-        less.setVisibility(row.change == null ? View.INVISIBLE : View.VISIBLE);
-        more.setVisibility(row.change == null ? View.INVISIBLE : View.VISIBLE);
-        row.view.post(() -> frame.animate().translationY(row.view.getTop()).setDuration(motion).setInterpolator(ease));
-        if (row.icon != 0) icon.setImageResource(row.icon);
-        icon.animate().alpha(row.icon != 0 ? 0.92f : 0).setDuration(motion);
-        preview.animate().alpha(row.icon != 0 ? 0.25f : 1).setDuration(motion);
-        text(says, getString(row.says.getAsInt()), 0);
-    }
-
-    private void step(Row row, int by) {
-        row.change.accept(by);
-        changed();
-        show(by);
-        pace();
-    }
-
-    private void refresh() {
-        show(0);
-    }
-
-    /** Everything as it is in the settings now. by: the new choice comes from the side of this arrow. */
-    private void show(int by) {
-        config = Config.load(this);
-        for (Row row : rows) text(row.value, row.chosen.get(), row == selected ? by : 0);
-        effects.view.setEnabled(config.animations);   // the arrows go past it
-        effects.view.setAlpha(config.animations ? 1 : 0.5f);
-        text(says, getString(selected.says.getAsInt()), 0);
+    void draw() {
+        enable(effects, config.animations);
         preview.show(config.columns, config.rowsBelowDock, config.dockOpacity / 100f, motion);
     }
 
-    /** Something new comes up softly, from the right (by 1), the left (-1) or in its place (0). */
-    private void text(TextView view, String text, int by) {
-        if (TextUtils.equals(view.getText(), text)) return;
-        view.setText(text);
-        if (motion == 0) return;
-        view.setAlpha(0);
-        view.setTranslationX(by * 14 * density);
-        view.animate().alpha(1).translationX(0).setDuration(motion).setInterpolator(ease);
-    }
-
-    private String onOff(boolean on) {
-        return getString(on ? R.string.on : R.string.off);
+    @Override
+    void look(boolean picture) {
+        preview.animate().alpha(picture ? 1 : 0.25f).setDuration(motion);
     }
 
     private String orOff(String text) {
@@ -304,20 +148,6 @@ public final class LauncherSettingsActivity extends Activity {
     private void ask(int what, Runnable then) {
         new AlertDialog.Builder(this).setMessage(what).setPositiveButton(android.R.string.ok, (dialog, which) -> then.run())
                 .setNegativeButton(android.R.string.cancel, null).show();
-    }
-
-    /** The place of a choice from a list; the first one until somebody chooses. */
-    private int at(String key, String[] values) {
-        return Math.max(0, Arrays.asList(values).indexOf(choices.getString(key, null)));
-    }
-
-    private void next(String key, String[] values, int by) {
-        choices.edit().putString(key, values[Math.floorMod(at(key, values) + by, values.length)]).apply();
-    }
-
-    /** The one after this in the list; one that a theme has set and is not in it counts as the first. */
-    static <T> T next(T[] values, T now, int by) {
-        return values[Math.floorMod(Math.max(0, Arrays.asList(values).indexOf(now)) + by, values.length)];
     }
 
     /** Home, as a drawing: the clock, the first row on its band, and the rows below it. */
@@ -460,7 +290,8 @@ public final class LauncherSettingsActivity extends Activity {
      * A choice was saved. Home rebuilds when it next resumes because the change count moved, whether these
      * settings are left with Back or with the remote's Home button (which cancels the activity result).
      */
-    private void changed() {
+    @Override
+    void changed() {
         setResult(RESULT_OK);
         choices.edit().putLong(Config.SETTINGS_REVISION_KEY,
                 choices.getLong(Config.SETTINGS_REVISION_KEY, 0) + 1).apply();
@@ -509,13 +340,5 @@ public final class LauncherSettingsActivity extends Activity {
         choices.edit().putString(HouseActivity.ADDRESS_KEY, address).apply();
         refresh();
         if (!address.isEmpty()) open(new Intent(this, HouseActivity.class));   // to sign in
-    }
-
-    private void open(Intent intent) {
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
-        }
     }
 }

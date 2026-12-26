@@ -17,6 +17,13 @@ public class FilmColoursTest {
         assertFalse(FilmColours.named("", ".mp4"));
     }
 
+    @Test public void vlcTidiesTheNameUp() {
+        assertTrue(FilmColours.tidied("A Long Film S01E01 HEV", "A.Long.Film.S01E01.1080p.HEV.mkv"));
+        assertFalse("another part", FilmColours.tidied("A Long Film S01E02 HEV", "A.Long.Film.S01E01.1080p.HEV.mkv"));
+        assertFalse("another order", FilmColours.tidied("Film Long", "A.Long.Film.mkv"));
+        assertFalse(FilmColours.tidied("", "A.Long.Film.mkv"));
+    }
+
     @Test public void coloursGlideInASceneAndJumpWithACut() {
         TreeMap<Long, int[]> scenes = new TreeMap<>();
         assertNull("nothing is known yet", FilmColours.at(scenes, 5_000));

@@ -54,6 +54,15 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- Darkens all of it, as chosen on the page "Screen saver". -->
+    <View
+        android:id="@+id/lofiVeil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/lofiBar"
         android:layout_width="wrap_content"

@@ -87,6 +87,15 @@ public class LightColorsTest {
         assertEquals(0x4080C0, LightColors.edges(pixels, 48, false)[Strip.WIDE + Strip.HIGH / 2]);
     }
 
+    @Test public void theLineBetweenABarAndTheFilmDoesNotCount() {   // it is half black
+        int[] pixels = new int[48 * 27];
+        Arrays.fill(pixels, BLACK);
+        for (int i = 48 * 3; i < 48 * 24; i++) pixels[i] = i / 48 == 3 || i / 48 == 23 ? 0xFF406080 : 0xFF80C0FF;
+        int[] around = LightColors.edges(pixels, 48, true);
+        assertEquals(0x80C0FF, around[5]);
+        assertEquals(0x80C0FF, around[Strip.WIDE + Strip.HIGH + 5]);
+    }
+
     @Test public void onlyTheVeryEdgeCounts() {
         for (int width : new int[]{48, 96}) {
             int[] pixels = new int[width * width * 9 / 16];

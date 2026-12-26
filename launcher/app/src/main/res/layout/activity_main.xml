@@ -151,7 +151,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|left"
         android:layout_marginStart="52dp"
-        android:orientation="vertical"
+        android:baselineAligned="false"
+        android:gravity="bottom"
+        android:orientation="horizontal"
         android:alpha="0">
 
         <!-- One press up from the first row selects it, and OK plays the trailer or the episode whose picture is up. -->
@@ -180,7 +182,7 @@
                 android:maxLines="2"
                 android:ellipsize="end" />
 
-            <!-- What the video is and whose it is, and one dot per video. -->
+            <!-- What the video is and whose it is, in one line: with two the shelf reached the clock. One dot per video. -->
             <TextView
                 android:id="@+id/heroMeta"
                 android:layout_width="wrap_content"
@@ -189,11 +191,11 @@
                 android:layout_marginTop="12dp"
                 android:drawablePadding="8dp"
                 android:gravity="center_vertical"
-                android:maxWidth="440dp"
-                android:maxLines="2"
+                android:maxWidth="480dp"
+                android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="#E6FFFFFF"
-                android:textSize="19sp"
+                android:textSize="17sp"
                 android:fontFamily="@string/font_regular"
                 android:visibility="gone" />
 
@@ -207,12 +209,11 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- For an episode: the page with all the others. Its place stays empty for other videos. -->
+        <!-- For an episode: the page with all the others. Beside the title and not below it, where the room is short. -->
         <TextView
             android:id="@+id/heroEpisodes"
             style="@style/TopButton"
-            android:layout_marginStart="18dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginStart="12dp"
             android:drawableStart="@drawable/ic_episodes"
             android:text="@string/all_episodes"
             android:visibility="invisible" />

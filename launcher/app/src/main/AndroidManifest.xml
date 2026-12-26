@@ -150,6 +150,12 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:screenOrientation="landscape" />
+        <activity
+            android:name=".SaverSettingsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:screenOrientation="landscape" />
         <!-- The pages of this home: all episodes of a series, the films in the TV's memory, the lights behind the TV,
              and what the owner has to allow. configChanges: a remote that goes to sleep and comes back must not start
              a page anew, or a film on its way to the TV is lost. -->

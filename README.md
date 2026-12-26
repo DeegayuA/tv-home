@@ -124,8 +124,9 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Drawn on the TV: rain, sea, lanterns, a fireplace, and the weather outside
 - From YouTube: colourful, calm, black for OLED, nature, cities at night, drives, ocean, space, fireplaces, lofi
 - Your own videos, without borders and without subtitles
-- From 720p to 4K by the speed of your internet
+- The quality goes by the speed of your internet, or up to a limit that you choose: from 480p to the best that your screen has
 - Rain, sea, fire, quiet evening or soft music, or no sound
+- A page of its own behind the moon: picture, sound, brightness, clock, quality, films with or without HDR, and a data saver
 - Keeps the brightness of the evening, also when a video has HDR
 
 </details>

@@ -15,6 +15,7 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.concurrent.ConcurrentSkipListMap;
@@ -55,6 +56,8 @@ final class FilmColours {
     }, "film colours"));
     private NowPlaying.Track track;
     private String title = "";
+    /** The length that was known when the file was looked for: a player may say it a moment after the title. */
+    private long length;
     private Film film;
     private boolean wanted;
     private long settled;
@@ -73,11 +76,12 @@ final class FilmColours {
     void play(NowPlaying.Track now) {
         track = now;
         String name = now == null ? "" : now.title;
-        if (name.equals(title)) return;
+        long length = now == null ? 0 : now.durationMs;
+        if (name.equals(title) && (film != null || length == this.length)) return;
         title = name;
+        this.length = length;
         forget();
         if (name.isEmpty()) return;
-        long length = now.durationMs;
         worker.execute(() -> {
             File file = find(ctx, name, length);
             main.post(() -> {
@@ -150,9 +154,10 @@ final class FilmColours {
                 null, null, null)) {
             while (c != null && c.moveToNext()) {
                 File file = new File(c.getString(0));
-                if (!named(title, file.getName()) && !title.equals(c.getString(1))) continue;
+                boolean bothSay = length > 0 && c.getLong(2) > 0;
+                if (!named(title, file.getName()) && !title.equals(c.getString(1)) && !(bothSay && tidied(title, file.getName()))) continue;
                 // A film on Netflix may have the name of a file.
-                if (length > 0 && c.getLong(2) > 0 && Math.abs(length - c.getLong(2)) > NowPlaying.SAME_LENGTH_MS) continue;
+                if (bothSay && Math.abs(length - c.getLong(2)) > NowPlaying.SAME_LENGTH_MS) continue;
                 if (file.canRead()) return file;
             }
         } catch (RuntimeException notAllowed) {   // no permission, or the memory is not ready yet
@@ -245,6 +250,19 @@ final class FilmColours {
     static boolean named(String title, String file) {
         int end = file.lastIndexOf('.');
         return title.equals(file) || end > 0 && title.equals(file.substring(0, end));
+    }
+
+    /** The same for VLC, which tidies names up: "A Film S01E01" for "A.Film.S01E01.1080p.mkv". What is left of the name
+     *  stands in it, in the same order. Other names can hold a short title too, so the length has to agree as well. */
+    static boolean tidied(String title, String file) {
+        String name = file.toLowerCase(Locale.ROOT);
+        int at = 0;
+        for (String word : title.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            int found = name.indexOf(word, at);
+            if (found < 0) return false;
+            at = found + word.length();
+        }
+        return at > 0;
     }
 
     /** The colours of this moment, or null: within a scene they glide from one whole picture to the next, and a cut
