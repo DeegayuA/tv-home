@@ -103,6 +103,7 @@
     <!-- usesCleartextTraffic: a Home Assistant in the house has no certificate (HouseActivity). Every address of the
          app itself is https. -->
     <application
+        android:name=".App"
         android:usesCleartextTraffic="true"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

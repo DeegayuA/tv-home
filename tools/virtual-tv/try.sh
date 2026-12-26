@@ -103,13 +103,13 @@ page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_
 key BACK; expect "$app/${own}MainActivity" "Back leaves the films"
 settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER"   # the gear
 page LauncherSettingsActivity 25-settings 1 $settings
-page LightsActivity 22-lights 4 $settings DPAD_DOWN DPAD_DOWN DPAD_CENTER   # no lights here, so there is no button for them on Home
+page LightsActivity 22-lights 4 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER   # no lights here, so there is no button for them on Home
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot 23-lights-below
-page SetUpActivity 24-set-up 2 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+page SetUpActivity 24-set-up 2 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
 # The helper for the buttons: Android's page opens only after "Agree". Back is no yes (a rule of Google Play).
 helpers=$(tv settings get secure enabled_accessibility_services)
 tv settings delete secure enabled_accessibility_services > /dev/null
-page SetUpActivity 24b-helper-off 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+page SetUpActivity 24b-helper-off 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
 key DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_DOWN DPAD_CENTER; sleep 1; shot 24c-consent
 asks() { tv dumpsys window windows | grep -cE "Window\{.*$app/com.gathin.tvhome.SetUpActivity\}"; }   # the page, and the question over it
 [ "$(asks)" -ge 2 ] || fail "nobody is asked before the helper is switched on"
@@ -147,7 +147,7 @@ button home; expect "$app" "Home comes back when memory was short"; sleep 2; sho
 # A TV that is short of memory may end this app in standby. Android brings the helper back in the dark, and it has forgotten
 # what was in front. Switched on again, "TV Home" has to come over the app of last time all the same. (No other way to end
 # it here: this TV has no root. A force stop also takes the helper off the list.)
-at_switch_on() { page LauncherSettingsActivity "$1" 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN "$2"; go_home; }
+at_switch_on() { page LauncherSettingsActivity "$1" 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN "$2"; go_home; }
 at_switch_on 25b-switch-on-home DPAD_RIGHT
 key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front before standby"
 old=$(tv pidof $app); key SLEEP; sleep 2; tv am force-stop $app
@@ -175,6 +175,16 @@ at_switch_on 25c-switch-on-same DPAD_LEFT
 tv am force-stop com.google.android.youtube.tv   # Android shows only the link that started it
 video; key SLEEP; sleep 6; key WAKEUP; expect com.google.android.youtube.tv "after standby the video goes on in YouTube's app"
 tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*t=2[0-9]s' || fail "YouTube's app did not get the second"
+go_home
+# A website as a tile: the third row of Settings asks for it, Enter saves, and Home stands on the new tile, which opens it.
+# Last of all, so that no tile before it moves. A keyboard on the screen would take Enter for one of its own keys.
+page LauncherSettingsActivity 30-site-row 1 $settings
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 2
+tv dumpsys input_method | grep -q 'mInputShown=true' && key BACK
+tv input text example.org; shot 30a-site-box; key ENTER
+expect "$app/${own}MainActivity" "Enter saves the website and leads to Home"; sleep 3; shot 30b-site-tile
+key DPAD_CENTER; expect "$app/${own}HouseActivity" "OK on the new tile opens the website"; sleep 6; shot 30c-site
+key BACK; expect "$app/${own}MainActivity" "Back leaves the website"
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6

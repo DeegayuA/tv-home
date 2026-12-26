@@ -4,10 +4,13 @@
     <string name="site_add">Add a website</string>
     <string name="site_change">Change the website</string>
     <string name="site_says">A website as a tile on Home, full screen.</string>
-    <string name="site_about">Type the address, then press the tick of the keyboard. The site gets a tile on Home and opens full screen: the arrows move a pointer, OK presses, Back goes back.</string>
+    <string name="site_about">Type the address, then press the tick of the keyboard. The site gets a tile on Home and opens full screen: the arrows move a pointer, OK presses, Back goes back. Holding OK there gives the arrows to the page itself.</string>
     <string name="site_address">Address, for example example.org</string>
     <string name="site_name">Name on the tile</string>
     <string name="site_wrong">This is not an address.</string>
     <string name="site_silent">This website does not answer.</string>
     <string name="site_added">The tile is on Home now.</string>
+    <string name="site_hint">Hold OK to switch between the pointer and the arrow keys.</string>
+    <string name="site_arrows">Arrow keys: the arrows move through the page, OK presses. Hold OK for the pointer.</string>
+    <string name="site_pointer">Pointer: the arrows move it, OK presses. Hold OK for the arrow keys.</string>
 </resources>

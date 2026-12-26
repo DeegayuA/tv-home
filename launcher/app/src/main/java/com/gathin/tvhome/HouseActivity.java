@@ -34,7 +34,8 @@ import java.util.Locale;
 /**
  * The dashboard of somebody's own Home Assistant, or a website the owner put on Home ({@link Sites}), full screen. A page asks
  * for its account itself, and WebView keeps the login: this app never sees it. A page is made for a finger or a mouse, so the
- * arrow keys move a pointer, OK is the finger (hold it for a long press), and at the edges the page scrolls.
+ * arrow keys move a pointer, OK is the finger (hold it for a long press), and at the edges the page scrolls. A website that
+ * was made for a remote gets the arrows itself: holding OK there switches between the two, and each site keeps its way.
  */
 public class HouseActivity extends Activity {
     static final String ADDRESS_KEY = "house_address";
@@ -44,6 +45,8 @@ public class HouseActivity extends Activity {
     private static final int STEP = 28, LONGEST = 90;
     /** After so long without an arrow the pointer of a website goes, so that it does not stand in a video. */
     private static final long RESTS_MS = 4_000;
+    /** OK held for so long on a website switches between the pointer and the arrows of the remote. */
+    private static final long HOLD_MS = 600;
 
     private WebView web;
     private FrameLayout all;
@@ -53,6 +56,8 @@ public class HouseActivity extends Activity {
     private boolean entered;
     /** The key of the website, or null: Home Assistant. */
     private String site;
+    /** The arrows go to the website itself and there is no pointer: for a page that was made for a remote. */
+    private boolean arrows;
     private PageLight light;
     /** A video of the page that has the whole screen, and the word to the page that it has it no longer. */
     private View film;
@@ -136,8 +141,7 @@ public class HouseActivity extends Activity {
                     leave();
                     return;
                 }
-                Toast.makeText(HouseActivity.this, R.string.site_silent, Toast.LENGTH_LONG).show();
-                if (view.canGoBack()) view.goBack();
+                Toast.makeText(HouseActivity.this, R.string.site_silent, Toast.LENGTH_LONG).show();   // Back leaves WebView's own words
             }
 
             /** Nothing is loaded from a server that cannot show who it is. A website only ends when it is that server itself:
@@ -164,6 +168,7 @@ public class HouseActivity extends Activity {
                 filmEnds = ends;
                 all.addView(view, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT));
+                view.requestFocus();   // the page is drawn in this view now, and the buttons of the remote reach it here
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
 
@@ -195,7 +200,12 @@ public class HouseActivity extends Activity {
         setContentView(all);
         all.post(() -> point(all.getWidth() / 2f, all.getHeight() / 2f));
         web.requestFocus();
-        if (shown != null) light = new PageLight(this, null, () -> { });
+        if (shown != null) {
+            arrows = Sites.arrows(this, site);
+            pointer.setVisibility(arrows ? View.GONE : View.VISIBLE);
+            light = new PageLight(this, null, () -> { });
+            if (Sites.tellsHold(this)) Toast.makeText(this, R.string.site_hint, Toast.LENGTH_LONG).show();
+        }
         web.loadUrl(shown == null ? address(this) : shown.address);
     }
 
@@ -209,6 +219,7 @@ public class HouseActivity extends Activity {
         if (film == null) return;
         WebChromeClient.CustomViewCallback ends = filmEnds;
         all.removeView(film);
+        web.requestFocus();
         film = null;
         filmEnds = null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -243,6 +254,35 @@ public class HouseActivity extends Activity {
         event.recycle();
     }
 
+    /** OK on a website. Let go at once it is one touch of the finger, or the page's own OK when the arrows are the page's.
+     *  Held, it switches between the pointer and the arrows. So nothing is pressed before the button is let go: a finger
+     *  that stays down would mark the words of a page. */
+    private void ok(KeyEvent event) {
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (down && event.getRepeatCount() == 0) {
+            pressedAt = SystemClock.uptimeMillis();
+        } else if (pressedAt == 0) {
+            return;   // the press that opened this page from Home, or one that has switched already
+        } else if (event.getEventTime() - event.getDownTime() >= HOLD_MS) {
+            pressedAt = 0;
+            arrows = !arrows;
+            Sites.arrows(this, site, arrows);
+            pointer.setVisibility(arrows ? View.GONE : View.VISIBLE);
+            if (!arrows) point(x, y);   // seen again, where it was
+            Toast.makeText(this, arrows ? R.string.site_arrows : R.string.site_pointer, Toast.LENGTH_LONG).show();
+        } else if (!down) {
+            if (arrows) {
+                super.dispatchKeyEvent(KeyEvent.changeAction(event, KeyEvent.ACTION_DOWN));
+                super.dispatchKeyEvent(event);
+            } else {
+                pressedAt = SystemClock.uptimeMillis();
+                finger(MotionEvent.ACTION_DOWN);
+                finger(MotionEvent.ACTION_UP);
+            }
+            pressedAt = 0;
+        }
+    }
+
     private void scroll(int right, int down) {
         MotionEvent.PointerProperties mouse = new MotionEvent.PointerProperties();
         mouse.toolType = MotionEvent.TOOL_TYPE_MOUSE;
@@ -262,15 +302,18 @@ public class HouseActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-        int right = 0, below = 0;
-        switch (event.getKeyCode()) {
+        int key = event.getKeyCode(), right = 0, below = 0;
+        if (arrows && key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_RIGHT) return super.dispatchKeyEvent(event);
+        switch (key) {
             case KeyEvent.KEYCODE_DPAD_LEFT: right = -1; break;
             case KeyEvent.KEYCODE_DPAD_RIGHT: right = 1; break;
             case KeyEvent.KEYCODE_DPAD_UP: below = -1; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: below = 1; break;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
-                if (down && event.getRepeatCount() == 0) {
+                if (site != null) {
+                    ok(event);
+                } else if (down && event.getRepeatCount() == 0) {
                     pressedAt = SystemClock.uptimeMillis();
                     finger(MotionEvent.ACTION_DOWN);
                 } else if (!down && pressedAt != 0) {

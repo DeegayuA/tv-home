@@ -104,17 +104,9 @@ public class HomeKeyService extends AccessibilityService {
     private GamepadPassthrough gamepads;
     /** Screen-off receiver while guard_off_in_standby is set; null otherwise. */
     private BroadcastReceiver standbyExit;
-    /** A screensaver is running. */
-    private boolean dreaming;
-    private final BroadcastReceiver dreams = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
-        }
-    };
-
+    /** A screensaver is running. The whole app is told ({@link App}): a page knows it too while this helper is off. */
     static boolean dreams() {
-        return running != null && running.dreaming;
+        return App.dreaming;
     }
 
     /** disableSelf is how this service leaves for standby, not the user turning it off. */
@@ -125,14 +117,6 @@ public class HomeKeyService extends AccessibilityService {
     static HomeKeyService running;
     /** true: Restart row opens com.android.tv.settings About page instead of GLOBAL_ACTION_POWER_DIALOG (#4932). */
     static boolean powerMenuViaSettings;
-
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        IntentFilter filter = new IntentFilter(Intent.ACTION_DREAMING_STARTED);
-        filter.addAction(Intent.ACTION_DREAMING_STOPPED);
-        registerReceiver(dreams, filter);
-    }
 
     @Override
     protected void onServiceConnected() {
@@ -179,7 +163,6 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (running == this) running = null;
-        unregisterReceiver(dreams);
         handler.removeCallbacksAndMessages(null);
         RemoteKeys.frontPackage = "";
         RemoteKeys.release(this);
@@ -380,7 +363,7 @@ public class HomeKeyService extends AccessibilityService {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
                 openHome();
                 // On a Home press Android ends a running screensaver and does nothing else, but it never saw this one.
-                if (dreaming) performGlobalAction(GLOBAL_ACTION_HOME);
+                if (App.dreaming) performGlobalAction(GLOBAL_ACTION_HOME);
             }
             return true;
         }

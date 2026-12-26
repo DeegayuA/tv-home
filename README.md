@@ -382,7 +382,8 @@ This project has no server, and nothing is sent to its author. The [privacy poli
 **Built, and in the next version:**
 
 - **A website as a tile.** Give an address and a name, and the site opens full screen. The arrow keys move a pointer, OK presses, and
-  a video of the page can take the whole screen. The lights take the colours of the page. A web page is drawn like the home screen:
+  a video of the page can take the whole screen. Hold OK, and the arrow keys go to the page itself, for a site that was made for a
+  remote. The lights take the colours of the page. A web page is drawn like the home screen:
   on most TVs in 1080p and without HDR
 - **A music effect of WLED over the picture.** With "Picture and music" the lights keep the true colours of the video, and one of
   the controller's own music effects makes them brighter with the sound. Every song gets another effect, from all of them or from

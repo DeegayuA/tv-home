@@ -4561,6 +4561,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             addSettingsMenuRow(rows, popup, 0, R.string.edit_add_app, () -> openLibrary(true));
             addSettingsMenuRow(rows, popup, 0, R.string.site_add, () -> Sites.ask(this, null, added -> {
                 seeTile(Sites.tile(added));
+                endEditing();   // or OK on the new tile would open this menu again, and not the website
                 reloadApps(true);
             }));
             List<String> removed = removedPages();
