@@ -20,11 +20,15 @@
     <string name="set_up_button">Home button</string>
     <string name="set_up_button_why">Needed if step 1 fails, and for the lights</string>
     <string name="set_up_button_how">Choose “%1$s” and switch it on. It does not read the screen.</string>
+    <string name="set_up_button_consent">TV Home uses Android\'s accessibility service to see which buttons of the remote are pressed and which app is in front, also while you use another app.\n\nWith it, the Home button opens TV Home, other buttons can do more, and the lights and suggestions know what is on.\n\nIt does not read what is on the screen. Buttons and apps are not sent to anybody.\n\nIf you agree, the settings of the TV open. You can switch it off there at any time.</string>
+    <string name="set_up_agree">Agree</string>
+    <string name="set_up_not_now">Not now</string>
     <string name="set_up_lists">Suggestions from your apps</string>
     <string name="set_up_lists_why">Films and videos they picked for you</string>
     <string name="set_up_playing">What is playing</string>
     <string name="set_up_playing_why">Lights and suggestions that fit it</string>
     <string name="set_up_playing_how">Choose “%1$s” and switch it on. Your messages are not read.</string>
+    <string name="set_up_playing_consent">TV Home uses Android\'s notification access to see the title, artist, cover and position of what is playing, also while you use another app.\n\nWith it, the lights and suggestions fit what you watch.\n\nThe title of a YouTube video is sent to YouTube, to find its preview pictures and its channel. Titles from other apps are not sent to anybody, and your notifications are not read.\n\nIf you agree, the settings of the TV open. You can switch it off there at any time.</string>
     <string name="set_up_films">Your own films</string>
     <string name="set_up_films_why">The videos stored on this TV</string>
     <string name="set_up_saver">Screen saver</string>

@@ -16,5 +16,7 @@
     <!-- Home screen settings. -->
     <string name="forget_taste">Forget what was watched (suggestions begin again)</string>
     <string name="forget_taste_done">Forgotten</string>
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_text">The developer of TV Home receives nothing. There is no account, no advertising and no analytics.\n\nWhat the app learns about what you watch stays on this TV. “Forget what was watched” deletes it, and clearing the storage of the app deletes the rest.\n\nFor pictures, lists, the screen saver and the weather, the TV asks YouTube, Netflix and Open-Meteo directly. YouTube is asked for the title of the YouTube video that is playing and for channels you watch often. Open-Meteo is asked for the town of the weather.\n\nThe whole policy and a place for questions:\ngithub.com/DeegayuA/tv-home/blob/main/PRIVACY.md</string>
     <string name="lights_title">Lights</string>
 </resources>

@@ -5,7 +5,7 @@
 **The home screen your TV should have come with, and light behind it that moves with the picture.**
 
 A launcher, ambient light for WLED, a 4K screen saver and your smart home, in one free app of 7 MB.
-For Android TV and Google TV. Open source. No account, no advertisements, no tracking.
+For Android TV and Google TV. Open source. No account, no advertisements, no tracking ([privacy policy](PRIVACY.md)).
 
 [![Version](https://img.shields.io/github/v/release/DeegayuA/tv-home?include_prereleases&style=for-the-badge&label=version&color=0E7490)](https://github.com/DeegayuA/tv-home/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/DeegayuA/tv-home/build.yml?branch=main&style=for-the-badge)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)

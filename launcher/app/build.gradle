@@ -29,14 +29,33 @@ android {
         ]
     }
 
+    // The key for Google Play (the job "play" in .github/workflows/build.yml). Without it the debug key signs, as for GitHub.
+    def playKey = System.getenv('PLAY_KEY_FILE')
+    signingConfigs {
+        if (playKey) play {
+            storeFile file(playKey)
+            storeType 'pkcs12'
+            storePassword System.getenv('PLAY_KEY_PASSWORD')
+            keyAlias 'upload'
+            keyPassword System.getenv('PLAY_KEY_PASSWORD')
+        }
+    }
+
+    // Google Play would leave out the languages that the TV does not use, and the app has a language setting of its own.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
+            // From GitHub: the debug key, so that it installs over a debug build.
+            signingConfig playKey ? signingConfigs.play : signingConfigs.debug
         }
     }
 

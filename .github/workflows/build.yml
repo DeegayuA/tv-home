@@ -60,7 +60,7 @@ jobs:
 
   # The same app under its name for Google Play, which can never change there. The app on GitHub keeps its first name:
   # under another one Android would take it for a new app, without the settings of the people who have it.
-  # Not for uploading yet: Google Play wants a key of its own, and this one is made up for each build.
+  # tv-home-play.aab in the results of a run is the file for the Play Console. A copy of this project has no key for it.
   play:
     name: Build it for Google Play
     runs-on: ubuntu-latest
@@ -76,8 +76,21 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-      - working-directory: launcher
-        run: ./gradlew --no-daemon -PlauncherApplicationId="$ID" assembleRelease bundleRelease
+      - name: Build it, with the key for Google Play
+        working-directory: launcher
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_KEY }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PLAY_KEY" ]; then
+            export PLAY_KEY_FILE="$RUNNER_TEMP/play.p12"
+            echo "$PLAY_KEY" | base64 -d > "$PLAY_KEY_FILE"
+          fi
+          ./gradlew --no-daemon -PlauncherApplicationId="$ID" assembleRelease bundleRelease
+          rm -f "$RUNNER_TEMP/play.p12"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/tv-home-play.aab"
+          keytool -printcert -jarfile "$RUNNER_TEMP/tv-home-play.aab" | grep -E 'Owner|SHA256:'
+          test -z "$PLAY_KEY" || keytool -printcert -jarfile "$RUNNER_TEMP/tv-home-play.aab" | grep -qF 'CN=TV Home upload key'
       - name: Does it carry that name?
         working-directory: launcher/app/build/outputs
         run: |
@@ -87,6 +100,11 @@ jobs:
         with:
           name: tv-home-play
           path: launcher/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-home-play-bundle
+          path: ${{ runner.temp }}/tv-home-play.aab
           if-no-files-found: error
 
   # Every update of the main branch is a version that people can download.

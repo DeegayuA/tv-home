@@ -3,11 +3,14 @@ package com.gathin.tvhome;
 import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
@@ -50,6 +53,7 @@ public final class SetUpActivity extends Activity {
         /** What to choose on the page that opens. */
         final String how;
         final IntSupplier look;
+        final String elsewhere;
         /** What stands at the left while this step is selected. */
         String hint;
         /** Its state, one of three texts; 0 before the first look. */
@@ -70,6 +74,7 @@ public final class SetUpActivity extends Activity {
             reason = why.getText();
             this.how = hint = how;
             this.look = look;
+            this.elsewhere = elsewhere;
             steps.add(this);
             ((TextView) row.getChildAt(0)).setText(String.format(Locale.getDefault(), "%d", steps.size()));
             row.setVisibility(View.VISIBLE);
@@ -86,6 +91,10 @@ public final class SetUpActivity extends Activity {
             why.setText(line);
             hint = more;
             if (row.isFocused()) hintView.setText(hint);
+        }
+
+        CharSequence name() {
+            return ((TextView) ((ViewGroup) row.getChildAt(1)).getChildAt(0)).getText();
         }
 
         boolean isOpen() {
@@ -139,12 +148,12 @@ public final class SetUpActivity extends Activity {
                 () -> helper && !home ? R.string.set_up_not_needed : stateOf(home), this::openHome);
         new Step(R.id.setUpButton, getString(R.string.set_up_button_how, getString(R.string.home_key_name)), lookFor(R.string.set_up_accessibility),
                 () -> home && !helper && !Lights.of(this).on() ? R.string.set_up_not_needed : stateOf(helper),
-                step -> openSystem(step.how, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+                step -> agreed(step, R.string.set_up_button_consent, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         new Step(R.id.setUpLists, ask, lookFor(R.string.quick_apps),
                 () -> stateOf(OwnLists.allowed(this)), step -> ask(step, OwnLists.PERMISSION));
         if (Build.VERSION.SDK_INT >= 27) new Step(R.id.setUpPlaying, getString(R.string.set_up_playing_how, app), lookFor(R.string.set_up_notifications),
                 () -> stateOf(NowPlaying.allowed(this)),
-                step -> openSystem(step.how, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+                step -> agreed(step, R.string.set_up_playing_consent, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         new Step(R.id.setUpFilms, ask, lookFor(R.string.quick_apps),
                 () -> stateOf(checkSelfPermission(films()[0]) == PackageManager.PERMISSION_GRANTED), step -> ask(step, films()));
         new Step(R.id.setUpSaver, getString(R.string.set_up_saver_how, saverName()), lookFor(R.string.set_up_saver),
@@ -208,7 +217,24 @@ public final class SetUpActivity extends Activity {
     }
 
     private boolean helperOn() {
-        return chosen(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).anyMatch(new ComponentName(this, HomeKeyService.class)::equals);
+        return helperOn(this);
+    }
+
+    private static boolean helperOn(Context ctx) {
+        return chosen(ctx, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).anyMatch(new ComponentName(ctx, HomeKeyService.class)::equals);
+    }
+
+    /** True once, on a TV where this app is new and nobody has set it up from a computer: then this page comes by itself. */
+    static boolean isDue(Context ctx) {
+        SharedPreferences settings = ctx.getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        if (settings.getBoolean("set_up_seen", false)) return false;
+        settings.edit().putBoolean("set_up_seen", true).apply();
+        try {
+            PackageInfo app = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            return app.firstInstallTime == app.lastUpdateTime && !helperOn(ctx);
+        } catch (PackageManager.NameNotFoundException | SecurityException unknown) {
+            return false;
+        }
     }
 
     /** Any screen saver of this app will do: the owner may like the clock better. */
@@ -219,7 +245,11 @@ public final class SetUpActivity extends Activity {
 
     /** The parts of apps that one of Android's settings names. */
     private Stream<ComponentName> chosen(String setting) {
-        String list = Settings.Secure.getString(getContentResolver(), setting);
+        return chosen(this, setting);
+    }
+
+    private static Stream<ComponentName> chosen(Context ctx, String setting) {
+        String list = Settings.Secure.getString(ctx.getContentResolver(), setting);
         return list == null ? Stream.empty()
                 : Stream.of(list.split("[:,]")).map(ComponentName::unflattenFromString).filter(part -> part != null);
     }
@@ -276,6 +306,21 @@ public final class SetUpActivity extends Activity {
         Step step = steps.get(request);
         step.refused = true;
         step.say(R.string.set_up_refused, getString(R.string.set_up_permissions_how));
+    }
+
+    /** Says what the app will see and why, and opens Android's page only after "Agree": Google Play asks for that, and Back
+     *  is no yes. Who comes to switch it off is not asked. */
+    private boolean agreed(Step step, int what, Intent page) {
+        if (step.now == R.string.set_up_done) return openSystem(step.how, page);
+        new AlertDialog.Builder(this)
+                .setTitle(step.name())
+                .setMessage(what)
+                .setPositiveButton(R.string.set_up_agree, (dialog, which) -> {
+                    if (!openSystem(step.how, page)) step.say(R.string.set_up_computer, step.elsewhere);
+                })
+                .setNegativeButton(R.string.set_up_not_now, null)
+                .show();
+        return true;
     }
 
     /** With a reminder of what to choose there: this page is out of sight then. */

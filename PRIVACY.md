@@ -1,0 +1,72 @@
+# Privacy policy of TV Home
+
+Last changed: 26 December 2026
+
+This is the privacy policy of the app TV Home for Android TV and Google TV. Its developer is
+[DeegayuA](https://github.com/DeegayuA) on GitHub.
+
+**In short: the developer receives nothing.** TV Home has no account, no advertisements, no analytics and no server of
+its own. What it learns stays on your TV. To show pictures, videos, lists and the weather, the TV asks the services
+named below directly.
+
+## What the app uses on the TV
+
+Each of these is optional. The app asks first, and you can take it back in the settings of the TV.
+
+| What | What for |
+| --- | --- |
+| **Accessibility service**: which buttons of the remote are pressed and which app is in front, also while you use another app | The Home button opens TV Home, other buttons can do more, and the lights and suggestions know what is on. It does not read what is on the screen. |
+| **Notification access**: title, artist, cover and position of what is playing, also while you use another app | Lights and suggestions that fit it. Android gives this only to apps with notification access. The app does not read your notifications. |
+| **TV listings**: what your apps suggest to you | To show these suggestions on the home screen. |
+| **Videos stored on the TV** | To list and play them under "My films". |
+| **Microphone permission**: how loud and how deep the sound of the TV is | Lights that move with the music. Android asks for the microphone for this. The app measures the TV's own sound and does not record or keep any. |
+
+The app also shows a list of your installed apps, because it is a home screen, and the name of your Wi-Fi network if you
+have allowed it to know the location. It never uses the location for anything else.
+
+## What stays on the TV
+
+Your settings, the order of your apps, when an app was last opened from the home screen, the videos you opened,
+the series, channels and words in titles that you like, pictures that were loaded, and the films that you sent to the TV. This is kept in the app's own
+storage, except for the films, which are in the folder Movies/TV Home. It is not part of Android's backup.
+
+## Which services the TV contacts
+
+All of them see the internet address of your home, as any website does.
+
+| Service | What it is asked | When |
+| --- | --- | --- |
+| **YouTube (Google)** | The newest videos of channels, among them channels that you watch often; the title of the YouTube video that is playing, to find its preview pictures and its channel; the videos of the screen saver, which play in YouTube's own player and may set its cookies | For the suggestions, for lights that follow YouTube, and in the screen saver. [Google's privacy policy](https://policies.google.com/privacy) |
+| **Netflix** | The public list of the most watched titles in your country | For the suggestions. [Netflix's privacy statement](https://help.netflix.com/legal/privacy) |
+| **Open-Meteo** | The weather of the town in the settings. Until you choose one, it is the city that your time zone is named after | When the weather is shown. [Open-Meteo's terms](https://open-meteo.com/en/terms) |
+| **The apps on your TV** | The pictures of what they suggest, from the address that the app has given | When TV listings are allowed |
+
+Titles from other apps than YouTube are not sent to anybody. The connections to YouTube, Netflix and Open-Meteo are
+encrypted.
+
+## Inside your home
+
+- **Lights:** colours go to the WLED controller in your home network.
+- **Films from a phone:** while the page for it is open on the TV, a phone in the same network can send, rename and delete
+  films with the code on the screen. This connection is not encrypted and does not leave your home network.
+- **Home Assistant:** if you enter an address, the TV opens that page. The login is kept by Android's browser component on
+  the TV.
+
+## How long it is kept, and how to delete it
+
+It stays until you delete it. "Forget what was watched" in the settings of TV Home deletes what the suggestions have
+learned. Clearing the storage of TV Home in the settings of the TV, or removing the app, deletes everything except the
+films in Movies/TV Home, which you can delete under "My films". The developer has no data of yours, so there is nothing
+to ask for or to delete there.
+
+## Children
+
+The app is not made for children in particular and collects nothing about them.
+
+## Questions
+
+Please open an issue at https://github.com/DeegayuA/tv-home/issues. Issues are public, so do not write anything
+private there.
+
+If this policy changes, the new text stands here with a new date. Every earlier version is in the
+[history of this file](https://github.com/DeegayuA/tv-home/commits/main/PRIVACY.md).

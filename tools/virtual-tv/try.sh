@@ -105,6 +105,18 @@ page LauncherSettingsActivity 25-settings 1 $settings
 page LightsActivity 22-lights 4 $settings DPAD_DOWN DPAD_CENTER
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot 23-lights-below
 page SetUpActivity 24-set-up 2 $settings DPAD_DOWN DPAD_DOWN DPAD_CENTER
+# The helper for the buttons: Android's page opens only after "Agree". Back is no yes (a rule of Google Play).
+helpers=$(tv settings get secure enabled_accessibility_services)
+tv settings delete secure enabled_accessibility_services > /dev/null
+page SetUpActivity 24b-helper-off 1 $settings DPAD_DOWN DPAD_DOWN DPAD_CENTER
+key DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_DOWN DPAD_CENTER; sleep 1; shot 24c-consent
+asks() { tv dumpsys window windows | grep -c "Window{.*$app/${own}SetUpActivity}"; }   # the page, and the question over it
+[ "$(asks)" -ge 2 ] || fail "nobody is asked before the helper is switched on"
+key BACK; sleep 1; expect "$app/${own}SetUpActivity" "Back at the question opens nothing"
+key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; shot 24d-agreed
+front | grep -q "$app" && fail "after Agree the settings of the TV do not open"
+tv settings put secure enabled_accessibility_services "$helpers"
+for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done
 go_home
 tv settings put secure screensaver_components $app/${own}LofiDream
 tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 6

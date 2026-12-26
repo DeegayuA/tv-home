@@ -72,6 +72,9 @@ public final class LauncherSettingsActivity extends Activity {
             AsyncTask.SERIAL_EXECUTOR.execute(() -> Taste.of(this).forget());   // a file
             Toast.makeText(this, R.string.forget_taste_done, Toast.LENGTH_SHORT).show();
         });
+        findViewById(R.id.privacyChoice).setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.privacy_title).setMessage(R.string.privacy_text)
+                .setPositiveButton(android.R.string.ok, null).show());
         columns = config.columns;
         rowsBelowDock = config.rowsBelowDock;
         dockOpacity = config.dockOpacity;

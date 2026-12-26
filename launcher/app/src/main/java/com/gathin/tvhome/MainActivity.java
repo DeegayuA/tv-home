@@ -556,6 +556,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         festival = cfg.festival;
         festive = festival.active(LocalDate.now());
         openTelevision = savedInstanceState == null && getIntent().getBooleanExtra(OpenOnStart.EXTRA_TV, false);
+        if (savedInstanceState == null && SetUpActivity.isDue(this)) startActivity(new Intent(this, SetUpActivity.class));
         season = Seasons.now(this);
         hangSeason();
         liveTvPkg = cfg.liveTvPackage;
