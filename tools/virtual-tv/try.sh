@@ -186,6 +186,7 @@ expect "$app/${own}MainActivity" "Enter saves the website and leads to Home"; sl
 key DPAD_CENTER; expect "$app/${own}HouseActivity" "OK on the new tile opens the website"; sleep 6; shot 30c-site
 key BACK; expect "$app/${own}MainActivity" "Back leaves the website"
 go_home
+[ "$app" != com.gathin.tvhome ] || . "$here/walk.sh" || fail "the walk through the settings broke off"   # every row of the settings and quick presses on Home: once is enough, so not for the app's other name
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
