@@ -86,7 +86,7 @@ final class Beat {
         for (int i = 0; i < out.length; i++) {
             double away = Math.abs(2.0 * i / out.length - 1);
             float loud = past[(int) (away * (past.length - 1))];
-            out[i] = Strip.light(leds[i], 0.25 + 1.05 * loud);
+            out[i] = Strip.light(leds[i], 0.25 + 1.05 * loud, i);
             boolean spark = Math.floorMod((i * 31L + ms / 90) * 2654435761L >> 7, 23L) == 0;
             if (spark && high > 0.5f) out[i] = Strip.mix(out[i], Strip.full(leds[i]), high - 0.3f);
         }

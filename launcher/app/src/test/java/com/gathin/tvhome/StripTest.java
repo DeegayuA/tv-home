@@ -129,6 +129,18 @@ public class StripTest {
         }
     }
 
+    /** A picture that hardly changes does not make low lights glitter. */
+    @Test public void lowLightsStayCalm() {
+        int[] around = new int[Strip.AROUND];
+        Arrays.fill(around, 0x808080);
+        int[] before = Strip.leds(Strip.places(300, Strip.usual(300)), around, 2);
+        Arrays.fill(around, 0x828282);
+        int[] after = Strip.leds(Strip.places(300, Strip.usual(300)), around, 2);
+        int changed = 0;
+        for (int i = 0; i < before.length; i++) if (before[i] != after[i]) changed++;
+        assertTrue("LEDs that changed: " + changed, changed > 0 && changed < 45);
+    }
+
     @Test public void blackIsDark() {
         int[] pixels = new int[48 * 27];
         Arrays.fill(pixels, 0xFF080808);   // as black as a small JPEG gets

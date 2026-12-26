@@ -113,7 +113,7 @@ final class Lights {
     /** The controller goes dark by itself after ALONE minutes: no light burns all night because the TV has lost its power
      *  or the Wi-Fi. While the TV is on it says so every few minutes. */
     private static final int ALONE = 15;
-    private static final long HERE_MS = 5 * 60_000L, TIMER_MS = 300L;
+    private static final long HERE_MS = 5 * 60_000L, SOON_MS = 10_000L, TIMER_MS = 300L;
     private static final long PAUSE_MS = 2_000L, SEARCH_MS = 8_000L, SEARCH_AGAIN_MS = 60_000L;
     private static final int TIMEOUT_MS = 3_000, WIFI_SECONDS = 30, MAX_BYTES = 64 * 1024;
     /** In place of a message: put the lights back as they were. */
@@ -173,12 +173,13 @@ final class Lights {
     private Lights(Context application) {
         this.application = application;
         settings = application.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
-        // The app may have been restarted while they shone: their timer still needs renewing.
         Strip.even = Strip.even(settings.getString(EVEN_KEY, null));
         always = settings.getInt(ALWAYS_KEY, -2) == OpenOnStart.boot(application);
         places();
         strip.others = others();
+        // The app may have been restarted while they shone: their timer still needs renewing, and may be nearly over.
         lit = on() && settings.contains(BEFORE_KEY) && !settings.getBoolean(DARK_KEY, false);
+        waiting = lit && main.postDelayed(here, SOON_MS);
     }
 
     static synchronized Lights of(Context ctx) {

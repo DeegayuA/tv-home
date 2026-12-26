@@ -149,7 +149,7 @@ final class Strip {
         if (part >= 1) return leds;
         double power = Math.pow(part, 2.2);
         int[] out = new int[leds.length];
-        for (int i = 0; i < out.length; i++) out[i] = light(leds[i], power);
+        for (int i = 0; i < out.length; i++) out[i] = light(leds[i], power, i);
         return out;
     }
 
@@ -167,9 +167,16 @@ final class Strip {
         return out;
     }
 
+    /** What is added to a value before it is cut to a whole step: another part of a step for every LED, and always the same
+     *  for it. Low lights have only a few steps, so LEDs next to each other share out what lies between two of them; and a
+     *  picture that hardly changes moves only a few LEDs, one step each. */
+    static double limit(int led) {
+        return (led * 0.6180339887498949 + 0.5) % 1;
+    }
+
     static int[] whole(float[] exact) {
         int[] out = new int[exact.length / 3];
-        for (int i = 0; i < exact.length; i++) out[i / 3] = out[i / 3] << 8 | Math.round(exact[i]);
+        for (int i = 0; i < exact.length; i++) out[i / 3] = out[i / 3] << 8 | (int) (exact[i] + limit(i / 3));
         return out;
     }
 
@@ -297,23 +304,23 @@ final class Strip {
             double at = (double) i / n;
             switch (move) {
                 case WAVES:   // three wide waves one way, two the other
-                    out[i] = light(leds[i], 0.85 + 0.09 * Math.sin(round * (3 * at - time / 5)) + 0.06 * Math.sin(round * (2 * at + time / 8)));
+                    out[i] = light(leds[i], 0.85 + 0.09 * Math.sin(round * (3 * at - time / 5)) + 0.06 * Math.sin(round * (2 * at + time / 8)), i);
                     break;
                 case RUN:   // two lights with soft tails, opposite each other
                     double behind = ((time / 7 - at) % 0.5 + 0.5) % 0.5 * 2;
-                    out[i] = light(leds[i], 0.68 + 0.32 * Math.max(Math.pow(1 - behind, 3), Math.pow(Math.max(0, behind * 12 - 11), 2)));
+                    out[i] = light(leds[i], 0.68 + 0.32 * Math.max(Math.pow(1 - behind, 3), Math.pow(Math.max(0, behind * 12 - 11), 2)), i);
                     break;
                 case FLOW:   // the colours swing a little along the strip
                     double from = i + n * 0.035 * Math.sin(round * (time / 6 + at)) + n;
                     int left = (int) from;
-                    out[i] = light(mix(leds[left % n], leds[(left + 1) % n], (float) (from - left)), 0.92 + 0.08 * Math.sin(round * (time / 4 + 4 * at)));
+                    out[i] = light(mix(leds[left % n], leds[(left + 1) % n], (float) (from - left)), 0.92 + 0.08 * Math.sin(round * (time / 4 + 4 * at)), i);
                     break;
                 default:   // SPARKLE: now and then an LED flares up and fades
                     double life = time / 1.6 + (i * 7919 % 101) / 101.0;
                     boolean spark = Math.floorMod((i * 31 + (long) life) * 2654435761L >> 7, 14L) == 0;
                     double glow = spark ? Math.pow(Math.sin(Math.PI * (life - Math.floor(life))), 2) : 0;
-                    int c = light(leds[i], 0.85);
-                    out[i] = mix(c, light(mix(leds[i], full(leds[i]), 0.35f), 1), (float) glow);
+                    int c = light(leds[i], 0.85, i);
+                    out[i] = mix(c, mix(leds[i], full(leds[i]), 0.35f), (float) glow);
             }
         }
         return out;
@@ -378,9 +385,9 @@ final class Strip {
         return most << 16 | most << 8 | most;
     }
 
-    static int light(int c, double part) {
+    static int light(int c, double part, int led) {
         int out = 0;
-        for (int bits = 16; bits >= 0; bits -= 8) out = out << 8 | (int) Math.min(255, Math.round((c >> bits & 255) * part));
+        for (int bits = 16; bits >= 0; bits -= 8) out = out << 8 | (int) Math.min(255, (c >> bits & 255) * part + limit(led));
         return out;
     }
 
@@ -453,11 +460,10 @@ final class Strip {
 
     /** The colour of every LED, ready for the strip. percent: how bright. strong: as HDR shows a picture, so dark parts
      *  of it are darker on the wall, and bright ones shine half as bright again.
-     *  A dark colour has only a few steps between it and black. What rounding takes from one LED the next one gets, so
-     *  the wall, where they mix, keeps the right colour. */
+     *  A dark colour has only a few steps between it and black. The LEDs next to each other share it out (limit), so the
+     *  wall, where they mix, keeps the right colour. */
     static int[] leds(float[] places, int[] around, int percent, boolean strong) {
         int[] out = new int[places.length], even = Strip.even;
-        double[] left = new double[3];
         for (int i = 0; i < out.length; i++) {
             float at = places[i] - 0.5f + around.length;   // the first colour is the middle of its piece of the edge
             int before = (int) at;
@@ -470,10 +476,7 @@ final class Strip {
             boolean black = Math.pow(most, 2.2) * percent / 100 * more * 255 < BLACK;
             for (int k = 0; k < 3; k++) {
                 double part = Math.pow((c >> 16 - 8 * k & 255) / 255.0, 2.2) * even[k] / 100 * percent / 100 * more;
-                double wanted = black ? 0 : part * 255 + left[k];
-                int step = (int) Math.max(0, Math.min(255, Math.round(wanted)));
-                left[k] = wanted - step;
-                out[i] = out[i] << 8 | step;
+                out[i] = out[i] << 8 | (black ? 0 : (int) Math.min(255, part * 255 + limit(i)));
             }
         }
         return out;
