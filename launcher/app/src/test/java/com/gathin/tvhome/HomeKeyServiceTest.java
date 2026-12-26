@@ -138,6 +138,15 @@ public class HomeKeyServiceTest {
         assertTrue(HomeKeyService.deepLinked(SOON, SOON + HomeKeyService.DEEP_LINK_WINDOW_MS));
     }
 
+    @Test public void otherStockHomesKeepTheirDeepLinkGrace() {
+        // Fire OS 8's search deep link is a class of its own launcher: the home that follows it stays.
+        String fire = "com.amazon.tv.launcher";
+        String search = "com.amazon.tv.launcher.deeplink.activity.SearchResultsDeepLinkActivityDI";
+        assertTrue(HomeKeyService.opensStockHome(fire, search, fire));
+        assertTrue(HomeKeyService.opensStockHome(HomeKeyService.ASSISTANT_PACKAGE, "anything", fire));
+        assertFalse(HomeKeyService.opensStockHome("com.amazon.firebat", "com.amazon.firebat.MainActivity", fire));
+    }
+
     @Test public void aStockHomeLongAfterADeepLinkIsSentBack() {
         assertFalse(HomeKeyService.deepLinked(SOON + HomeKeyService.DEEP_LINK_WINDOW_MS, SOON + HomeKeyService.DEEP_LINK_WINDOW_MS));
         assertFalse(HomeKeyService.deepLinked(SOON, 0));
