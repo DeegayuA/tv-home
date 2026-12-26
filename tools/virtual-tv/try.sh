@@ -22,7 +22,7 @@ button() { timeout 60 bash "$here/../press.sh" "$@"; }   # a real remote, as far
 
 go_home() {   # for the next picture; whether the button works is tested on its own
   button home; for _ in $(seq 1 25); do front | grep -q "$app" && { sleep 1; return; }; sleep 0.2; done
-  tv am start -n $app/$ownMainActivity > /dev/null; sleep 2
+  tv am start -n $app/${own}MainActivity > /dev/null; sleep 2
 }
 
 # Stand-ins for the apps of the first row: they have the real package names and only show an empty screen.
@@ -58,11 +58,11 @@ adb logcat -c
 # As on the real TV: Google's home stays switched on, and the helper brings this home up instead of it.
 echo '{"stock_home_redirect": "com.google.android.tvlauncher"}' | timeout 60 adb shell content write --uri content://$app.theme/config.json
 echo "its settings: $(tv content read --uri content://$app.theme/config.json)"
-tv settings put secure enabled_accessibility_services $app/$ownHomeKeyService
+tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService
 tv settings put secure accessibility_enabled 1
 for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done
 tv dumpsys accessibility | grep -E 'Bound services|Crashed services'
-tv am start -W -n $app/$ownMainActivity | grep -E 'TotalTime|Status'
+tv am start -W -n $app/${own}MainActivity | grep -E 'TotalTime|Status'
 sleep 4; shot 01-first-start; SECONDS=4
 for _ in $(seq 1 20); do   # the lists load by themselves, at most 100 seconds; with a picture the screen is a larger file
   shot 02-tv > /dev/null; [ "$(wc -c < "$out/02-tv.png")" -gt 600000 ] && break; sleep 5
@@ -79,7 +79,7 @@ key DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile op
 tv input keyevent HOME; expect "$app" "when Google's home comes up, this home takes its place"
 # Standby and back, then the screensaver: Home has to end it, although Android never sees the press.
 key SLEEP; sleep 3; key WAKEUP; expect "$app" "this home is there after standby"
-tv settings put secure screensaver_enabled 1; tv settings put secure screensaver_components $app/$ownClockDream
+tv settings put secure screensaver_enabled 1; tv settings put secure screensaver_components $app/${own}ClockDream
 tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 3
 awake() { tv dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; }
 [ "$(awake)" = mWakefulness=Dreaming ] || fail "the screensaver does not start: $(awake)"
@@ -99,14 +99,14 @@ page() { # class, picture, seconds, the keys that open it from Home
 }
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
 page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
-key BACK; expect "$app/$ownMainActivity" "Back leaves the films"
+key BACK; expect "$app/${own}MainActivity" "Back leaves the films"
 settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER"   # the second line of the menu
 page LauncherSettingsActivity 25-settings 1 $settings
 page LightsActivity 22-lights 4 $settings DPAD_DOWN DPAD_CENTER
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot 23-lights-below
 page SetUpActivity 24-set-up 2 $settings DPAD_DOWN DPAD_DOWN DPAD_CENTER
 go_home
-tv settings put secure screensaver_components $app/$ownLofiDream
+tv settings put secure screensaver_components $app/${own}LofiDream
 tv am start -n com.android.systemui/.Somnambulator > /dev/null; sleep 6
 [ "$(awake)" = mWakefulness=Dreaming ] || fail "the calm scenes do not start: $(awake)"
 shot 26-lofi; button home; sleep 2; expect "$app" "Home comes back from the calm scenes"
