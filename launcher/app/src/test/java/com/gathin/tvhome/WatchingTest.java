@@ -1,7 +1,9 @@
 package com.gathin.tvhome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -20,6 +22,14 @@ public class WatchingTest {
         assertEquals("watched, and only once", 0, played.left("a", true, 62 * MINUTE));
         assertEquals(0, played.left("a", true, 70 * MINUTE));
         assertEquals("the next one", 5 * MINUTE, played.left("b", true, 71 * MINUTE));
+    }
+
+    @Test public void aVideoOpensHereByItselfOnlyOnce() {
+        assertTrue(Watching.byItself("b", "a", 10 * MINUTE));
+        assertTrue("the app does not say how long it is", Watching.byItself("b", "", 0));
+        assertFalse("after Back it stays in YouTube's app", Watching.byItself("a", "a", 10 * MINUTE));
+        assertFalse("a short one", Watching.byItself("b", "a", MINUTE));
+        assertFalse("not known", Watching.byItself("", "a", 10 * MINUTE));
     }
 
     @Test public void whatIsInFrontChoosesTheLights() {

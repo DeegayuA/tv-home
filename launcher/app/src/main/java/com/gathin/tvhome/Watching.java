@@ -30,6 +30,8 @@ import java.util.Set;
 final class Watching implements DisplayManager.DisplayListener {
     /** After this time a video counts as watched. */
     private static final long WATCHED_MS = 5 * 60_000L;
+    /** For a shorter video it is not worth the seconds that another player needs. */
+    private static final long SHORT_MS = 3 * 60_000L;
     /** The TV needs a moment to show an HDMI socket that Home opened. */
     private static final long INPUT_MS = 10_000L;
     /** Home without a key for this long, and without a screen saver: nobody needs the lights. */
@@ -73,6 +75,8 @@ final class Watching implements DisplayManager.DisplayListener {
      *  the helper back in the dark. Written with every new window: at the switch-off it may be too late. */
     private static final String SHOWN_KEY = "front_at_switch_off", INPUT_KEY = "input_at_switch_off", SHOWN_BOOT_KEY = "front_boot";
     private String front = "";
+    /** The video that went on in this app last (real). After Back it stays in YouTube's app. */
+    private String opened = "";
     private NowPlaying.Track track;
     private boolean dreaming, awake = true, listening;
 
@@ -210,6 +214,7 @@ final class Watching implements DisplayManager.DisplayListener {
             Toast.makeText(ctx, R.string.tube_unknown, Toast.LENGTH_SHORT).show();
             return;
         }
+        opened = id;
         ctx.startActivity(new Intent(ctx, TubeActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)   // not one that still waits
                 .putExtra(TubeActivity.ID, id).putExtra(TubeActivity.TITLE, track.title)
@@ -223,6 +228,7 @@ final class Watching implements DisplayManager.DisplayListener {
             inputAt = -INPUT_MS;
         }
         front = pkg;
+        if (MainActivity.inFront) opened = "";
         // After TubeActivity YouTube's app comes, also when the screen was off meanwhile.
         if (awake && !pkg.equals(stockHome)) {
             shows(TubeActivity.shown != null ? YOUTUBE : MainActivity.inFront ? null : pkg);
@@ -271,7 +277,11 @@ final class Watching implements DisplayManager.DisplayListener {
         }
         lights.still(shown != null && !films.found() && pictures.still());
         films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before
-        count(shown == null || !shown.pkg.equals(YOUTUBE) ? "" : shown.title, shown != null && shown.playing);
+        boolean tube = shown != null && shown.pkg.equals(YOUTUBE);
+        count(tube ? shown.title : "", shown != null && shown.playing);
+        // Songs stay: their lights move with the music, by a choice of its own.
+        if (tube && shown.playing && TubeActivity.shown == null && lights.real() && Lights.YOUTUBE.equals(source)
+                && lights.wantsPictures(source) && pictures.sure() && byItself(pictures.video(), opened, shown.durationMs)) real();
     }
 
     private void count(String video, boolean playing) {
@@ -350,6 +360,11 @@ final class Watching implements DisplayManager.DisplayListener {
             since = time;
             return left;
         }
+    }
+
+    /** Whether this video goes on in this app by itself: once, and not a short one. */
+    static boolean byItself(String video, String opened, long durationMs) {
+        return !video.isEmpty() && !video.equals(opened) && (durationMs <= 0 || durationMs >= SHORT_MS);
     }
 
     /** Apps that are neither YouTube nor for music: each can have lights of its own. */

@@ -80,6 +80,11 @@
     <string name="lightspage_game_night">Night</string>
     <string name="lightspage_youtube">YouTube</string>
     <string name="lightspage_youtube_about">Videos on YouTube. Hold the Info button on one, and the lights see its real picture.</string>
+    <string name="lightspage_real">Exact colours in YouTube</string>
+    <string name="lightspage_real_about">Up to 1080p and without HDR, and YouTube may show advertisements there. Songs and short videos stay in YouTube.</string>
+    <string name="lightspage_real_says">The video goes on in TV Home at the same second, and every light sees its real picture.</string>
+    <string name="lightspage_real_info">Hold Info</string>
+    <string name="lightspage_real_itself">By itself</string>
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
     <string name="lightspage_own">Your own films</string>

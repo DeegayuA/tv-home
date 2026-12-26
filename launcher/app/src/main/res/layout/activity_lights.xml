@@ -253,6 +253,11 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/lightsReal" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_real" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/lightsMusic" style="@style/LightsRow">
                 <TextView style="@style/LightsLabel" android:text="@string/lightspage_music" />
                 <TextView style="@style/LightsValue" />

@@ -68,6 +68,8 @@ final class Lights {
      *  0: by itself. */
     static final String LOOKS_KEY = "lights_looks";
     static final int[] LOOKS = {0, 1, 2, 5, 10, 20, 30};
+    /** 1: every video of YouTube's app goes on in this app by itself, where the lights see its picture (Watching). */
+    static final String REAL_KEY = "lights_real";
     /** The range of their light. 0: as the picture on the TV, 1: SDR, 2: HDR. */
     static final String RANGE_KEY = "lights_range";
     private static final int SDR = 1, HDR = 2;
@@ -190,6 +192,10 @@ final class Lights {
 
     boolean on() {
         return settings.getBoolean(ON_KEY, false);
+    }
+
+    boolean real() {
+        return settings.getInt(REAL_KEY, 0) == 1;
     }
 
     /** The controller was found once. */

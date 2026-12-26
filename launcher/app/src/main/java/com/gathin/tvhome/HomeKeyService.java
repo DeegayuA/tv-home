@@ -608,10 +608,11 @@ public class HomeKeyService extends AccessibilityService {
         handler.removeCallbacks(inTheDark);
         stay();
         if (onAt - appAt < ms) return;   // such a button has switched the TV on: it comes before the display says so
-        if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
+        long first = watching.console() ? 2 * ms : ms;   // the TV needs up to 2.4 s to see that the console is on
+        if (OpenOnStart.television(this)) handler.postDelayed(television, first);
         if (!OpenOnStart.home(this)) return;
         homeUntil = SystemClock.elapsedRealtime() + 3 * ms;
-        handler.postDelayed(home, watching.console() ? 2 * ms : ms);   // the TV needs up to 2.4 s to see that the console is on
+        handler.postDelayed(home, first);
     }
 
     private void stay() {

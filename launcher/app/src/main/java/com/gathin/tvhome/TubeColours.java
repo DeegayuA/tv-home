@@ -319,6 +319,12 @@ final class TubeColours {
         return track != null && (story == null || story.address == null || story.fits(track.durationMs));
     }
 
+    /** The video is known for sure, and no advertisement runs under its title. */
+    boolean sure() {
+        Story story = stories.get(video());
+        return track != null && story != null && story.fits(track.durationMs);
+    }
+
     /** What plays has only its cover, so its colours would stand still. Not while its pictures are looked for. */
     boolean still() {
         if (track == null) return false;

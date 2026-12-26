@@ -143,7 +143,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, dim, darkOnly, leds, match, app, apps, rest, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, real, dim, darkOnly, leds, match, app, apps, rest, selected;
     /** The rows that hardly anybody needs: they come below "More settings", when somebody asks for them. */
     private final List<Row> extra = new ArrayList<>();
     /** The row whose look the drawn TV and the strip show. */
@@ -230,6 +230,8 @@ public final class LightsActivity extends Activity {
                 .names(Lights.SOUND_PATTERN_KEY, SOUNDS);
         new Row(R.id.lightsYoutube, R.drawable.lights_video, R.string.lightspage_youtube_about, Lights.YOUTUBE,
                 Look.PICTURE, Look.BEAT, Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF);
+        real = new Row(R.id.lightsReal, R.drawable.lights_video, R.string.lightspage_real_about, null).names(Lights.REAL_KEY,
+                R.string.lightspage_real_info, R.string.lightspage_real_itself);
         new Row(R.id.lightsMusic, R.drawable.lights_music, R.string.lightspage_music_about, Lights.MUSIC,
                 lights.hears() ? Look.BEAT : Look.SOUND, lights.hears() ? Look.SOUND : Look.BEAT, Look.PICTURE, Look.EFFECT, Look.CALM,
                 Look.WHITE, Look.OFF);
@@ -508,6 +510,7 @@ public final class LightsActivity extends Activity {
         if (selected == sound || selected == music) return R.string.lightspage_pattern_says;
         if (selected == dim) return R.string.lightspage_dim_says;
         if (selected == full) return R.string.lightspage_full_says;
+        if (selected == real) return R.string.lightspage_real_says;
         if (selected == game) return R.string.lightspage_game_says;
         if (selected == speed) return R.string.lightspage_speed_says;
         if (selected == strong) return R.string.lightspage_strong_says;

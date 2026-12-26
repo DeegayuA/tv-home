@@ -111,7 +111,7 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Suggestions that learn on the TV itself, and never leave it
 - All episodes of a programme in one list
 - Time, date and weather, garlands for eleven festivals, snow in December
-- Switched on, the TV can show TV Home, go straight to normal television, or do what it always did
+- Switched on, the TV can show TV Home at once, go straight to normal television, or do what it always did
 - Your own Home Assistant dashboard from a button
 - Brightness of the TV by the time of the day (TVs from TCL)
 - Themes, wallpapers, animations that can be reduced or switched off
@@ -157,7 +157,7 @@ An app cannot see everything that a TV shows. This is what works:
 | On the TV | The lights show |
 | --- | --- |
 | Home screen, screen saver | the real colours at the edge of the screen, for every LED. A video of the screen saver is looked at about ten times a second |
-| YouTube, after Info was held | the real colours at the edge of the picture, for every LED, many times a second. The video plays in YouTube's own player inside TV Home, in up to 1080p and without HDR. YouTube may show advertisements there, as nobody is signed in, and a few videos play only in YouTube's app |
+| YouTube, after Info was held, or by itself when you choose that | the real colours at the edge of the picture, for every LED, many times a second. The video plays in YouTube's own player inside TV Home, in up to 1080p and without HDR. YouTube may show advertisements there, as nobody is signed in, and a few videos play only in YouTube's app |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds. Between two of them the light glides without standing still. In short videos it moves along with something bright that moves, and a cut is quick. In long ones the light changes softly over those seconds, and a very short scene can be missed. A video without such pictures, as live ones, moves with its sound in the colours of its cover |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
