@@ -374,6 +374,8 @@ This project has no server, and nothing is sent to its author. The [privacy poli
 - **In your own network:** the lights, and your Home Assistant when you give its address
 - **A website that you put on Home** (from the next version on): the TV loads it from its own server when you open its tile, as a
   browser does
+- **Media servers at home** (from the next version on): the app asks the home network for media servers only while the page
+  "Home servers" is open, and speaks only to the server that you open
 
 </details>
 
@@ -390,6 +392,9 @@ This project has no server, and nothing is sent to its author. The [privacy poli
   those that you tick. This needs WLED 16, a microphone in the controller and a single controller; else the app does it with the
   sound of the TV, as now
 - **Dark bars stay dark** when a subtitle stands in them
+- **Films from a NAS or a computer at home.** "My films" finds the media servers in your home network that speak DLNA, and plays
+  their films in its own player. Plex and Jellyfin need their DLNA switch on, and folders with a password, such as Windows shares,
+  are not read
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 

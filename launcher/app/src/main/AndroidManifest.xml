@@ -100,8 +100,8 @@
          -PlauncherProcessName=:home at build time to run the launcher in a private process whose
          name contains a colon: Xiaomi MFTP0 (Android 9) PowerManagerService's STR handler skips
          processes with a colon in canBeKilledBySTR, so the launcher survives standby (#1434). -->
-    <!-- usesCleartextTraffic: a Home Assistant in the house has no certificate (HouseActivity). Every address of the
-         app itself is https. -->
+    <!-- usesCleartextTraffic: a Home Assistant in the house has no certificate (HouseActivity), and neither has a media
+         server there (ServersActivity). Every address of the app itself is https. -->
     <application
         android:name=".App"
         android:usesCleartextTraffic="true"
@@ -172,7 +172,14 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:screenOrientation="landscape" />
-        <!-- Plays one of those films, and says to "My films" when it cannot. -->
+        <!-- The media servers of the home network, behind a tile of "My films". -->
+        <activity
+            android:name=".ServersActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:screenOrientation="landscape" />
+        <!-- Plays one of those films, and says to the page that asked when it cannot. -->
         <activity
             android:name=".FilmActivity"
             android:exported="false"

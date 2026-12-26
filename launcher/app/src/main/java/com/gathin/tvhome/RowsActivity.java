@@ -49,10 +49,15 @@ abstract class RowsActivity extends Activity {
         final Runnable open;
 
         Row(int name, int icon, IntSupplier says, Supplier<String> chosen, IntConsumer change, Runnable open) {
+            this(getText(name), icon, says, chosen, change, open);
+            view.setId(name);   // Android gives the focus back by it when the page starts anew
+        }
+
+        /** A row for something that was found, such as a folder: its name is none of the app's own texts. */
+        Row(CharSequence name, int icon, IntSupplier says, Supplier<String> chosen, IntConsumer change, Runnable open) {
             view = getLayoutInflater().inflate(R.layout.row_setting, list, false);
             value = (TextView) ((ViewGroup) view).getChildAt(1);
             ((TextView) ((ViewGroup) view).getChildAt(0)).setText(name);
-            view.setId(name);   // Android gives the focus back by it when the page starts anew
             this.icon = icon;
             this.says = says;
             this.chosen = chosen;
@@ -116,6 +121,20 @@ abstract class RowsActivity extends Activity {
         fill();
         select(rows.get(0));
         rows.get(0).view.requestFocus();
+    }
+
+    /** For a page whose rows are what was found: all of them go. The new ones have to follow at once, and then select(). */
+    void clear() {
+        list.removeAllViews();
+        rows.clear();
+    }
+
+    /** After clear() and the new rows: this one is selected, or the last one when there are fewer. */
+    void select(int at) {
+        Row row = rows.get(Math.min(at, rows.size() - 1));
+        select(row);
+        row.view.requestFocus();
+        refresh();
     }
 
     /** A row that opens something. */

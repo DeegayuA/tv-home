@@ -48,17 +48,21 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * This app's own player, for the films in the TV's memory or on a USB stick. The TV's player, and every
+ * This app's own player, for the films in the TV's memory or on a USB stick, and for those that a media server at home
+ * gives by an address (ServersActivity). The TV's player, and every
  * android.media.MediaPlayer there, sends Dolby Digital Plus wrapped for 192 kHz and takes the time from it as if that were
  * 48 kHz: the picture stands still every second (TCL C645). Media3 hands this sound over as streaming apps do. The picture
  * goes straight to the screen, so 4K, HDR and Dolby Vision arrive as they are, and the lights can look at it (PageLight).
  *
- * A film that this TV cannot play here goes back to VideosActivity with RESULT_FIRST_USER, for another player.
+ * A film that this TV cannot play here goes back to the page that asked, with RESULT_FIRST_USER, for another player.
  */
 @SuppressLint("UnsafeOptInUsageError")   // most of Media3 is not final: build.gradle names one version
 public class FilmActivity extends Activity implements Player.Listener {
     /** In Config.SETTINGS_NAME: the languages that were chosen last. "": no subtitles. */
     private static final String SUBTITLES_KEY = "film_subtitles", SOUND_KEY = "film_sound";
+    /** With a film from a media server: its name, for its address says none, and the address of its subtitles (.srt) or
+     *  nothing. */
+    static final String TITLE = "title", SUBTITLES = "subtitles";
     private static final long BAR_MS = 4_000L, TICK_MS = 500L;
     /** So much of the screen is below the upper edge of the bar: meanwhile the subtitles stand above it. */
     private static final float BAR_HIGH = 0.36f;
@@ -67,8 +71,13 @@ public class FilmActivity extends Activity implements Player.Listener {
     /** So long a film has to play until its clock is compared with a real one. */
     private static final long CHECK_MS = 8_000L;
 
+    /** What plays: a file, or an http or https address at home. */
+    private Uri address;
+    /** The file. null for a film from a media server: there is nothing beside it to look for, and nothing to read. */
     private File film;
-    /** places: where each film was left, by its path. */
+    /** Under this the place of the film is kept: the path of the file, or the whole address. */
+    private String key;
+    /** places: where each film was left, by its key. */
     private SharedPreferences settings, places;
     private View root, bar, line, buttons;
     private TextView time;
@@ -111,13 +120,16 @@ public class FilmActivity extends Activity implements Player.Listener {
         setContentView(R.layout.activity_film);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE);
-        film = new File(getIntent().getData().getPath());
+        address = getIntent().getData();
+        film = String.valueOf(address.getScheme()).startsWith("http") ? null : new File(address.getPath());
+        key = film == null ? address.toString() : film.getPath();
         settings = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         places = getSharedPreferences("film_places", MODE_PRIVATE);
-        at = places.getLong(film.getPath(), 0);
+        at = places.getLong(key, 0);
         goesOn = state == null;   // else the TV had ended this app while the page waited
         AsyncTask.SERIAL_EXECUTOR.execute(() -> {   // forgets films that are gone, but not those on a stick that is out
             for (String path : places.getAll().keySet()) {
+                if (!path.startsWith("/")) continue;   // an address: nobody can ask a server that is off what it still has
                 File old = new File(path);
                 if (!old.exists() && old.getParentFile().exists()) places.edit().remove(path).apply();
             }
@@ -138,7 +150,7 @@ public class FilmActivity extends Activity implements Player.Listener {
         else words.setStyle(new CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT,
                 CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null));
 
-        String title = VideoInfo.title(film.getName());
+        String title = film == null ? getIntent().getStringExtra(TITLE) : VideoInfo.title(film.getName());
         this.<TextView>findViewById(R.id.filmTitle).setText(title);
         // For a screen reader and Switch Access, as in TubeActivity: without the bar the page is one button.
         setTitle(title);
@@ -219,18 +231,24 @@ public class FilmActivity extends Activity implements Player.Listener {
                 .setPreferredAudioLanguage(settings.getString(SOUND_KEY, null)).build());
         chosen = false;
 
-        File folder = film.getParentFile();
+        File folder = film == null ? null : film.getParentFile();
         List<MediaItem.SubtitleConfiguration> beside = new ArrayList<>();
-        for (String name : FilmRules.with(film.getName(), folder.list())) {
+        if (folder != null) for (String name : FilmRules.with(film.getName(), folder.list())) {
             File file = new File(folder, name);
             if (file.equals(film) || !file.canRead()) continue;
             beside.add(new MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file)).setMimeType(MimeTypes.APPLICATION_SUBRIP)
                     .setLanguage(language(film.getName(), name)).setLabel(name).build());
         }
+        String sent = getIntent().getStringExtra(SUBTITLES);   // a media server names them with the film
+        if (sent != null) {
+            beside.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(sent)).setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                    .setLabel(getString(R.string.film_subtitles)).build());
+        }
         files = beside.size();
         player.setVideoSurfaceView(picture);
         player.addListener(this);
-        player.setMediaItem(new MediaItem.Builder().setUri(Uri.fromFile(film)).setSubtitleConfigurations(beside).build(), at);
+        player.setMediaItem(new MediaItem.Builder().setUri(film == null ? address : Uri.fromFile(film))
+                .setSubtitleConfigurations(beside).build(), at);
         player.setPlayWhenReady(goesOn);
         player.prepare();
         showBar();
@@ -252,9 +270,9 @@ public class FilmActivity extends Activity implements Player.Listener {
         words.setCues(null);
 
         long place = goOn(at, length);
-        if (place > 0) places.edit().putLong(film.getPath(), place).apply();
-        else places.edit().remove(film.getPath()).apply();
-        if (FilmRules.folder().equals(film.getParentFile())) {   // the films of other apps have no rule
+        if (place > 0) places.edit().putLong(key, place).apply();
+        else places.edit().remove(key).apply();
+        if (film != null && FilmRules.folder().equals(film.getParentFile())) {   // the films of other apps have no rule
             double share = length > 0 ? (double) watched / length : 0;
             long now = System.currentTimeMillis();
             AsyncTask.SERIAL_EXECUTOR.execute(() -> FilmRules.of(this).watched(film.getName(), share, now));
@@ -485,6 +503,7 @@ public class FilmActivity extends Activity implements Player.Listener {
 
     /** Nobody may look at the picture on this TV. The file can be read, and the player knows where it is in it. */
     private void blind() {
+        if (film == null) return;   // a film from a media server is no file that could be read beside the player
         if (colours == null) colours = new FilmColours(this, Lights.of(this)::scene, this::tell);
         tell();
     }
