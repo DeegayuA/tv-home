@@ -42,7 +42,7 @@ Afterwards switch "USB debugging" off again. While it is on, a computer in your 
 1. Bring the app file to the TV, for example on a USB stick, and open it with a file manager app.
 2. The TV asks whether that app may install unknown apps. Allow it, install, and take that right away again afterwards.
 3. Open the new app. Its name is **Home**.
-4. Open Home screen settings (the button with the gear), then **Set up this TV**, and go through the steps.
+4. Open Settings (the button with the gear), then **Set up this TV**, and go through the steps.
 
 From Android 13 on, a TV may refuse steps 2 and 4 of that page to an app that did not come from a store. Then use a computer.
 
@@ -68,7 +68,7 @@ This home was made on a TCL TV with Google TV and has only been tried there. On 
 
 - **HDMI:** a socket gets a tile only when the TV tells apps about its sockets. A box or a stick has none. The names you
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the
-  tile says "HDMI 1", and you can rename it: Home screen settings, Edit home screen.
+  tile says "HDMI 1", and you can rename it: Settings, Edit home screen.
 - **Your own films:** on this TCL they play in the TV's own film player, with 4K and HDR as they are. That player does not
   exist elsewhere. There they play in VLC, if you install it, or in another player on the TV.
 - **Apps:** a tile for an app that is not on your TV is left out, and another app takes its place.
