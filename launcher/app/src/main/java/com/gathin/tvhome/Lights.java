@@ -305,6 +305,11 @@ final class Lights {
         show(opened);
     }
 
+    /** A page of this app tries a look: that ends with the page (home), not with the word that its window is there. */
+    boolean tries() {
+        return open != null && application.getPackageName().equals(openedBy);
+    }
+
     private static boolean tube(String source) {
         return YOUTUBE.equals(source) || MUSIC.equals(source);   // null: nothing was open yet
     }

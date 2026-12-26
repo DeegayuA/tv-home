@@ -560,8 +560,18 @@ public class HomeKeyService extends AccessibilityService {
     };
 
     /** Home with the apps, the sockets and the USB stick. */
-    private static final long LOOK_AGAIN_MS = 800;
-    private long homeUntil;
+    private static final long LOOK_AGAIN_MS = 800, SWITCH_ON_MS = 5_000L;
+    private long homeUntil, onAt = -SWITCH_ON_MS;
+
+    /** The TV was switched on a moment ago, and Home or normal television comes by itself, as somebody chose. What stood
+     *  here before must not open an app now: that one would come up over it. */
+    static boolean comesByItself() {
+        HomeKeyService service = running;
+        return service != null && (OpenOnStart.home(service) || OpenOnStart.television(service))
+                && (service.watching != null && service.watching.dark()
+                || SystemClock.elapsedRealtime() - service.onAt < SWITCH_ON_MS);
+    }
+
     /** The TV brings its last socket up when it is ready, so this looks again for some seconds, or until somebody presses
      *  a button. Not over a console that is on: it may have woken the TV. */
     private final Runnable home = () -> {
@@ -570,6 +580,7 @@ public class HomeKeyService extends AccessibilityService {
     };
 
     private void televisionIn(long ms) {
+        onAt = SystemClock.elapsedRealtime();
         stay();
         if (OpenOnStart.television(this)) handler.postDelayed(television, ms);
         if (!OpenOnStart.home(this)) return;

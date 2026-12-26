@@ -21,7 +21,7 @@ expect() { # package, what it proves: waits up to six seconds
 button() { timeout 60 bash "$here/../press.sh" "$@"; }   # a real remote, as far as Android can tell
 
 go_home() {   # for the next picture; whether the button works is tested on its own
-  button home; for _ in $(seq 1 25); do front | grep -q "$app" && { sleep 1; return; }; sleep 0.2; done
+  button home; for _ in $(seq 1 25); do front | grep -q "$app/${own}MainActivity" && { sleep 2; return; }; sleep 0.2; done
   tv am start -n $app/${own}MainActivity > /dev/null; sleep 2
 }
 
@@ -134,9 +134,9 @@ tv am send-trim-memory $app RUNNING_CRITICAL; sleep 1
 tiles=$(tv dumpsys activity $app/${own}MainActivity | grep -c 'app:id/card')
 [ "$tiles" -ge 5 ] && echo "ok: $tiles tiles stay when memory is short" || fail "only $tiles tiles stay when memory is short"
 button home; expect "$app" "Home comes back when memory was short"; sleep 2; shot 29-after-short-memory
-# A TCL TV ends all background apps when it is switched off, and this one with them when another app was in front. Android
-# brings the helper back in the dark, with an empty memory. Switched on again, "TV Home" has to come over the app of last
-# time all the same. (No other way to end it here: this TV has no root. A force stop also takes the helper off the list.)
+# A TV that is short of memory may end this app in standby. Android brings the helper back in the dark, and it has forgotten
+# what was in front. Switched on again, "TV Home" has to come over the app of last time all the same. (No other way to end
+# it here: this TV has no root. A force stop also takes the helper off the list.)
 at_switch_on() { page LauncherSettingsActivity "$1" 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN "$2"; go_home; }
 at_switch_on 25b-switch-on-home DPAD_RIGHT
 key DPAD_CENTER; expect com.google.android.youtube.tv "YouTube is in front before standby"
@@ -144,11 +144,15 @@ old=$(tv pidof $app); key SLEEP; sleep 2; tv am force-stop $app
 tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; sleep 8; new=$(tv pidof $app)
 [ -n "$new" ] && [ "$new" != "$old" ] || fail "the app was not ended in the dark, or the helper did not come back: $old, $new"
 key WAKEUP; expect "$app/${own}MainActivity" "switched on, TV Home comes over YouTube"; sleep 2; shot 30-switched-on
+# The same with the page of a YouTube video in front: it must not open YouTube's app over Home.
+video() { tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big Buck Bunny'" --el at 20000 > /dev/null; }
+tv am force-stop com.google.android.youtube.tv; video; key SLEEP; sleep 2; key WAKEUP; sleep 4
+[ -z "$(tv pidof com.google.android.youtube.tv)" ] || fail "at switch-on the video's page opens YouTube, although TV Home was chosen"
+expect "$app/${own}MainActivity" "switched on, TV Home comes instead of the video's page"
 # The page with a YouTube video waits in standby, and the video goes on in YouTube's app at the same second.
 at_switch_on 25c-switch-on-same DPAD_LEFT
 tv am force-stop com.google.android.youtube.tv   # Android shows only the link that started it
-tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big Buck Bunny'" --el at 20000 > /dev/null
-key SLEEP; sleep 6; key WAKEUP; expect com.google.android.youtube.tv "after standby the video goes on in YouTube's app"
+video; key SLEEP; sleep 6; key WAKEUP; expect com.google.android.youtube.tv "after standby the video goes on in YouTube's app"
 tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*t=2[0-9]s' || fail "YouTube's app did not get the second"
 go_home
 
@@ -156,9 +160,9 @@ echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|N
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7
 echo "--- 1500 random presses on the remote"
 timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
-button home; expect "$app" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
+button home; expect "$app/${own}MainActivity" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
 adb logcat -d > "$out/log.txt"
-grep -E "FATAL EXCEPTION|ANR in|>>> $app" -A 12 "$out/log.txt" | head -80 > "$out/crashes.txt"; cat "$out/crashes.txt"
+grep -E "FATAL EXCEPTION|ANR in|>>> $app" -A 12 "$out/log.txt" > "$out/crashes.txt"; head -80 "$out/crashes.txt"
 if grep -qE "Process: $app|ANR in $app|>>> $app" "$out/crashes.txt"; then fail "the log shows a crash"
 elif [ -s "$out/crashes.txt" ]; then echo "::warning::another program crashed, not this app"; fi   # Android's own page for the screensaver does
 exit $bad

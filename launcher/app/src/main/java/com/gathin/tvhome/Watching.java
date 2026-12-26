@@ -69,8 +69,8 @@ final class Watching implements DisplayManager.DisplayListener {
     /** The app in front while the screen was on, and what that was when it went off: null for Home, "" when nobody knows.
      *  The TV's own home screen does not count: this one comes up behind the dark screen. */
     private String shown = "", before = "";
-    /** The same for the next start of this app: a TCL C645 ends all background apps when it is switched off, and Android
-     *  brings the helper back in the dark. Written with every new window: at the switch-off it may be too late. */
+    /** The same for the next start of this app: a TV that is short of memory may end it in standby, and Android brings the
+     *  helper back in the dark. Written with every new window: at the switch-off it may be too late. */
     private static final String SHOWN_KEY = "front_at_switch_off";
     private String front = "";
     private NowPlaying.Track track;
@@ -152,6 +152,11 @@ final class Watching implements DisplayManager.DisplayListener {
         return OpenOnStart.toHome(front, before, tvApp, ctx.getPackageName(), stockHome);
     }
 
+    /** The screen is off, as far as this helper knows: the word that it is on again may come a moment late. */
+    boolean dark() {
+        return !awake;
+    }
+
     /** Its window comes back by itself when the TV is switched on: nobody has opened it. */
     boolean was(String pkg) {
         return pkg.equals(before);
@@ -231,7 +236,8 @@ final class Watching implements DisplayManager.DisplayListener {
         if (shown != null && !films.found()) pictures.play(shown, lights.wantsPictures(source));
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
             if (!Lights.HOME.equals(source)) lights.app(source, TubeActivity.shown != null ? YOUTUBE : front);
-            else if (!lights.resting()) lights.home(null);   // music behind Home goes on to the next song: no reason to wake
+            // Music behind Home goes on to the next song: no reason to wake them.
+            else if (!lights.resting() && !lights.tries()) lights.home(null);
         }
         lights.still(shown != null && !films.found() && pictures.still());
         films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before

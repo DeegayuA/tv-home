@@ -104,9 +104,13 @@ public class TubeActivity extends Activity {
         handOver();
     }
 
-    /** Only with the screen to itself: the app whose button woke the TV may have come first, and then this page just ends. */
+    /** Only with the screen to itself: the app whose button woke the TV may have come first, and then this page just ends.
+     *  So it does when Home or normal television comes in a moment: YouTube's app opens in two steps, and the second one
+     *  would go over them. */
     private void handOver() {
-        if (over && hasWindowFocus()) back();
+        if (!over || !hasWindowFocus()) return;
+        if (HomeKeyService.comesByItself()) finish();
+        else back();
     }
 
     @Override
