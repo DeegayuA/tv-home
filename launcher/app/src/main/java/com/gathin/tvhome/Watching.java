@@ -276,7 +276,7 @@ final class Watching implements DisplayManager.DisplayListener {
         String source = source();
         if (shown != null && !films.found()) pictures.play(shown, lights.wantsPictures(source));
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
-            if (!Lights.HOME.equals(source)) lights.app(source, TubeActivity.shown != null ? YOUTUBE : front);
+            if (!Lights.HOME.equals(source)) lights.app(source, TubeActivity.shown != null ? YOUTUBE : source.equals(Lights.page) ? source : front);
             // Music behind Home goes on to the next song: no reason to wake them.
             else if (!lights.resting() && !lights.tries()) lights.home(null);
         }
@@ -298,6 +298,7 @@ final class Watching implements DisplayManager.DisplayListener {
     /** Which of the lights' settings belongs to what is in front; null leaves the lights as they are. */
     private String source() {
         if (TubeActivity.shown != null) return Lights.YOUTUBE;
+        if (Lights.page != null && front.equals(ctx.getPackageName())) return Lights.page;
         boolean song = track != null && track.pkg.equals(front) && front.equals(YOUTUBE) && pictures.song();
         String source = source(front, ctx.getPackageName(), front.equals(inputApp) ? input : null, song,
                 ctx.getPackageManager().getLeanbackLaunchIntentForPackage(front) != null);
