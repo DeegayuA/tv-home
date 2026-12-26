@@ -438,6 +438,14 @@ final class Strip {
         return out;
     }
 
+    /** The LED nearest to the middle of the bottom of the picture. */
+    static int bottom(float[] places) {
+        int out = 0;
+        float middle = WIDE + HIGH + WIDE / 2f;
+        for (int i = 1; i < places.length; i++) if (Math.abs(places[i] - middle) < Math.abs(places[out] - middle)) out = i;
+        return out;
+    }
+
     /** The colours around the picture. Of a drawn scene only the left, the middle and the right one are known. */
     static int[] around(int[] colours) {
         if (colours.length == 3 + AROUND) return Arrays.copyOfRange(colours, 3, colours.length);

@@ -90,7 +90,8 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Follows the home screen, the screen saver, YouTube videos and your own films, also in VLC and the TV's own player
 - Hold Info on a YouTube video, and the lights see its real picture instead of the preview pictures
 - Ignores the black bars of films, and stays dark where the picture is dark
-- Picture and music together: the colours of the video, moved by every beat
+- Picture and music together: the light of the video, and over it a music effect of WLED that makes it brighter with the sound.
+  Every song gets another effect, from all of them or from those that you choose
 - More than 160 WLED effects with speed, strength, palette, colours and mirror, with a live drawing of the strip
 - An own choice for home screen, screen saver, normal TV, games, YouTube, music, films, your films, and each app
 - Movements: waves, running light, flowing colours, sparkles, or all by turns
@@ -159,13 +160,14 @@ An app cannot see everything that a TV shows. This is what works:
 | Home screen, screen saver | the real colours at the edge of the screen, for every LED. A video of the screen saver is looked at about ten times a second |
 | YouTube, after Info was held, or by itself when you choose that | the real colours at the edge of the picture, for every LED, many times a second. The video plays in YouTube's own player inside TV Home, in up to 1080p and without HDR. YouTube may show advertisements there, as nobody is signed in, and a few videos play only in YouTube's app |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds. Between two of them the light glides without standing still. In short videos it moves along with something bright that moves, and a cut is quick. In long ones the light changes softly over those seconds, and a very short scene can be missed. A video without such pictures, as live ones, moves with its sound in the colours of its cover |
-| Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
+| Songs on YouTube | the colours of the video for every LED, and the music makes them brighter: with one of WLED's own effects, another one for every song |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
 | Your own films, in the TV's player or VLC | the colours of every scene, read from the file |
 | Netflix, Prime Video and others | the colours of the home screen, moved by the sound |
 
-"Moved by the sound" needs a WLED controller with a microphone. For the real colours of a console you need extra hardware
-between the console and the TV; [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
+"Moved by the sound" needs a WLED controller with a microphone. A music effect over the picture also needs WLED 16, and a
+single controller; else the app itself makes the lights brighter with every beat. For the real colours of a console you need extra
+hardware between the console and the TV; [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
 
 > **This is a beta.** It was made for one TV, a 65-inch TCL C645 with Google TV (Android 12), and that is the only TV it has been used
 > on. It should start on any TV with Android 8 or newer. If something does not work on yours, please

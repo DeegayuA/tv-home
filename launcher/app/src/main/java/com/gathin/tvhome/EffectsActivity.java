@@ -97,7 +97,7 @@ public class EffectsActivity extends Activity {
         });
     }
 
-    private static String[] list(String json) throws JSONException {
+    static String[] list(String json) throws JSONException {
         JSONArray from = new JSONArray(json);
         String[] out = new String[from.length()];
         for (int i = 0; i < out.length; i++) out[i] = from.getString(i);

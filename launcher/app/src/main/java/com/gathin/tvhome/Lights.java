@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Random;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -91,6 +92,10 @@ final class Lights {
             MUSIC = "lights_music", FILMS = "lights_films", OWN = "lights_own", SAVER = "lights_saver";
     /** Which of SOUNDS for songs, and which for television, games and films; 0: by turns. */
     static final String MUSIC_PATTERN_KEY = "lights_music_pattern", SOUND_PATTERN_KEY = "lights_sound_pattern";
+    /** "Picture and music": the effects that take turns there (Effects.saved). Without it all that the controller has. */
+    static final String MUSIC_EFFECTS_KEY = "lights_music_effects";
+    /** So long one of them runs at most, also when the song goes on: a mix can take hours. */
+    private static final long LONG_MS = 6 * 60_000L;
     /** The colours on the wall: 0 exactly as in the picture, 1 soft, 2 vibrant, 3 very vibrant, 4 warm. So full they are. */
     static final String FULL_KEY = "lights_fullness";
     private static final float[] FULL = {1f, 0.6f, 1.4f, 2f, 1f};
@@ -154,6 +159,18 @@ final class Lights {
     /** What the controller shows by itself should the packets for single LEDs stop. It is told once, and not with every
      *  picture: a message makes it stumble. */
     private int[] under;
+    /** The controller's effects for "Picture and music" (Effects.music). null: it has not said them yet. */
+    private Map<String, String> pulses;
+    private boolean learning;   // it is asked for them
+    private long learntAt = -SEARCH_AGAIN_MS;
+    /** The one that runs, the one that somebody looks at in the list (or null), and the song or video it runs for. */
+    private String pulse, trial, song = "";
+    private long pulseAt = -LONG_MS;
+    private final Random random = new Random();
+    /** The effect as the controller gets it, to lie over the picture (layer). null: the picture alone, or another look. */
+    private volatile String layer;
+    /** The controller does not let this app lay anything over the picture: the app moves the lights itself (Beat). */
+    private volatile boolean plain;
     /** The number of LEDs has been asked for. */
     private boolean asked;
     private volatile boolean asleep;
@@ -170,6 +187,11 @@ final class Lights {
     private String sent;   // background thread, like the next two
     private long fadedAt, othersAt;   // othersAt: one of them did not answer, not before then again
     private boolean lost;
+    /** The layer that the controller has. "": one that is not known, null: none. looked: an old one would have been seen. */
+    private String laid;
+    private boolean looked;
+    /** The live colours are for the picture's segment alone (mainOnly). Without a layer too, when a PIN keeps that setting. */
+    private boolean apart;
     /** This app has lit them, and has not switched them off since. */
     private boolean lit;
 
@@ -219,6 +241,7 @@ final class Lights {
         resting = false;
         settings.edit().putBoolean(ON_KEY, on).putInt(ALWAYS_KEY, on ? OpenOnStart.boot(application) : -2).apply();
         searchedAt = -SEARCH_AGAIN_MS;   // somebody is looking at the lights
+        plain = false;
         if (on) show(true);
         else send(BACK);
     }
@@ -234,7 +257,15 @@ final class Lights {
     void preview(String look, Strip.Move move) {
         preview = look;
         previewMove = move;
+        trial = null;
         strip.quick = look != null;
+    }
+
+    /** The list of the music effects: the lights show this one over the picture. null: the one that runs anyway. */
+    void trial(String effect) {
+        preview("beat", null);
+        trial = effect;
+        show(false);
     }
 
     /** Another choice. app() shows at once what one for films looks like, and home(null) ends that. */
@@ -281,6 +312,70 @@ final class Lights {
             String[] out = {ask("/json/effects", null), ask("/json/fxdata", null), ask("/json/palettes", null)};
             main.post(() -> done.accept(Arrays.asList(out).contains(null) ? null : out));
         });
+    }
+
+    /** The music effects of the controller that can lie over a picture (Effects.music). Empty: it cannot do that. null: it
+     *  does not answer. */
+    void music(Consumer<Map<String, String>> done) {
+        if (pulses != null && !pulses.isEmpty()) {
+            done.accept(pulses);
+            return;
+        }
+        network.execute(() -> {
+            String state = ask("/json/state", null), names = ask("/json/effects", null), about = ask("/json/fxdata", null);
+            Map<String, String> found = null;
+            try {
+                if (state != null && names != null && about != null) {
+                    found = canLayer(state) ? Effects.music(EffectsActivity.list(names), EffectsActivity.list(about)) : Collections.emptyMap();
+                }
+            } catch (JSONException otherDevice) {   // no answer then
+            }
+            Map<String, String> all = found;
+            main.post(() -> {
+                if (all != null) pulses = all;
+                done.accept(all);
+            });
+        });
+    }
+
+    /** Asks for them before the first song. true: the answer is on its way, and the lights change when it is here. */
+    private boolean learns() {
+        long now = SystemClock.elapsedRealtime();
+        if (pulses == null && !learning && now - learntAt >= SEARCH_AGAIN_MS) {
+            learntAt = now;
+            learning = true;
+            music(found -> {
+                learning = false;
+                show(false);
+            });
+        }
+        return learning;
+    }
+
+    /** false: the controller has refused a layer, and until the TV is switched on again nobody asks it any more. Or there are
+     *  more strips: they get only the colours that this app sends, and would stand still while the first one moves. */
+    boolean layers() {
+        return !plain && strip.others.isEmpty();
+    }
+
+    /** What plays now, by its title or any other name of its own. Another one gets another music effect, with the next colours
+     *  or the next app(). */
+    void song(String title) {
+        if (title.isEmpty() || title.equals(song)) return;   // between two songs there may be no title for a moment
+        song = title;
+        pulseAt = -LONG_MS;
+    }
+
+    /** The music effect for now. No timer: show() comes at least every few minutes. */
+    private String pulse() {
+        if (trial != null) return trial;
+        List<String> from = Effects.chosen(new ArrayList<>(pulses.keySet()), settings.getString(MUSIC_EFFECTS_KEY, null));
+        long now = SystemClock.elapsedRealtime();
+        if (!from.contains(pulse) || now - pulseAt >= LONG_MS) {
+            pulse = Effects.next(from, pulse, random);
+            pulseAt = now;
+        }
+        return pulse;
     }
 
     String address() {
@@ -405,6 +500,7 @@ final class Lights {
     /** Tells the controller how many LEDs the strip has, for good. done: with the number it has now. */
     void count(int leds, Consumer<Integer> done) {
         network.execute(() -> {
+            if (laid != null) leave(settings.getString(BEFORE_KEY, null), ask("/json/cfg", null));   // this saves all settings
             String config = ask("/json/cfg", null), changed = config == null ? null : resized(config, leds);
             if (changed != null && ask("/json/cfg", changed) != null) {
                 SystemClock.sleep(TIMER_MS);   // it sets up its pins again
@@ -481,6 +577,8 @@ final class Lights {
             boolean same = first.service.equals(settings.getString(NAME_KEY, ""));
             SharedPreferences.Editor edit = settings.edit();
             if (!same) {
+                if (laid != null) leave(before, ask("/json/cfg", null));
+                laid = null;
                 if (before != null) ask("/json/state", asBefore(before));
                 edit.remove(BEFORE_KEY).remove(CORNERS_KEY);
             }
@@ -502,6 +600,11 @@ final class Lights {
             lost = false;
             othersAt = 0;
             main.post(() -> {
+                if (!same) {
+                    pulses = null;
+                    learntAt = -SEARCH_AGAIN_MS;
+                    plain = false;
+                }
                 places();
                 done.run();
             });
@@ -588,6 +691,7 @@ final class Lights {
         main.removeCallbacks(picture);
         main.removeCallbacks(settle);
         if (awake) {
+            plain = false;
             settled = SystemClock.elapsedRealtime() + SETTLE_MS;
             main.postDelayed(settle, SETTLE_MS);
         } else if (on()) {
@@ -642,17 +746,29 @@ final class Lights {
         if (source.equals(GAMES) && game != null) colours = game;
         boolean trying = look.equals("picture") && preview != null;
         if (trying) colours = Strip.rainbow();
-        String address = settings.getString(ADDRESS_KEY, null);
-        boolean beat = look.equals("beat");
-        strip.music = beat;
-        if (places != null && address != null && (beat || look.equals("picture"))) {
+        String address = settings.getString(ADDRESS_KEY, null), over = null;
+        boolean beat = look.equals("beat"), single = places != null && address != null && (beat || look.equals("picture"));
+        boolean wide = single && wide();
+        if (single && beat) {   // the controller moves the light with the music, over the picture; or the app does it (Beat)
+            if (layers() && learns()) return;
+            percent = room(percent, wide);
+            if (layers() && pulses != null && !pulses.isEmpty()) {
+                over = layer(places.length, Strip.bottom(places), grey(percent, wide), Effects.values(pulse()));
+            }
+        }
+        strip.music = beat && over == null;
+        if (single) {
             look = "picture";
             int tone = Math.floorMod(settings.getInt(FULL_KEY, 0), FULL.length);
             int[] around = Strip.vivid(Strip.around(colours), FULL[tone]);
-            strip.show(address, Strip.leds(places, tone == WARM ? Strip.warm(around) : around, percent, wide()), !trying,
-                    trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
+            strip.show(address, Strip.leds(places, tone == WARM ? Strip.warm(around) : around, percent, wide), !trying,
+                    over != null ? Strip.Move.STILL : trying && previewMove != null ? previewMove : move(), settings.getInt(SPEED_KEY, 0));
             if (under == null) under = colours;
             colours = under;
+            if (over != null) {   // below a layer nothing else dims them (layered)
+                double part = Math.pow(percent / 100.0, 1 / 2.2);
+                colours = new int[]{Strip.light(colours[0], part, 0), Strip.light(colours[1], part, 0), Strip.light(colours[2], part, 0)};
+            }
         } else {
             under = null;
             strip.stop();
@@ -661,6 +777,7 @@ final class Lights {
         int pattern = settings.getInt(source.equals(MUSIC) ? MUSIC_PATTERN_KEY : SOUND_PATTERN_KEY, 0);
         int turn = pattern > 0 && pattern <= SOUNDS.length ? pattern - 1 : (int) (SystemClock.elapsedRealtime() / SOUND_TURN_MS % TURNS);
         boolean dark = settings.getBoolean(DARK_KEY, false);
+        layer = over;   // before send(), which reads it on another thread
         if (look.equals("effect")) {
             int[] effect = Effects.values(settings.getString((source.equals(HOME) && saver ? SAVER : source) + EFFECT_KEY, null));
             int[] set = GAMES_COLOURS[Math.floorMod(effect[Effects.COLOURS], GAMES_COLOURS.length)];
@@ -668,7 +785,8 @@ final class Lights {
             if (effect[Effects.MIRROR] == 0) message = message.replace("\"mi\":true", "\"mi\":false");
             send(preview == null ? message : message.replace(fade(QUICK), fade(TRY)));
         } else {
-            send(message(dark, percent, look, colours, SOUNDS[turn]));
+            String message = message(dark, percent, look, colours, SOUNDS[turn]);
+            send(over == null || preview == null ? message : message.replace(fade(QUICK), fade(TRY)));
         }
     }
 
@@ -754,6 +872,8 @@ final class Lights {
         faded();
         stay(settings.getString(ADDRESS_KEY, null));
         if (SystemClock.elapsedRealtime() >= othersAt) for (Strip.Box box : others()) stay(box.address);
+        String info = laid == null ? null : ask("/json/info", null);
+        if (info != null) apart = alone(info);   // no longer when it has started anew: then the next tell() lays the layer again
         fadedAt = SystemClock.elapsedRealtime() + 200L;
     }
 
@@ -770,19 +890,29 @@ final class Lights {
         String message = wanted.get(), before = settings.getString(BEFORE_KEY, null);
         boolean back = message.equals(BACK), switches = message.startsWith("{\"on\":");
         String look = message.substring(Math.max(0, message.indexOf("\"seg\"")));   // the same one is not sent twice
-        if (back || message.equals(OFF)) {   // dark first: what the controller shows by itself has other colours
-            if (strip.shines()) {
+        boolean off = message.equals(OFF), dimmed = (back || off) && strip.shines();
+        String dark = dimmed ? DARK : OFF;
+        if (!looked && before != null) {   // this app may have ended while a layer lay over the picture
+            String now = ask("/json/state", null);
+            if (now == null) return false;
+            if (now.contains(DODGE) && !before.contains(DODGE)) laid = "";
+        }
+        looked = true;
+        String over = back || off || plain ? null : layer;
+        if (back || off) {   // dark first: what the controller shows by itself has other colours
+            if (dimmed) {
                 strip.glow(false, GONE * 100L);
                 SystemClock.sleep(GONE * 100L + 50L);
-            } else if (back && before != null && ask("/json/state", OFF) != null) {
-                SystemClock.sleep(GONE * 100L + 50L);
             }
-        } else if (dipped || strip.wanted() != strip.shines() || switches && !lit) {
-            return turn(message, look, before, switches);
+            if (back && before != null && ask("/json/state", dark) != null && !dimmed) SystemClock.sleep(GONE * 100L + 50L);
+            if (back && laid != null && !leave(before, ask("/json/cfg", null))) return false;   // before the old look comes
+        } else if (dipped || strip.wanted() != strip.shines() || switches && !lit || (over == null) != (laid == null)
+                || over != null && !apart) {
+            return turn(message, look, over, before, switches);
         }
         // While the TV is on they only go off when they are on: else somebody did it, and Home leaves them dark.
-        boolean filmOff = message.equals(OFF) && !asleep;
-        boolean needed = back ? before != null : switches && !filmOff || !look.equals(sent);
+        boolean filmOff = off && !asleep;
+        boolean needed = back ? before != null : switches && !filmOff || (over == null ? !look.equals(sent) : !over.equals(laid));
         if (needed && (before == null || filmOff)) {
             String now = ask("/json/state", null);
             if (now == null) return false;
@@ -790,13 +920,17 @@ final class Lights {
             needed = !filmOff || now.startsWith("{\"on\":true");
         }
         if (needed) {
-            boolean off = message.equals(OFF);
-            if (ask("/json/state", back ? asBefore(before) : message) == null) return false;
+            // Below a layer the picture's segment stays as it is: only the effect over it is another one.
+            String text = back ? asBefore(before) : off ? dark : message.substring(0, message.length() - look.length())
+                    + (over != null ? "\"seg\":" + over + "}" : apart && strip.wanted() ? layered(look, count(), null) : look);
+            if (ask("/json/state", text) == null) return false;
             if (back || switches) lit = !back && !off;
             fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
-            if (switches) settings.edit().putBoolean(DARK_KEY, message.equals(OFF)).apply();
-            tellOthers(message, back);
+            if (switches) settings.edit().putBoolean(DARK_KEY, off).apply();
+            tellOthers(off ? dark : message, back);
+            if (over != null) laid = over;
         }
+        if (off && laid != null) leave(before, ask("/json/cfg", null));   // in the dark. If not now, the next look does it
         if (back) settings.edit().remove(BEFORE_KEY).remove(DARK_KEY).apply();
         sent = look;
         wanted.compareAndSet(message, null);
@@ -806,13 +940,20 @@ final class Lights {
     /**
      * From dark to light, or between the colours for single LEDs (Strip) and an effect of the controller. It cannot
      * blend those two, and would show old colours in between: so the old look goes down, everything changes in the dark,
-     * and the new one comes up.
+     * and the new one comes up. So does a layer over the picture, which needs another setting of the controller.
      */
-    private boolean turn(String message, String look, String before, boolean switches) {
+    private boolean turn(String message, String look, String over, String before, boolean switches) {
         String now = ask("/json/state", null);
         if (now == null) return false;
         if (before == null) settings.edit().putString(BEFORE_KEY, now).apply();
         boolean shone = now.startsWith("{\"on\":true"), light = shone || switches || dipped, single = strip.wanted();
+        // These take a moment: not in the dark. The setting for a layer may be there without one: somebody has saved the
+        // controller's settings during a song.
+        String info = single ? ask("/json/info", null) : "";
+        if (info == null) return false;
+        boolean sets = over != null || laid != null || alone(info);
+        String config = sets ? ask("/json/cfg", null) : null;
+        if (sets && config == null) return false;   // no answer. That is not a refusal yet
         if (shone) {
             boolean soft = strip.shines();
             if (soft) {
@@ -827,7 +968,22 @@ final class Lights {
             strip.close();
             SystemClock.sleep(100L);   // it hears that no more colours come
         }
-        if (ask("/json/state", "{" + fade(0) + "," + look) == null) return false;
+        if (sets) {
+            if (over != null) laid = "";   // from here on there is something to take away again
+            split(config, over != null);
+            info = ask("/json/info", null);   // this counts: the answer to split() may have got lost
+            if (info == null) return false;
+        }
+        apart = alone(info);
+        boolean refused = over != null && !apart;
+        if (refused) over = null;
+        if (over == null && laid != null && ask("/json/state", flat(before)) == null) return false;
+        if (ask("/json/state", "{" + fade(0) + "," + (over != null || apart && single ? layered(look, count(), over) : look)) == null) return false;
+        laid = over;
+        if (refused) {
+            plain = true;
+            main.post(() -> show(false));   // with the app's own movement
+        }
         if (single) {
             strip.open();
             SystemClock.sleep(100L);   // the first, dark ones
@@ -843,6 +999,23 @@ final class Lights {
         tellOthers(message, false);
         sent = look;
         wanted.compareAndSet(message, null);
+        return true;
+    }
+
+    /** The live colours are for the picture's segment alone, or for the whole strip as usual. With a PIN for its settings the
+     *  controller refuses it: alone() tells. */
+    private void split(String config, boolean on) {
+        String only = mainOnly(config, on);
+        if (only != null) ask("/json/cfg", only);
+    }
+
+    /** Takes the layer away, in the dark. The setting comes first: with it every message would freeze the picture's segment.
+     *  The layer goes also when the setting has to stay, and turn() tries that again. false: no answer. */
+    private boolean leave(String before, String config) {
+        if (config == null) return false;
+        split(config, false);
+        if (ask("/json/state", flat(before)) == null) return false;
+        laid = null;
         return true;
     }
 
@@ -944,6 +1117,8 @@ final class Lights {
     private static final int GONE = 7, COME = 12, DIP = 4, QUICK = 15, TRY = 3;
     private static final String TIMER = "\"nl\":{\"on\":true,\"dur\":" + ALONE + ",\"mode\":0,\"tbri\":0},", TIMER_OFF = "\"nl\":{\"on\":false},";
     private static final String OFF = "{\"on\":false," + TIMER_OFF + fade(GONE) + "}";
+    /** The same when this app has dimmed the LEDs already (Strip.glow): in a fade the controller's own colours would light up. */
+    private static final String DARK = "{\"on\":false," + TIMER_OFF + fade(0) + "}";
     /** Effect "Running" with a gradient: a soft wave between the middle colour and the two others that takes 44
      *  seconds. No gap, no edge, no change of brightness as a whole; three times the same colour stands still. */
     private static final String FLOW = "\"fx\":15,\"sx\":3,\"ix\":4,\"pal\":4";
@@ -981,6 +1156,74 @@ final class Lights {
                 + String.format(Locale.ROOT, ",\"col\":[\"%06X\",\"%06X\",\"%06X\"],",
                         c[0] & 0xFFFFFF, c[1] & 0xFFFFFF, c[2] & 0xFFFFFF)
                 + (sound ? effect : FLOW) + "}}";
+    }
+
+    /** How a segment lies over the one below: "dodge". It makes that one brighter where it shines itself, by its own
+     *  brightness, and leaves it as it is where it is black. The colours stay, and black stays black. */
+    private static final String DODGE = "\"bm\":14";
+
+    /** "Picture and music" needs room above the picture: it never gets brighter than this. (The strong range adds half.) */
+    static int room(int percent, boolean wide) {
+        return Math.min(percent, wide ? 37 : 55);
+    }
+
+    /** How bright an effect may be over a picture of this brightness: it makes it three times as bright, or as bright as the
+     *  LEDs can get. With more the colours would turn white. */
+    static int grey(int percent, boolean wide) {
+        return (int) (255 * (1 - Math.max(1 / 3.0, percent * (wide ? 1.5 : 1) / 100)));
+    }
+
+    /** A music effect of the controller in a segment of its own over the picture, in grey ("pal" 2 is the first colour).
+     *  @param from the LED where a mirrored effect begins, @param effect Effects.values */
+    static String layer(int leds, int from, int grey, int[] effect) {
+        int[] its = effect.clone();
+        its[Effects.PALETTE] = 2;
+        String colour = String.format(Locale.ROOT, "\"%1$02X%1$02X%1$02X\"", grey);
+        return "{\"id\":1,\"start\":0,\"stop\":" + leds + ",\"grp\":1,\"spc\":0,\"of\":" + from
+                + ",\"on\":true,\"bri\":255,\"frz\":false,\"rev\":false,\"mi\":true," + DODGE
+                + ",\"col\":[" + colour + ",\"000000\"," + colour + "]," + Effects.json(its) + "}";
+    }
+
+    /** The picture with a layer over it. Its segment shows the live colours just as they come: every LED its own.
+     *  @param over null: no layer, but the live colours still are for this segment alone (apart) */
+    static String layered(String look, int leds, String over) {
+        return "\"seg\":[{\"id\":0,\"start\":0,\"stop\":" + leds + ",\"grp\":1,\"spc\":0,\"of\":0,\"on\":true,\"bri\":255,\"rev\":false,\"mi\":false,"
+                + look.substring(look.indexOf("\"col\""), look.length() - 1) + (over == null ? "" : "," + over) + "]}";
+    }
+
+    /** Without the layer. The picture's segment is again as it was before this app, see layered. */
+    static String flat(String before) {
+        String place = found("\"start\":.*?\"of\":\\d+", before), way = found("\"rev\":(true|false)", before);
+        return "{" + fade(0) + ",\"seg\":[{\"id\":0,\"frz\":false" + (place == null ? "" : "," + place) + (way == null ? "" : "," + way)
+                + "},{\"id\":1,\"stop\":0}]}";
+    }
+
+    /** Layers need WLED 16 ("bm") and its microphone, and no second segment of somebody else. */
+    static boolean canLayer(String state) {
+        return state.contains("\"bm\":") && state.contains("\"AudioReactive\":{\"on\":true")
+                && !state.contains("{\"id\":" + (state.contains(DODGE) ? 2 : 1) + ",");
+    }
+
+    /** "Use main segment only" for the live colours, until the controller starts anew ("sv": nothing is saved). It takes a
+     *  few values that are missing in such a message for their usual ones, so they go along as they are. null: not known.
+     *  The empty PIN: a controller that has one refuses at once, also when somebody has just typed it. Else it would refuse
+     *  the way back some minutes later. */
+    static String mainOnly(String config, boolean on) {
+        String led = found("\"fps\":\\d+(,\"rgbwm\":\\d+)?", config), gamma = found("\"gc\":\\{[^}]*\\}", config);
+        String remote = found("\"linked_remote\":(\\[[^\\]]*\\]|\"[^\"]*\")", config);
+        if (led == null || gamma == null) return null;
+        return "{" + (on ? "\"pin\":\"\"," : "") + (remote == null ? "" : "\"nw\":{" + remote + "},") + "\"hw\":{\"led\":{" + led
+                + "}},\"light\":{" + gamma + "},\"if\":{\"live\":{\"mso\":" + on + "}},\"sv\":false}";
+    }
+
+    /** What the controller says about itself (/json/info): the live colours are for one segment alone (mainOnly). */
+    static boolean alone(String info) {
+        return found("\"liveseg\":\\d", info) != null;   // else -1
+    }
+
+    private static String found(String what, String in) {
+        Matcher found = in == null ? null : Pattern.compile(what).matcher(in);
+        return found != null && found.find() ? found.group() : null;
     }
 
     /** nn: do not tell other WLED lamps in the house. */

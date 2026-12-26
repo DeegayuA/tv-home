@@ -48,7 +48,7 @@
     <string name="lightspage_sound_pattern">Sound pattern</string>
     <string name="lightspage_sound_pattern_about">For normal TV, games and films</string>
     <string name="lightspage_music_pattern">Music pattern</string>
-    <string name="lightspage_music_pattern_about">For songs and radio</string>
+    <string name="lightspage_music_pattern_about">For songs and radio, when Music is set to “Moves with the sound”.</string>
     <string name="lightspage_pattern_says">How the lights move when they follow the sound.</string>
     <string name="lightspage_pattern_waves">Soft waves</string>
     <string name="lightspage_pattern_middle">From the middle</string>
@@ -106,7 +106,11 @@
     <string name="lightspage_picture">Colours of the picture</string>
     <string name="lightspage_sound">Moves with the sound</string>
     <string name="lightspage_beat">Picture and music</string>
-    <string name="lightspage_beat_says">The colours of the picture, and every beat of the music runs through them.</string>
+    <string name="lightspage_beat_says">The colours of the picture, brighter with the music. Each song gets another effect. OK shows them all.</string>
+    <!-- The list of these effects, each with a tick. Their names come from the controller. -->
+    <string name="lightspage_beat_choose">Each song gets one of these</string>
+    <string name="lightspage_beat_all">All of them</string>
+    <string name="lightspage_beat_none">These lights cannot show an effect over the picture. TV Home moves them with the beat instead.</string>
     <string name="lightspage_rest">More settings</string>
     <string name="lightspage_rest_more">Show</string>
     <string name="lightspage_rest_less">Hide</string>

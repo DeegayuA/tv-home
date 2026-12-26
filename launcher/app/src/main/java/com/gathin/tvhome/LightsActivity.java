@@ -33,7 +33,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
+import android.widget.AdapterView;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -389,6 +391,10 @@ public final class LightsActivity extends Activity {
             startActivity(EffectsActivity.intent(this, row.key, ((TextView) row.view.getChildAt(0)).getText()));
             return;
         }
+        if (ok && row.key != null && row.look() == Look.BEAT) {
+            chooseMusic();
+            return;
+        }
         if (row == rest) {
             boolean show = extra.get(0).view.getVisibility() != View.VISIBLE;
             for (Row one : extra) one.view.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -444,6 +450,44 @@ public final class LightsActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.lightspage_apps)
                 .setItems(lines, (dialog, i) -> startActivity(EffectsActivity.intent(this, Lights.APP + found.get(names[i]), names[i])))
                 .show();
+    }
+
+    /** "Picture and music": which effects of the controller take turns, one for each song. The LEDs show the marked one. */
+    private void chooseMusic() {
+        lights.music(found -> {
+            if (!visible || !hasWindowFocus()) return;   // the page has gone, or OK was pressed twice
+            if (found == null || found.isEmpty() || !lights.layers()) {
+                Toast.makeText(this, found == null ? R.string.lightspage_none : R.string.lightspage_beat_none, Toast.LENGTH_LONG).show();
+                return;
+            }
+            List<String> effects = new ArrayList<>(found.keySet()), names = new ArrayList<>(found.values());
+            names.add(0, getString(R.string.lightspage_beat_all));
+            List<String> chosen = Effects.chosen(effects, settings.getString(Lights.MUSIC_EFFECTS_KEY, null));
+            boolean[] ticks = new boolean[names.size()];
+            ticks[0] = chosen.size() == effects.size();
+            for (int i = 1; i < ticks.length; i++) ticks[i] = !ticks[0] && chosen.contains(effects.get(i - 1));
+            AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.lightspage_beat_choose)
+                    .setMultiChoiceItems(names.toArray(new String[0]), ticks, (d, i, ticked) -> {
+                        if (i == 0) Arrays.fill(ticks, false);
+                        List<String> now = new ArrayList<>();
+                        for (int k = 1; k < ticks.length; k++) if (ticks[k]) now.add(effects.get(k - 1));
+                        ticks[0] = now.isEmpty();   // the list looks into ticks whenever it draws a line
+                        ListView list = ((AlertDialog) d).getListView();
+                        for (int k = 0; k < ticks.length; k++) list.setItemChecked(k, ticks[k]);
+                        settings.edit().putString(Lights.MUSIC_EFFECTS_KEY, Effects.saved(now)).apply();
+                    }).create();
+            dialog.setOnDismissListener(d -> {
+                if (visible) tell();
+            });
+            dialog.show();
+            dialog.getListView().setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> parent, View view, int i, long id) {
+                    lights.trial(i == 0 ? null : effects.get(i - 1));
+                }
+
+                @Override public void onNothingSelected(AdapterView<?> parent) { }
+            });
+        });
     }
 
     /** Everything as it is in the settings now. by: the arrow that was pressed; the new choice comes from its side. */

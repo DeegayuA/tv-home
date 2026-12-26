@@ -2,8 +2,11 @@ package com.gathin.tvhome;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
 
 /**
  * The effects that a WLED controller has built in, and what each of them can be told. The controller describes them
@@ -14,6 +17,10 @@ final class Effects {
      *  or 1. COLOURS: Lights.GAMES_COLOURS, 0 is the picture on Home. */
     static final int ID = 0, SLIDERS = 1, SWITCHES = 6, PALETTE = 9, MIRROR = 10, COLOURS = 11;
     private static final String[] NAMES = {"fx", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3", "pal"};
+    /** Music effects that do not fit over a picture, and the controller's description does not say it. The first two add up
+     *  their light until it is white, whatever colour they get: that would be flashes. So do all whose names begin with
+     *  "PS " (particles). "Waterfall" shows every beat in a green of its own. */
+    private static final List<String> UNFIT = Arrays.asList("Plasmoid", "Rocktaves", "Waterfall");
     /** Until somebody chooses: "Rainbow". */
     private static final int[] FIRST = {9, 128, 128, 128, 128, 16, 0, 0, 0, 0, 1, 0};
 
@@ -104,6 +111,38 @@ final class Effects {
         for (int i = 0; i < names.length; i++) if (strip(names[i], i < about.length ? about[i] : "")) out.add(i);
         out.sort((a, b) -> names[a].toLowerCase(Locale.ROOT).compareTo(names[b].toLowerCase(Locale.ROOT)));
         return out;
+    }
+
+    /** The music effects that can lie over a picture (Lights.layer), by name: what the controller has to be told (text), and
+     *  the name. They have to be grey there, so only those that take their colour from the palette. */
+    static Map<String, String> music(String[] names, String[] about) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (int id : all(names, about)) {
+            String says = id < about.length ? about[id] : "";
+            if (hears(says) && palette(says) && !UNFIT.contains(names[id]) && !names[id].startsWith("PS ")) {
+                out.put(text(usual(id, says, 0)), names[id]);
+            }
+        }
+        return out;
+    }
+
+    /** The choice among these effects, for the settings. null: nothing is chosen, and that means all of them. */
+    static String saved(List<String> chosen) {
+        return chosen.isEmpty() ? null : String.join(";", chosen);
+    }
+
+    /** The same back again. What the controller does not have any more does not count. */
+    static List<String> chosen(List<String> all, String saved) {
+        List<String> out = new ArrayList<>(all);
+        if (saved != null) out.retainAll(Arrays.asList(saved.split(";")));
+        return out.isEmpty() ? all : out;
+    }
+
+    /** One of them by chance, and never the last one again while there is another. */
+    static String next(List<String> from, String last, Random random) {
+        List<String> others = new ArrayList<>(from);
+        if (others.size() > 1) others.remove(last);
+        return others.get(random.nextInt(others.size()));
     }
 
     /** Sliders; colours; palette; kind; first values. */

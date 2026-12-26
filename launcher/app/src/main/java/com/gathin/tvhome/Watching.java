@@ -265,6 +265,7 @@ final class Watching implements DisplayManager.DisplayListener {
     private void update() {
         if (!awake) return;
         NowPlaying.Track shown = track != null && track.pkg.equals(front) && !dreaming ? track : null;
+        if (shown != null) lights.song(shown.title);   // before app(), which shows it
         films.play(shown == null || shown.pkg.equals(YOUTUBE) ? null : shown);
         if (shown == null || films.found()) pictures.stop();
         else pictures.play(shown, false);   // first, as source() asks whether this one is a song

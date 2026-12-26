@@ -85,6 +85,12 @@ public class StripTest {
         assertNull(Strip.places(0, Strip.usual(0)));
     }
 
+    @Test public void theMiddleOfTheBottom() {
+        assertEquals(84, Strip.bottom(Strip.places(100, Strip.usual(100))));
+        assertEquals(65, Strip.bottom(Strip.places(100, new int[]{0, 30, 50, 80})));
+        assertEquals("the other way round", 15, Strip.bottom(Strip.places(100, new int[]{80, 50, 30, 0})));
+    }
+
     @Test public void threeColoursGoAround() {
         int[] around = Strip.around(new int[]{0xFF0000, 0x00FF00, 0x0000FF});
         assertEquals(0xFF0000, around[0]);
