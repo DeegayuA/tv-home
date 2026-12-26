@@ -317,6 +317,7 @@ In part. Many of the older texts are translated. The newer pages, such as lights
   has not been tried with a real server yet, so your report would help
 - **When you switch the TV on:** TV Home, normal television, or what the TV always did
 - **Your look:** 4 to 7 tiles in a row, up to three more rows, 12 or 24 hours, animations on or off
+- **Wallpapers:** eight landscape photos come with the app. Choose one in Settings, or all of them in turns
 - **Brightness of the TV by the time of day** (TVs from TCL)
 
 </details>
@@ -488,7 +489,7 @@ project would not exist. The code is free under the [GPL 3.0](LICENSE).
 - What you send in a pull request comes under the GPL 3.0 too, and stays yours
 - Font Outfit: [SIL Open Font License](launcher/FONT-LICENSE-OFL.txt)
 - Icons: [Fluent Emoji](launcher/ICONS-LICENSE-FLUENT-EMOJI.txt)
-- Photos: [credits](wallpapers/CREDITS.md)
+- Photos: [credits](launcher/app/src/main/assets/wallpapers/CREDITS.md)
 - Effects: they are part of [WLED](https://github.com/wled/WLED) and run on your controller
 - Weather: data by [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - Sounds: made by [a script](tools/sounds/make_sounds.py) in this repository

@@ -42,15 +42,21 @@ final class WallpaperRotation {
 
     /** The on-TV choice (Launcher settings, Wallpaper) that turns the wallpaper off. */
     static final String CHOICE_NONE = "none";
+    /** The on-TV choice for the whole collection, one picture after the other. Without a theme that says how often,
+     *  another one comes after ALL_MINUTES. */
+    static final String CHOICE_ALL = "all";
+    static final int ALL_MINUTES = 15;
 
     /**
      * What an on-TV wallpaper choice puts on Home in place of the theme's rotation: null when the theme decides
-     * (no choice, or a picture that is no longer there), an empty list for {@link #CHOICE_NONE}, or the one picture
-     * chosen from the theme's collection or its single {@code single} wallpaper.
+     * (no choice, or a picture that is no longer there), an empty list for {@link #CHOICE_NONE}, the whole collection
+     * for {@link #CHOICE_ALL}, or the one picture chosen from the theme's collection or its single {@code single}
+     * wallpaper.
      */
     static List<File> chosen(List<File> collection, File single, String choice) {
         if (choice == null) return null;
         if (CHOICE_NONE.equals(choice)) return Collections.emptyList();
+        if (CHOICE_ALL.equals(choice)) return collection.isEmpty() ? null : new ArrayList<>(collection);
         File picked = find(collection, choice);
         if (picked == null && single != null && choice.equals(single.getName())) picked = single;
         return picked == null ? null : Collections.singletonList(picked);

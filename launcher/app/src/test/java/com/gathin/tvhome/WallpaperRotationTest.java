@@ -104,6 +104,9 @@ public class WallpaperRotationTest {
         // None: no wallpaper at all.
         assertTrue(WallpaperRotation.chosen(collection, single, WallpaperRotation.CHOICE_NONE).isEmpty());
         assertTrue(WallpaperRotation.chosen(Collections.emptyList(), null, WallpaperRotation.CHOICE_NONE).isEmpty());
+        // All: the whole collection takes turns. With no collection the theme decides, as with a picture that has gone.
+        assertEquals(Arrays.asList("a.jpg", "b.jpg", "c.jpg"), names(WallpaperRotation.chosen(collection, single, WallpaperRotation.CHOICE_ALL)));
+        assertNull(WallpaperRotation.chosen(Collections.emptyList(), single, WallpaperRotation.CHOICE_ALL));
         // A picked picture is the only one shown, so the rotation can't move past it.
         assertEquals(Collections.singletonList("b.jpg"), names(WallpaperRotation.chosen(collection, single, "b.jpg")));
         assertEquals(Collections.singletonList("wallpaper.jpg"),

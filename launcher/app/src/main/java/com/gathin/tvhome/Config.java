@@ -737,6 +737,7 @@ final class Config {
             wallpapers.addAll(chosen);
             wallpaper = chosen.isEmpty() ? null : chosen.get(0);
             wallpaperEnabled = !chosen.isEmpty();
+            if (chosen.size() > 1 && rotationMinutes == 0) rotationMinutes = WallpaperRotation.ALL_MINUTES;   // no theme says how often
         }
         // A festive skin comes only from a theme; config.xml has no festival. seasonal_skin names one the same way
         // but launchers before it ignore the key, so a theme can carry it without older ones showing the diya skin.

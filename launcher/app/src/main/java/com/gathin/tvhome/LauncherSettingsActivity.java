@@ -18,6 +18,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -148,7 +152,11 @@ public final class LauncherSettingsActivity extends RowsActivity {
 
     private String wallpaper() {
         String now = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        return now == null ? getString(R.string.wallpaper_theme_default) : now.equals("none") ? getString(R.string.wallpaper_none) : now;
+        if (now == null) return getString(R.string.wallpaper_theme_default);
+        if (now.equals("none")) return getString(R.string.wallpaper_none);
+        if (now.equals(WallpaperRotation.CHOICE_ALL)) return getString(R.string.wallpaper_all);
+        File dir = Config.dir(this);
+        return WallpaperCaptions.read(dir == null ? null : new File(dir, "wallpapers")).getOrDefault(now, now);   // its name, if it has one
     }
 
     /** What cannot be taken back is asked first. */
@@ -201,29 +209,42 @@ public final class LauncherSettingsActivity extends RowsActivity {
         }
     }
 
+    /** A TV that no computer has sent pictures to gets the photos that come with the app, and their names. */
+    private void ownWallpapers(File folder) {
+        try {
+            String[] own = getAssets().list("wallpapers");
+            if (own == null || !folder.isDirectory() && !folder.mkdirs()) return;
+            for (String name : own) {
+                try (InputStream in = getAssets().open("wallpapers/" + name)) {
+                    Files.copy(in, new File(folder, name).toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (IOException | RuntimeException noRoom) {   // or no storage: the list stays as short as it is
+        }
+    }
+
     private void showWallpaperPicker() {
-        File dir = Config.dir(this);
-        List<File> images = new java.util.ArrayList<>(WallpaperRotation.images(
-                dir == null ? null : new File(dir, "wallpapers")));
+        File dir = Config.dir(this), folder = dir == null ? null : new File(dir, "wallpapers");
+        if (folder != null && WallpaperRotation.images(folder).isEmpty()) ownWallpapers(folder);
+        List<File> images = new java.util.ArrayList<>(WallpaperRotation.images(folder));
+        java.util.Map<String, String> names = WallpaperCaptions.read(folder);
+        boolean several = images.size() > 1;   // then all of them can take turns: the choice before "None"
         // A theme with a single wallpaper.jpg offers that picture too (Config maps the choice back to it).
         File single = dir == null ? null : new File(dir, Config.WALLPAPER_NAME);
         if (single != null && single.isFile()) images.add(0, single);
-        String[] labels = new String[images.size() + 1];
-        for (int i = 0; i < images.size(); i++) labels[i] = images.get(i).getName();
-        labels[images.size()] = getString(R.string.wallpaper_none);
+        String[] labels = new String[images.size() + (several ? 2 : 1)];
+        for (int i = 0; i < images.size(); i++) labels[i] = names.getOrDefault(images.get(i).getName(), images.get(i).getName());
+        if (several) labels[images.size()] = getString(R.string.wallpaper_all);
+        labels[labels.length - 1] = getString(R.string.wallpaper_none);
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        int checked = "none".equals(current) ? images.size()
-                : indexOf(images, current);
+        int checked = "none".equals(current) ? labels.length - 1
+                : several && WallpaperRotation.CHOICE_ALL.equals(current) ? images.size() : indexOf(images, current);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.wallpaper_label)
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     dialog.dismiss();
-                    if (which == images.size()) {
-                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, "none").apply();
-                    } else {
-                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY,
-                                images.get(which).getName()).apply();
-                    }
+                    choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, which == labels.length - 1 ? "none"
+                            : which == images.size() ? WallpaperRotation.CHOICE_ALL : images.get(which).getName()).apply();
                     changed();
                     Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                     refresh();
