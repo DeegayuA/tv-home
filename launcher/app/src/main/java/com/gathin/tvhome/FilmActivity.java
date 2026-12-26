@@ -521,7 +521,8 @@ public class FilmActivity extends Activity implements Player.Listener {
 
     // ---- the lights ------------------------------------------------------------------------------
 
-    /** Nobody looks at the picture (PageLight says why). The file can be read, and the player knows where it is in it. */
+    /** Nobody looks at the picture (PageLight says why). The file can be read, and the player knows where it is in it.
+     *  A film from a media server has no file: the wall keeps the colours of Home for it. */
     private void blind() {
         if (film == null) return;   // a film from a media server is no file that could be read beside the player
         if (colours == null) colours = new FilmColours(this, Lights.of(this)::scene, this::tell);

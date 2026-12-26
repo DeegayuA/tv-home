@@ -95,7 +95,7 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 
 | On the TV | The lights show |
 | --- | --- |
-| Home screen, screen saver | The real colours at the edge of the picture, for every LED. The app looks at a screen saver video about ten times a second. |
+| Home screen, screen saver | The real colours at the edge of the picture, for every LED. The app looks at a screen saver video from YouTube about ten times a second. Behind one of your own videos in the screen saver the wall keeps the colours of one picture of it. |
 | YouTube, after you hold Info, or by itself when you choose that | The real colours at the edge of the picture, for every LED, read about 30 times a second. The video goes on at the same second in YouTube's own player inside TV Home. YouTube may show advertisements there, because that player is not signed in to your account. A few videos play only in YouTube's app. Back leads to YouTube again. "By itself" leaves out songs and videos shorter than three minutes. |
 | YouTube's own app | The colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, and the light glides between them. In long videos a very short scene can be missed, and a cut can come early or late. For a video without such pictures, such as a live one, the light moves with the sound, in the colours of the video's cover. |
 | Songs on YouTube | With "Picture and music": the colours of the video, and every beat runs through them. |

@@ -86,6 +86,8 @@ final class LofiVideo extends FrameLayout {
     private static final long STUCK_MS = 180_000L;
     /** Where there are several own clips, each is repeated for at least this time. A video of YouTube makes room after. */
     private static final long CLIP_MS = 300_000L;
+    /** The one picture that the lights get of an own film is from so far into it: the first one is often black or a title. */
+    private static final long LATER_MS = 10_000L;
     /** How often the lights look at the picture, and how long after its start for the first time. */
     private static final long LOOK_AT_IT_MS = 80L, FIRST_LOOK_MS = 500L;
     /** The same for a video that somebody watches: the pause between two looks, so about 30 a second. */
@@ -539,8 +541,13 @@ final class LofiVideo extends FrameLayout {
         }
         if (clip != null) {   // a film's pictures come from the TV's decoder, and nobody copies those: PageLight says why
             long position = clip.getCurrentPosition();
+            float brightness = LofiDream.brightness(settings);   // the veil lies over the film too, and the file knows nothing of it
             // ponytail: one picture for the whole film. Read one every few seconds, if the wall should go with the film.
-            light(video, () -> colours(frame(new File(folder, video), position)));
+            light(video, () -> {   // past the end of a short film there may be no picture: then the one from before
+                File file = new File(folder, video);
+                Bitmap one = frame(file, Math.max(position, LATER_MS));
+                return colours(dimmed(one != null ? one : frame(file, position), brightness));
+            });
             return;
         }
         long began = SystemClock.uptimeMillis();
@@ -575,6 +582,16 @@ final class LofiVideo extends FrameLayout {
         } finally {
             reader.release();
         }
+    }
+
+    /** As dark as the veil makes the screen (LofiDream.dim). On a copy, where the reader's picture cannot be drawn on. */
+    private static Bitmap dimmed(Bitmap picture, float brightness) {
+        if (picture == null || brightness >= 1) return picture;
+        Bitmap own = picture.isMutable() ? picture : picture.copy(Bitmap.Config.ARGB_8888, true);
+        if (own == null) return picture;   // no memory for a copy: rather too bright than no colours
+        if (own != picture) picture.recycle();
+        LofiDream.dim(own, brightness);
+        return own;
     }
 
     /** A clip is only heard as long as no other app wants to be. YouTube's player sees to that itself. */
