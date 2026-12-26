@@ -40,6 +40,8 @@ For Android TV and Google TV. Open source. No account, no advertisements, no tra
 - **Every LED on its own.** Each one takes the colour and brightness of the picture right in front of it. Black stays dark.
 - **Fast.** Up to 60 updates a second to a [WLED](https://kno.wled.ge) controller. In YouTube videos and your own films the app looks a
   little ahead, so the light changes with the picture and not after it.
+- **The real picture of a YouTube video.** Hold Info on a video, and it goes on at the same second in TV Home. There the lights see
+  every moment of it, not only small preview pictures. Back leads to YouTube again, at the same second.
 - **HDR and SDR.** Chosen by itself on TVs from TCL, or by hand. There the lights can also be exactly as bright as the picture.
 - **Set up on the TV.** It finds the controller, counts the LEDs and learns which one sits at which corner.
 - **Matched colours.** Test colours on the screen and on the wall, until both look the same.
@@ -86,6 +88,7 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 
 - A colour for every single LED, up to 60 updates a second, sent straight from the TV
 - Follows the home screen, the screen saver, YouTube videos and your own films, also in VLC and the TV's own player
+- Hold Info on a YouTube video, and the lights see its real picture instead of the preview pictures
 - Ignores the black bars of films, and stays dark where the picture is dark
 - Picture and music together: the colours of the video, moved by every beat
 - More than 160 WLED effects with speed, strength, palette, colours and mirror, with a live drawing of the strip
@@ -94,7 +97,8 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Colour sets for games: race, shooter, police, nature, night
 - SDR and HDR, natural, soft or strong colours, matched to the screen with test pictures
 - Half, once, two, four or eight times as bright as the TV, one choice for the day and one for the night, or a fixed brightness from 1 to 100
-- Smoothness, timing and the number of updates by your choice, or by itself when the TV is busy
+- Smoothness, timing, the number of updates and how often it looks at the picture by your choice, or by itself when the TV is busy
+- Comes and goes softly, without another colour in between
 - Finds WLED by itself, counts the LEDs, learns the corners, takes one strip or several
 - Only in the evening if you like, and off by itself when the TV sleeps or nobody is there
 
@@ -102,12 +106,12 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 <details>
 <summary><b>Home screen</b></summary>
 
-- Large tiles for apps and HDMI sockets, with your own names and order
+- Large tiles for apps and HDMI sockets, with your own names and order, and one for a USB stick while it is plugged in
 - New episodes with dates, trailers, the ten most watched titles and age ratings, for 34 countries
 - Suggestions that learn on the TV itself, and never leave it
 - All episodes of a programme in one list
 - Time, date and weather, garlands for eleven festivals, snow in December
-- Switched on, the TV can go straight to normal television, for people who want nothing else
+- Switched on, the TV can show TV Home, go straight to normal television, or do what it always did
 - Your own Home Assistant dashboard from a button
 - Brightness of the TV by the time of the day (TVs from TCL)
 - Themes, wallpapers, animations that can be reduced or switched off
@@ -153,6 +157,7 @@ An app cannot see everything that a TV shows. This is what works:
 | On the TV | The lights show |
 | --- | --- |
 | Home screen, screen saver | the real colours at the edge of the screen, for every LED. A video of the screen saver is looked at about ten times a second |
+| YouTube, after Info was held | the real colours at the edge of the picture, for every LED, many times a second. The video plays in YouTube's own player inside TV Home, in up to 1080p and without HDR. YouTube may show advertisements there, as nobody is signed in, and a few videos play only in YouTube's app |
 | YouTube | the colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds. Between two of them the light glides without standing still. In short videos it moves along with something bright that moves, and a cut is quick. In long ones the light changes softly over those seconds, and a very short scene can be missed. A video without such pictures, as live ones, moves with its sound in the colours of its cover |
 | Songs on YouTube | the colours of the video for every LED, and every beat of the music runs through them |
 | HDMI (normal TV, consoles) | colours of your choice, moved by the sound |
@@ -184,7 +189,7 @@ stays on the TV.
 
 | Permission | Why |
 | --- | --- |
-| Accessibility service | It takes the Home button of the remote, hears Info pressed twice, and knows which app is open. It does not read the screen. |
+| Accessibility service | It takes the Home button of the remote, hears Info pressed twice or held, and knows which app is open. It does not read the screen. |
 | Notification access | Android tells the title that plays now only to apps with this access. The app does not read notifications. |
 | Files | For your own films in the TV's memory. |
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |

@@ -126,7 +126,7 @@ go_home
 # The page where the lights see a YouTube video. Whether YouTube plays it here is up to YouTube: some computers are refused.
 tv am start -W -n $app/${own}TubeActivity --es id aqz-KE-bpKQ --es title "'Big Buck Bunny'" --el at 20000 | grep -E 'TotalTime|Status'
 expect "$app/${own}TubeActivity" "a YouTube video opens on a page of this app"; sleep 6; shot 27-real-picture
-key DPAD_RIGHT DPAD_CENTER; sleep 1; shot 28-real-picture-paused; key BACK; sleep 2; front
+case "$(front)" in *TubeActivity*) key DPAD_RIGHT DPAD_CENTER; sleep 1; shot 28-real-picture-paused; key BACK; sleep 2; front;; esac
 go_home
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6

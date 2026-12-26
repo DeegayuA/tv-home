@@ -38,7 +38,7 @@ public class TubeActivity extends Activity {
     private View bar, line;
     private TextView time;
     private String id, title;
-    /** Where the video is and how long it is, in seconds. 0: it has not said so yet, or it is live. */
+    /** Where the video is and how long it is, in seconds. 0: it has not said so yet. */
     private float at, length;
     private long deafUntil;
     private boolean plays;
@@ -100,8 +100,9 @@ public class TubeActivity extends Activity {
         String[] parts = word.split(" ");
         if (parts[0].equals("time")) {
             if (parts.length < 3 || SystemClock.uptimeMillis() < deafUntil) return;
-            at = Float.parseFloat(parts[1]);
-            length = Float.parseFloat(parts[2]);
+            float now = Float.parseFloat(parts[1]), whole = Float.parseFloat(parts[2]);
+            if (plays && now > at - STEP_SECONDS) at = now;   // else it still loads (0), or this is an advertisement's own time
+            length = whole > 0 ? Math.max(whole, at) : 0;     // of a live stream the page knows only how long it was
             tick();
         } else if (word.equals("state 0")) {   // the end: YouTube's app has the next one
             back();
@@ -114,7 +115,8 @@ public class TubeActivity extends Activity {
 
     private void refused() {
         Toast.makeText(this, R.string.tube_refused, Toast.LENGTH_LONG).show();
-        finish();   // YouTube's app is below, where it was
+        if (plays) back();   // the internet has gone: on from this second
+        else finish();       // YouTube's app is below, where it was
     }
 
     /** Goes on in YouTube's app, at the same second. */

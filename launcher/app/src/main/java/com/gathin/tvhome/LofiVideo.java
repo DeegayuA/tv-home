@@ -639,7 +639,8 @@ final class LofiVideo extends FrameLayout {
                     waiting = false;
                     break;
                 }
-                if (word.equals("state 3")) main.postDelayed(smaller, SLOW_MS);
+                // That loads the video again: not while somebody watches it. YouTube goes down by itself, only later.
+                if (word.equals("state 3") && watcher == null) main.postDelayed(smaller, SLOW_MS);
                 if (!waiting) until(OFFLINE_MS, this::noTube);
                 if (!waiting || error) {
                     main.removeCallbacks(look);
