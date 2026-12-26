@@ -196,6 +196,7 @@ public final class LauncherSettingsActivity extends Activity {
                             .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).apply();
                     changed();
                     refresh();
+                    pace();
                 }));
         page(R.string.privacy_title, R.drawable.ic_lock, R.string.settings_privacy_says, R.string.settings_open,
                 () -> new AlertDialog.Builder(this).setTitle(R.string.privacy_title).setMessage(R.string.privacy_text)

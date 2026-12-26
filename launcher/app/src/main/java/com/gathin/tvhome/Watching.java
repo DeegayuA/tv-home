@@ -168,7 +168,8 @@ final class Watching implements DisplayManager.DisplayListener {
             inputAt = -INPUT_MS;
         }
         front = pkg;
-        if (awake && !pkg.equals(stockHome)) shown = pkg;
+        // TubeActivity ends with the screen, and YouTube's app is below it.
+        if (awake && !pkg.equals(stockHome)) shown = TubeActivity.shown != null ? YOUTUBE : pkg;
         listen();
         key();
         if (awake) FilmRules.front(ctx, pkg);

@@ -266,11 +266,13 @@ final class LofiVideo extends FrameLayout {
     }
 
     /** The size of the player, for this internet. @param by 1: a smaller one, -1: a larger one, 0: the one that is right */
-    private void size(int by) {
+    private String size(int by) {
         long today = LocalDate.now().toEpochDay();
         int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today));
         settings.edit().putInt(SIZE_KEY, now).putLong(SIZE_DAY_KEY, today).apply();
-        if (ready) say("size " + SIZES[watcher == null ? now : Math.max(FULL_HD, now)]);
+        String size = SIZES[watcher == null ? now : Math.max(FULL_HD, now)];
+        if (ready) say("size " + size);
+        return size;
     }
 
     static int size(int before, int by, boolean anotherDay) {
@@ -579,7 +581,8 @@ final class LofiVideo extends FrameLayout {
                 if (line == mine) hear(String.valueOf(message.getData()));
             }
         });
-        web.postWebMessage(new WebMessage(videos[at], new WebMessagePort[]{ends[1]}), Uri.parse(site()));
+        String first = videos[at] + (watcher == null ? "" : " " + from / 1000f + " " + size(0));
+        web.postWebMessage(new WebMessage(first, new WebMessagePort[]{ends[1]}), Uri.parse(site()));
         until(ANSWER_MS, this::noTube);
     }
 
@@ -590,6 +593,7 @@ final class LofiVideo extends FrameLayout {
     /** What the page says about the player, with the numbers of YouTube's own description. */
     private void hear(String word) {
         if (watcher != null) watcher.accept(word);
+        if (word.startsWith("time") && Log.isLoggable(TAG, Log.VERBOSE)) Log.v(TAG, word);   // to measure how late the lights are
         if (web == null || word.startsWith("time")) return;   // the watcher has just closed it, or there is nothing new
         Log.d(TAG, videos[at] + ": " + word);
         switch (word) {
@@ -597,8 +601,10 @@ final class LofiVideo extends FrameLayout {
                 ready = true;
                 web.animate().alpha(1).setDuration(SHOW_MS);
                 sound(sound);
-                size(0);
-                say("video " + videos[at] + (watcher == null ? "" : " " + from / 1000f));
+                if (watcher == null) {   // else it begins by itself, which is quicker
+                    size(0);
+                    say("video " + videos[at]);
+                }
                 until(ANSWER_MS, this::noTube);
                 break;
             case "error 0":   // not from YouTube: the page cannot get the player at all

@@ -3,8 +3,8 @@
   The page of LofiVideo: YouTube's own player and nothing else. The app calls once, with the first video and the end of
   a line that no other script here can reach. On that line it says "video <id>", "sound on" or "sound off", or "size <times>", and the page
   answers "ready", "state <number>" or "error <number>": https://developers.google.com/youtube/iframe_api_reference
-  For somebody who watches a video it says "video <id> <second to begin at>", "play", "pause" and "seek <second>", and the
-  page also tells "time <second> <length>" twice a second.
+  For somebody who watches a video the first call is "<id> <second to begin at> <size>", and it begins by itself. Then the
+  app says "play", "pause" and "seek <second>", and the page tells "time <second> <length>" twice a second.
 -->
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -25,10 +25,11 @@
     const line = event.ports[0];
     if (!line) return;   // YouTube's player talks to its script in this way too
     removeEventListener('message', call);
-    let shown = event.data, player, clock;
+    let [shown, begin, size] = event.data.split(' '), player;
+    if (size) document.documentElement.style.setProperty('--size', size);
     const tell = () => line.postMessage(`time ${player.getCurrentTime() || 0} ${player.getDuration() || 0}`);
     line.onmessage = ({data}) => {   // not before "ready"
-      const [word, value, from] = data.split(' ');
+      const [word, value] = data.split(' ');
       if (word === 'sound') player[value === 'on' ? 'unMute' : 'mute']();
       else if (word === 'size') {
         document.documentElement.style.setProperty('--size', value);
@@ -36,10 +37,7 @@
       } else if (word === 'play') player.playVideo();
       else if (word === 'pause') player.pauseVideo();
       else if (word === 'seek') player.seekTo(+value, true);
-      else if (from) {
-        player.loadVideoById(shown = value, +from);
-        clock = clock || setInterval(tell, 500);
-      } else if (value === shown) player.playVideo();
+      else if (value === shown) player.playVideo();
       else player.loadVideoById(shown = value);
     };
     /* No subtitles: YouTube switches them on by itself for a video without sound. */
@@ -50,9 +48,16 @@
     window.onYouTubeIframeAPIReady = () => {
       player = new YT.Player('player', {
         width: '100%', height: '100%', videoId: shown,
-        playerVars: {controls: 0, iv_load_policy: 3, rel: 0, origin: location.origin},
+        playerVars: {controls: 0, iv_load_policy: 3, rel: 0, origin: location.origin,
+          ...(begin && {autoplay: 1}), ...(begin >= 1 && {start: Math.floor(begin)})},
         events: {
-          onReady: () => line.postMessage('ready'),
+          onReady: () => {
+            line.postMessage('ready');
+            if (!begin) return;
+            player.playVideo();   // where it does not begin by itself
+            line.postMessage('state ' + player.getPlayerState());   // it may have said so before, too early for the app
+            setInterval(tell, 500);
+          },
           onStateChange: ({data}) => {
             if (data === YT.PlayerState.PLAYING) plain();
             line.postMessage('state ' + data);

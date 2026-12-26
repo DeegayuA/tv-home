@@ -375,7 +375,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (usb != null && !placed) {   // the first one after the first row, where everything keeps its place
             int last = fresh.size();
             if (last > 0 && fresh.get(last - 1).kind == Entry.HOME_SETTINGS) last--;
-            fresh.add(fillDock ? Math.min(dockSize, last) : docked, usb);
+            fresh.add(fillDock || docked == 0 ? Math.min(dockSize, last) : docked, usb);
         }
         emptySlots = dockRow && !reordering ? DockSlots.empty(docked, dockSize, fresh.size(), fillDock) : 0;
         for (int i = 0; i < emptySlots; i++) {

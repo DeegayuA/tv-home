@@ -1181,9 +1181,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         if (gameDay != null && !stopped) gameDay.read();
-        grid.scrollToPosition(0);
-        lastFocused = 0;
-        lastFocusedKey = adapter.getItemCount() > 0 ? adapter.keyAt(0) : null;
+        firstTile();
         if (stopped) {
             tileRefresh.onHomeAgain();
         } else {
@@ -1193,6 +1191,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         openTelevision = intent.getBooleanExtra(OpenOnStart.EXTRA_TV, false);
         openTelevision();
+    }
+
+    /** The first tile gets the focus when the tiles are there again. */
+    private void firstTile() {
+        grid.scrollToPosition(0);
+        lastFocused = 0;
+        lastFocusedKey = adapter.getItemCount() > 0 ? adapter.keyAt(0) : null;
     }
 
     private void openTelevision() {
@@ -1225,6 +1230,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
+        if (slept && OpenOnStart.home(this)) firstTile();   // as the settings promise: OK is normal television
         if (slept || !came) comeIn();
         slept = false;
         came = true;
@@ -1952,6 +1958,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         dockInSession = null;
         if (!keys.equals(before) || (fillDockLeavesSlots && docked != dockedAtStart)) {
+            // The USB tile keeps its place while no stick is there.
+            Integer place = Order.ranks(Order.load(Order.file(this)), dockApps).get(HdmiTiles.USB_KEY);
+            if (place != null && !keys.contains(HdmiTiles.USB_KEY)) {
+                keys.add(Math.min(place, keys.size()), HdmiTiles.USB_KEY);
+                if (place < docked) docked++;
+            }
             Order order = new Order(Order.dockKey(dockApps), keys, docked);
             if (Order.save(Order.file(this), order)) {
                 adapter.setSavedOrder(Order.ranks(order, dockApps), Order.docked(order, dockApps));
