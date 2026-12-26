@@ -330,6 +330,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             fresh.add(new Entry(HdmiTiles.name(ctx, FILMS, ctx.getString(R.string.films_tile)), new ComponentName(FILMS, "page"),
                     null, ctx.getDrawable(R.drawable.ic_films)));
         }
+        for (Sites.Site site : Sites.all(ctx)) {
+            fresh.add(new Entry(HdmiTiles.name(ctx, site.key, site.name), new ComponentName(site.key, "page"), null,
+                    ctx.getDrawable(R.drawable.ic_site)));
+        }
         Entry usb = removed.contains(HdmiTiles.USB) || !stick ? null
                 : new Entry(HdmiTiles.name(ctx, HdmiTiles.USB, ctx.getString(R.string.usb_tile)),
                         new ComponentName(HdmiTiles.USB, "page"), null, ctx.getDrawable(R.drawable.ic_input));
@@ -586,6 +590,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ctx.startActivity(new Intent(ctx, VideosActivity.class));
             return;
         }
+        if (Sites.is(e.pkg)) {
+            ctx.startActivity(new Intent(ctx, HouseActivity.class).putExtra(HouseActivity.SITE, e.pkg));
+            return;
+        }
         if (e.pkg.equals(HdmiTiles.USB)) {
             try {
                 ctx.startActivity(HdmiTiles.usb(ctx));
@@ -756,7 +764,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     boolean isAppAt(int position) {
         Entry e = position >= 0 && position < items.size() ? items.get(position) : null;
         return e != null && e.inputId == null && !e.pkg.equals(FILMS) && !e.pkg.equals(HdmiTiles.USB)
-                && !e.pkg.equals(ctx.getPackageName());
+                && !Sites.is(e.pkg) && !e.pkg.equals(ctx.getPackageName());
     }
 
     float focusScale() {

@@ -14,4 +14,11 @@ public class HouseActivityTest {
         assertEquals("", HouseActivity.address("file:///sdcard"));
         assertEquals("", HouseActivity.address("  "));
     }
+
+    @Test public void aWebsiteDoesNotGetThePortOfHomeAssistant() {
+        assertEquals("https://example.org", HouseActivity.address("example.org", ""));
+        assertEquals("http://192.0.2.7", HouseActivity.address("192.0.2.7", ""));
+        assertEquals("http://nas/films", HouseActivity.address("nas/films", ""));
+        assertEquals("http://nas:8080", HouseActivity.address("nas:8080", ""));
+    }
 }

@@ -4542,12 +4542,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             Toast.makeText(this, editing ? R.string.edit_move_hint : R.string.reorder_hint, Toast.LENGTH_LONG).show();
         });
         if (editing) addSettingsMenuRow(rows, popup, 0, R.string.tile_rename, () -> rename(pkg, adapter.labelAt(position)));
-        if (appLibraryEnabled || editing) addSettingsMenuRow(rows, popup, 0, R.string.library_remove_shortcut, () -> {
-            if (LibraryApps.save(this, pkg, false)) reloadApps(false);
-            else Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
+        boolean site = Sites.is(pkg);   // a website's tile is no app and no page of this app: it is changed and removed here
+        if (site) addSettingsMenuRow(rows, popup, 0, R.string.site_change, () -> Sites.ask(this, pkg, () -> reloadApps(false)));
+        if (appLibraryEnabled || editing || site) addSettingsMenuRow(rows, popup, 0, R.string.library_remove_shortcut, () -> {
+            if (site) Sites.remove(this, pkg);
+            else if (!LibraryApps.save(this, pkg, false)) {
+                Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
+                return;
+            }
+            reloadApps(false);
         });
         if (editing) {
             addSettingsMenuRow(rows, popup, 0, R.string.edit_add_app, () -> openLibrary(true));
+            addSettingsMenuRow(rows, popup, 0, R.string.site_add, () -> Sites.ask(this, null, () -> reloadApps(false)));
             List<String> removed = removedPages();
             if (!removed.isEmpty()) addSettingsMenuRow(rows, popup, 0, R.string.edit_bring_back, () -> {
                 for (String tile : removed) LibraryApps.save(this, tile, true);

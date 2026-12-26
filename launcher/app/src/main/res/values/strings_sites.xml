@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A website as a tile on Home (Sites, HouseActivity). -->
+    <string name="site_add">Add a website</string>
+    <string name="site_change">Change the website</string>
+    <string name="site_says">A website as a tile on Home, full screen.</string>
+    <string name="site_about">It opens full screen from a tile on Home. The arrows move a pointer, OK presses, Back goes back.</string>
+    <string name="site_address">Address, for example example.org</string>
+    <string name="site_name">Name on the tile</string>
+    <string name="site_wrong">This is not an address.</string>
+    <string name="site_silent">This website does not answer.</string>
+    <string name="site_added">The tile is on Home now.</string>
+</resources>

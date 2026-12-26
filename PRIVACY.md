@@ -51,6 +51,8 @@ encrypted.
   films with the code on the screen. This connection is not encrypted and does not leave your home network.
 - **Home Assistant:** if you enter an address, the TV opens that page. The login is kept by Android's browser component on
   the TV.
+- **Websites on Home:** if you add a website as a tile, the TV loads it from its own server when you open it, as a browser
+  does. That server sees what any website sees. Its logins and cookies are kept by Android's browser component on the TV.
 
 ## How long it is kept, and how to delete it
 
