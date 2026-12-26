@@ -63,7 +63,7 @@ pale blue beside the blue windows, and red and yellow below.
 
 <img src="docs/led-live.webp" width="880" alt="A TV on a wall shows a drawn picture of an empty train carriage in the evening: blue windows, a bright lamp at the top, and the time in a corner. The light on the wall around the TV has a different colour at every place: warm yellow above the lamp, orange and red at the corners, pale blue at the sides, red and yellow below. The colours change a little while the picture moves.">
 
-<sub>A 65-inch TV with 257 LEDs, filmed with a phone at real speed in a lit room and steadied afterwards. On the screen is a video from YouTube, as the screen saver plays it. One word beside the clock is blurred: the name of the town.</sub>
+<sub>A 65-inch TV with 257 LEDs, filmed with a phone at real speed in a lit room and steadied afterwards. On the screen is a video from YouTube, as the screen saver played it before the date came under the clock. One word beside the clock is blurred: the name of the town.</sub>
 
 **That video is the screen saver.** It can play calm videos from YouTube: more than 70 chosen ones, such as lofi, nature,
 cities at night, drives, the ocean and space, and black ones for OLED. The app loads each video in up to 4K, in less when your
@@ -102,7 +102,7 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 | --- | --- | --- |
 | Home screen, screen saver | **Yes** | The colours at the edge of the picture |
 | YouTube, after you hold <kbd>Info</kbd> | **Yes** | The same. The video then plays inside TV Home: up to 1080p, no HDR, no subtitles, maybe advertisements |
-| YouTube's own app, your own films | **In steps** | The colours of each scene, from small preview pictures or from the file |
+| YouTube's own app, your own films | **In steps** | The colours of each scene, from small preview pictures or from the file. Not for a film from a media server at home: behind it the lights keep the colours of the home screen |
 | Normal TV, consoles, Netflix, Prime Video | **No** | Light that moves with the sound. The controller needs a microphone |
 
 <details>
@@ -162,8 +162,8 @@ Rain runs down the window, and behind it glow the soft lights of a city. Press O
 ## Send a film from your phone
 
 **Press "Add films", scan the code with your phone, choose a film.** The phone needs only its browser, and the film stays in your
-home network. Keep the page on the phone open, and its screen on, until the film is on the TV. It can delete itself after you
-have watched it.
+home network. Keep the page on the TV and the page on the phone open, and the phone's screen on, until the film is on the TV. It
+can delete itself after you have watched it.
 
 **Films on a NAS or a computer at home need no sending.** "Home servers" on the same page finds the media servers (DLNA) in your
 home network and plays their films.
@@ -189,7 +189,7 @@ supported, and Android 8 as the lowest version for its launcher.
 | Philips | 29 | BenQ | 8 | NVIDIA Shield | 4 |
 | Hisense | 22 | JVC | 8 | Google | 3 |
 
-<sub>Fifteen of the 152 brands, with the number of lists of each in December 2026, from [the README of CleanYourTV](https://github.com/Gathin23/cleanyourtv#supported-tvs): the thirteen with the most lists apart from Amazon's Fire TV (9), and two more that many people ask about. The numbers count every list of a brand, also the few for Fire TV and for Android 7 or older. All models are in [its table](https://github.com/Gathin23/cleanyourtv/blob/main/examples/README.md).<br>
+<sub>Fifteen of the 152 brands, with the number of lists of each in December 2026, from [the README of CleanYourTV](https://github.com/Gathin23/cleanyourtv#supported-tvs): the thirteen with the most lists apart from Amazon's Fire TV (9) and XGIMI, whose nine lists are for projectors, and two more that many people ask about. The numbers count every list of a brand, also the few for Fire TV and for Android 7 or older. All models are in [its table](https://github.com/Gathin23/cleanyourtv/blob/main/examples/README.md).<br>
 These are records of what its users did on those TVs. They are not tests of TV Home.</sub>
 
 | Your TV | What to expect |
@@ -253,7 +253,8 @@ changes that. Lights that you switch on by hand shine by day too, until the TV g
 <br>
 
 It is made for Android TV and Google TV, from Android 8 on: see [Which TVs](#which-tvs). It does not work on Samsung and LG TVs, and
-Fire TV has not been tried. A few extras, such as light that follows the brightness of the TV, work only on TVs from TCL.
+Fire TV has not been tried. A few extras, such as light that follows the brightness of the TV, need TCL's own software: they have
+been tried on one TV from TCL.
 
 </details>
 <details>
@@ -343,6 +344,7 @@ The last public version was 1.0.50. Since then:
 - **A music effect of WLED over the picture**, in the true colours of the video
 - **Eight landscape photos** as wallpaper
 - **A subtitle in a black bar** no longer makes the lights beside the bar go dark, as long as the film is lit from side to side
+  and the subtitle is narrower than three quarters of the picture
 - **The newest of CleanYourTV**, up to 26 December 2026: large pictures of apps take less memory, the wallpaper waits until the
   clock of the TV is right, and more texts are in Spanish and Bengali
 
@@ -357,7 +359,7 @@ Most of them are described under [Every feature](#every-feature).
   up to 60
 - **The real picture of a YouTube video:** hold Info, or let it happen by itself
 - **Black stays dark**, and the black bars of films do not count. A subtitle in a bar does not change that, as long as the film
-  itself is lit from side to side
+  itself is lit from side to side and the subtitle is narrower than three quarters of the picture
 - **A choice for everything:** home screen, screen saver, normal TV, games, YouTube, music, films, your own films, and any single app
 - **The built-in effects of your WLED controller**, with their sliders, switches, palette, colours and mirror
 - **Movements through the colours:** soft waves, running light, flowing colours, sparkles, all of them by turns, or still
@@ -463,10 +465,10 @@ Most of them are described under [Every feature](#every-feature).
 - **Delete** films on the phone or the TV, and rename them on the phone
 - **Afterwards you choose:** keep the film, delete it one day after you have watched it, delete it after 7 or 30 days, or play it as
   the screen saver
-- **A player of its own.** Your films play in TV Home's own player, on every TV. The picture goes straight to the screen, with 4K
-  and HDR as they are. Dolby sound goes to the TV as it is, or as ordinary sound where the TV does not take it. A film that this
-  player cannot play opens in another player: in VLC, in the TV's own player on TVs from TCL, or in another video app. With VLC
-  on the TV you can also hold OK on a film and choose "Play with VLC"
+- **A player of its own.** Your films play in TV Home's own player, which is part of the app and not of the TV. The picture goes
+  straight to the screen, with 4K and HDR as they are. Dolby sound goes to the TV as it is, or as ordinary sound where the TV
+  does not take it. A film that this player cannot play opens in another player: in VLC, in the TV's own player on TVs from TCL,
+  or in another video app. With VLC on the TV you can also hold OK on a film and choose "Play with VLC"
 - **In the player:** OK pauses and plays. Left and right jump 10 seconds, and further while you hold the key. Down leads to
   "Subtitles" and "Sound", where the film has them, and to "From the beginning". A film that you left goes on about five seconds
   before that place the next time. One that you left in its first minute or close to its end begins anew
@@ -477,8 +479,8 @@ Most of them are described under [Every feature](#every-feature).
 - **Films from a NAS or a computer at home.** "Home servers" in "My films" finds the media servers in your home network that
   speak DLNA, and plays their films in TV Home's own player. It lists folders and films, no music and no photos, and of a
   very large folder only the first 2000 entries. Plex and Jellyfin show up only when their DLNA media server is on, and folders
-  with a password, such as Windows shares, are not read. A film that the player cannot play opens in VLC, if you have it. The
-  lights keep the colours of the home screen behind such a film
+  with a password, such as Windows shares, are not read. A film that the player cannot play opens in VLC, if you have it. Behind
+  a film from a home server the lights keep the colours of the home screen
 - The connection inside your home is not encrypted
 
 </details>
@@ -545,7 +547,7 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 - [ ] Updates from inside the app
 - [ ] Save all settings to a file and bring them back
 - [ ] A simple mode with a PIN for children
-- [ ] Continue watching, across apps that allow it
+- [ ] One "Continue watching" list for all apps that allow it
 - [ ] The newest texts in more languages
 
 ## Help and build

@@ -1,7 +1,7 @@
 # Put this home screen on your TV
 
 One app file for every TV or box with **Android TV** or **Google TV**, Android 8 or newer. It does not work on Samsung
-and LG TVs. Fire TV has not been tried.
+and LG TVs. So far it has been tried on one TV, a TCL with Google TV, and not on Fire TV.
 
 Your TV's own home screen stays on the TV and stays switched on, so you can always go back.
 
@@ -40,11 +40,12 @@ Afterwards switch "USB debugging" off again. While it is on, a computer in your 
 ## Without a computer
 
 1. Bring the app file to the TV, for example on a USB stick, and open it with a file manager app.
-2. The TV asks whether that app may install unknown apps. Allow it, install, and take that right away again afterwards.
+2. The TV asks whether that app may install unknown apps. Allow it, install, and afterwards take that permission away again.
 3. Open the new app. Its name is **Home**.
 4. Open Settings (the button with the gear), then **Set up this TV**, and go through the steps.
 
-From Android 13 on, a TV may refuse steps 2 and 4 of that page to an app that did not come from a store. Then use a computer.
+From Android 13 on, a TV may refuse two steps of the page "Set up this TV" to an app that did not come from a store: step 2,
+"Home button", and step 4, "What is playing". Then use a computer.
 
 ## The page "Set up this TV"
 
@@ -69,8 +70,9 @@ This home was made on a TCL TV with Google TV and has only been tried there. On 
 - **HDMI:** a socket gets a tile only when the TV tells apps about its sockets. A box or a stick has none. The names you
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the
   tile says "HDMI 1", and you can rename it: Settings, Edit home screen.
-- **Your own films** play in TV Home's own player on every TV. A film that this player cannot play opens in VLC, if you
-  install it, or in another player on the TV. On this TCL that can be the TV's own film player, which does not exist elsewhere.
+- **Your own films** play in TV Home's own player, which is part of the app and not of the TV. A film that this player cannot
+  play opens in VLC, if you install it, or in another player on the TV. On this TCL that can be the TV's own film player,
+  which does not exist elsewhere.
 - **Apps:** a tile for an app that is not on your TV is left out, and another app takes its place.
 - **After a restart** the TV's own home may show first. Press Home once.
 - **The lights** need a WLED controller in the same network as the TV, set up and working. Other lights, such as Philips
