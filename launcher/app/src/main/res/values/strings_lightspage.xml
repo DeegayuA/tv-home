@@ -88,7 +88,7 @@
     <string name="lightspage_music">Music</string>
     <string name="lightspage_music_about">Songs and radio</string>
     <string name="lightspage_own">Your own films</string>
-    <string name="lightspage_own_about">Films from the TV’s memory or a USB stick, in the TV’s player or VLC</string>
+    <string name="lightspage_own_about">Films from the TV’s memory or a USB stick, and websites that you put on Home</string>
     <string name="lightspage_films">Netflix and films</string>
     <string name="lightspage_films_about">Also Prime Video, Apple TV and HBO Max. Off keeps the lights dark there.</string>
     <string name="lightspage_dim">Brightness in films</string>

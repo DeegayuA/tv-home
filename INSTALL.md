@@ -31,7 +31,7 @@ in that folder and type this, with the address of your TV:
 The first time the TV asks "Allow USB debugging?". Tick "Always allow from this computer" and choose Allow with the remote.
 At the end the script lists what worked and what your TV refused.
 
-- With the calm videos as the screen saver too: `bash install.sh 192.0.2.10 --screensaver`
+- With the lofi screen saver too: `bash install.sh 192.0.2.10 --screensaver`
 - A newer version later: the same command again. An update switches the helper for the Home button off, and the script
   switches it on again.
 
@@ -57,7 +57,7 @@ Every step is optional. After the script most of them are done already.
 | Suggestions from your apps | Shows what your apps suggest to you, such as "continue watching". |
 | What is playing | The title that plays now, for the lights and the suggestions. Android calls this "notification access"; the app does not read your messages. Android 8.0 has no such step; there the script does it. |
 | Your own films | Shows the videos in the TV's memory. |
-| Screen saver | Calm videos when nobody is watching. |
+| Screen saver | A calm picture, or calm videos, when nobody is watching. |
 | Lights behind the TV | Finds the lights and switches them on. |
 
 When a TV has no page for a step, the line says so. The script on a computer can often do it all the same.
@@ -69,8 +69,8 @@ This home was made on a TCL TV with Google TV and has only been tried there. On 
 - **HDMI:** a socket gets a tile only when the TV tells apps about its sockets. A box or a stick has none. The names you
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the
   tile says "HDMI 1", and you can rename it: Settings, Edit home screen.
-- **Your own films:** on this TCL they play in the TV's own film player, with 4K and HDR as they are. That player does not
-  exist elsewhere. There they play in VLC, if you install it, or in another player on the TV.
+- **Your own films** play in TV Home's own player on every TV. A film that this player cannot play opens in VLC, if you
+  install it, or in another player on the TV. On this TCL that can be the TV's own film player, which does not exist elsewhere.
 - **Apps:** a tile for an app that is not on your TV is left out, and another app takes its place.
 - **After a restart** the TV's own home may show first. Press Home once.
 - **The lights** need a WLED controller in the same network as the TV, set up and working. Other lights, such as Philips
