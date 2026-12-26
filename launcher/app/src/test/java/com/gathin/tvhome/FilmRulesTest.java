@@ -87,6 +87,23 @@ public class FilmRulesTest {
         assertEquals(NOW + 8 * HOUR + DAY, rules.goes(A));
     }
 
+    /** Else the hours of the next app would count, and the film would go although nobody has seen its end. */
+    @Test public void ourOwnPlayerSaysHowMuchItHasShown() {
+        rules.set(A, FilmRules.WATCHED, NOW);
+        rules.opened(A, 2 * HOUR, NOW);
+        rules.front(HOME, HOME, NOW + 1000);        // it is a page of this app
+        rules.watched(A, 0.5, NOW + HOUR);
+        rules.front("news", HOME, NOW + HOUR + 1);
+        rules.front(HOME, HOME, NOW + 3 * HOUR);
+        assertEquals("half of it", 0, rules.goes(A));
+        rules.opened(A, 2 * HOUR, NOW + DAY);
+        rules.watched(A, 0.4, NOW + DAY + HOUR);
+        assertEquals(NOW + 2 * DAY + HOUR, rules.goes(A));
+        rules.opened(A, 2 * HOUR, NOW + DAY + 2 * HOUR);
+        rules.watched(A, 0, NOW + DAY + 2 * HOUR);  // it could not play it this time
+        assertEquals("also after a restart", NOW + 2 * DAY + 2 * HOUR, read().goes(A));
+    }
+
     @Test public void doubtMeansItStays() {
         rules.set(A, FilmRules.WATCHED, NOW);
         rules.opened(A, 0, NOW);                    // the length is not known

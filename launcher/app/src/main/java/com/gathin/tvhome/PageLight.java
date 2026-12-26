@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import android.view.PixelCopy;
 import android.view.SurfaceView;
 
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -22,6 +23,8 @@ final class PageLight {
     private static final int WIDTH = 96, HEIGHT = 54;   // as LightColors
     /** Between two looks, and when the lights do not want the picture. */
     private static final long WATCH_MS = 20L, REST_MS = 1_000L;
+    /** A film that shows nothing but black for so long after its start: this TV gives away nothing else. */
+    private static final long BLACK_MS = 5_000L;
 
     private final Activity page;
     private final SurfaceView film;
@@ -35,9 +38,16 @@ final class PageLight {
     }, "page light"));
     private boolean on;
     private int[] told;
+    /** The film plays, says its page: a film that stands still may stand in the dark. */
+    boolean plays;
+    /** Some copy had light in it: from then on black is what the film shows. */
+    private boolean bright;
+    /** Since when it plays and every copy is black, or 0. */
+    private long black;
 
     /** @param film  where the picture is, or null: the whole page
-     *  @param blind runs when this TV does not give the picture away: from then on nobody looks until start() */
+     *  @param blind runs when this TV does not give the picture away, or a black one instead: from then on nobody looks
+     *               until start() */
     PageLight(Activity page, SurfaceView film, Runnable blind) {
         this.page = page;
         this.film = film;
@@ -49,6 +59,7 @@ final class PageLight {
     void start() {
         on = true;
         told = null;
+        black = 0;
         lights.page(Lights.OWN);
         look();
     }
@@ -85,8 +96,9 @@ final class PageLight {
             } else {
                 worker.execute(() -> {
                     int[] colours = film == null ? LightColors.screen(seen) : LightColors.of(seen);
+                    boolean dark = film != null && !bright && black(seen);
                     seen.recycle();
-                    main.post(() -> tell(colours, began));
+                    main.post(() -> tell(colours, dark, began));
                 });
             }
         };
@@ -98,8 +110,23 @@ final class PageLight {
         }
     }
 
-    private void tell(int[] colours, long began) {
+    private static boolean black(Bitmap picture) {
+        int[] pixels = new int[WIDTH * HEIGHT];
+        picture.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT);
+        return Arrays.stream(pixels).allMatch(pixel -> (pixel & 0xFFFFFF) == 0);
+    }
+
+    private void tell(int[] colours, boolean dark, long began) {
         if (!on) return;
+        bright |= !dark;
+        if (bright || !plays) {
+            black = 0;
+        } else if (black == 0) {
+            black = began;
+        } else if (began - black > BLACK_MS) {
+            blind.run();
+            return;
+        }
         if (told == null || TubeColours.differ(colours, told)) {
             told = colours;
             lights.scene(colours);

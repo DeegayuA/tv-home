@@ -94,7 +94,7 @@ public final class VideosActivity extends Activity {
             "com.tcl.common.mediaplayer.video.UI.VideoPlayerActivity");
     private static final String VLC = "org.videolan.vlc";
     private static final int COLUMNS = 4;
-    private static final int DELETE_REQUEST = 1;
+    private static final int DELETE_REQUEST = 1, PLAY_REQUEST = 2;
     /** The words for FilmRules.ALL, in the same order. */
     private static final int[] RULES = {R.string.videos_rule_keep, R.string.videos_rule_watched, R.string.videos_rule_7,
             R.string.videos_rule_30, R.string.videos_rule_saver};
@@ -147,6 +147,8 @@ public final class VideosActivity extends Activity {
     /** About 1 MB each, so only those of the last cards that were on the screen. */
     private final LruCache<Film, Look> looks = new LruCache<>(40);
     private boolean resumed, looking, starting;
+    /** What our own player got last, and what it has just given back because it cannot play it. */
+    private Film asked, refused;
     private RecyclerView grid;
     private FilmCards cards;
     private PopupWindow panel;
@@ -193,6 +195,8 @@ public final class VideosActivity extends Activity {
         super.onResume();
         resumed = true;
         starting = false;
+        if (refused != null) playElsewhere(refused);
+        refused = null;
         lookAtNext();
     }
 
@@ -505,7 +509,9 @@ public final class VideosActivity extends Activity {
         try {
             for (Intent player : players) {
                 try {
-                    startActivity(player);
+                    // Only our own player says how it went (onActivityResult).
+                    boolean ours = player.getComponent() != null && getPackageName().equals(player.getComponent().getPackageName());
+                    startActivityForResult(player, ours ? PLAY_REQUEST : -1);
                     return true;
                 } catch (ActivityNotFoundException | SecurityException notOnThisTv) {
                 }
@@ -562,13 +568,23 @@ public final class VideosActivity extends Activity {
         return row;
     }
 
+    /** In our own player. A film that this one cannot play comes back, and goes to the others (onResume). */
+    private void playBest(Film film) {
+        if (!starting) asked = film;
+        play(film, new Intent(this, FilmActivity.class).setData(Uri.fromFile(film.file)));
+    }
+
     /** The TV's own player stands still every second in films with Dolby Digital Plus sound, as it takes the time from
      *  the sound and gets that wrong (TCL C645). Without that sound it is the better one: it shows HDR as it is. */
-    private void playBest(Film film) {
+    private void playElsewhere(Film film) {
+        starting = true;   // no pictures of other films in between
         Intent tv = tvPlayer(film), vlc = player(film, VLC), any = player(film, null);
         disk.execute(() -> {
             boolean plus = dolbyPlus(film.file);
-            runOnUiThread(() -> play(film, plus ? vlc : tv, plus ? tv : vlc, any));
+            runOnUiThread(() -> {
+                starting = false;
+                if (resumed) play(film, plus ? vlc : tv, plus ? tv : vlc, any);
+            });
         });
     }
 
@@ -622,6 +638,7 @@ public final class VideosActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == DELETE_REQUEST) load();
+        if (request == PLAY_REQUEST && result == RESULT_FIRST_USER) refused = asked;
     }
 
     /** A small panel in the middle: a name or a question, and one row per answer. The first one is selected.
