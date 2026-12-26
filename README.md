@@ -15,7 +15,7 @@ Open source, 7 MB, without an account, tracking or advertisements of its own. It
 
 <img src="docs/lights.webp" width="880" alt="A TV on a wall shows a turning wheel of colours. The light on the wall around it has the same colours at every edge and turns with it.">
 
-<sub>Filmed with a phone, while YouTube's own app played a 4K HDR video at 30 frames a second: no lag that you can see on this TV.<br>
+<sub>Filmed with a phone, while YouTube's own app played a 4K HDR video at 30 frames a second: hardly a delay that you can see on this TV.<br>
 Here the light follows the small preview pictures of the video. How well it follows depends on [what you watch](#what-the-lights-can-and-cannot-follow).<br>
 A 65-inch TCL C645 with Google TV (Android 12), 257 LEDs (WS2812B), WLED 16 on an ESP32. While you watch, it needs no HDMI box, capture card or computer.</sub>
 
@@ -32,9 +32,9 @@ A 65-inch TCL C645 with Google TV (Android 12), 257 LEDs (WS2812B), WLED 16 on a
 Normal TV, YouTube, Netflix, the console: each has a tile with its name. Above them are new episodes, trailers and videos.
 The light on the wall takes the colours of the picture.
 
-<img src="docs/home-wall.webp" width="880" alt="The home screen on a TV on the wall. The picture on the screen is blue at the left and orange at the right, and the light on the wall has the same two colours at the same sides.">
+<img src="docs/home-wall.webp" width="880" alt="The home screen on a TV on the wall, with the clock, round buttons and a row of large tiles. The picture on the screen is dark at the left, blue in the middle and pale orange further right. The light on the wall is blue at the left and orange at the right.">
 
-<sub>A photo of the real TV: the wall has the colour of the screen beside it. The artwork of films is blurred on this page, because it belongs to others.</sub>
+<sub>A photo of the real TV, made with an early version (before 1.0.9): the light on the wall has the blue and the orange of the picture. Now it takes the colours at the edge of the screen. The artwork of films is blurred on this page, because it belongs to others.</sub>
 
 <table>
 <tr>
@@ -57,9 +57,9 @@ The light on the wall takes the colours of the picture.
 
 A white square runs round the edge of a black screen, and the light runs with it.
 
-<img src="docs/follow.webp" width="880" alt="A TV on a wall in a dark room. A white square runs round the edge of the black screen, and one patch of white light on the wall behind the TV goes round with it.">
+<img src="docs/follow.webp" width="880" alt="A TV on a wall in a dark room, shown 2.5 times as fast. A white square runs round the edge of the black screen, and one patch of white light on the wall behind the TV goes round with it, in steps.">
 
-<sub>The same TV in the dark. In a test with version 1.0.23 and a video of such a square, the light was on average 1.5 LEDs away from it, on a strip of 257 ([release text](https://github.com/DeegayuA/tv-home/releases/tag/v1.0.23)). In YouTube's own app the light moves along the edge like this only in videos with a preview picture at least every two seconds. These are mostly short ones.</sub>
+<sub>The same TV in the dark, shown 2.5 times as fast. This film is from before version 1.0.22: the light still goes in jumps here. Now it moves along the edge with the picture. In a test with version 1.0.23 and a video of such a square, the light was on average 1.5 LEDs away from it, on a strip of 257 ([release text](https://github.com/DeegayuA/tv-home/releases/tag/v1.0.23)). In YouTube's own app it moves like this only in videos with a preview picture at least every two seconds. These are mostly short ones.</sub>
 
 The TV itself does the work: it takes the colours round the edge of the picture, blends them for every LED, and sends them to WLED
 over your home network, up to 60 times a second. If the colours stop coming, for example because the Wi-Fi is gone, the controller shows a soft
@@ -192,7 +192,7 @@ from your apps, when you allow it, and those apps choose them. In other apps, no
 <summary>Is there a delay?</summary>
 <br>
 
-You cannot see one in the film at the top, beside a 4K HDR video on YouTube. That is one TV; others were not measured. The app sends
+You can hardly see one in the film at the top, beside a 4K HDR video on YouTube. That is one TV; others were not measured. The app sends
 fewer updates when the TV is busy. If the light comes too early or too late on yours, you can move it by up to a second.
 
 </details>
