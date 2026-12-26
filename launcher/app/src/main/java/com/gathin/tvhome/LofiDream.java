@@ -38,7 +38,7 @@ public class LofiDream extends DreamService {
             {R.array.nature_videos}, {R.array.city_videos}, {R.array.drive_videos}, {R.array.ocean_videos},
             {R.array.space_videos}, {R.array.fireplace_videos}, {R.array.cartoon_videos}};
     static final int[] SOUND_NAMES = {R.string.lofi_off, R.string.lofi_nature, R.string.lofi_music};
-    /** How bright the picture is, in percent; and 0: clock and weather, 1: only the clock, 2: neither. */
+    /** How bright the picture is, in percent; and 0: clock, weather and date, 1: only the clock, 2: neither. */
     static final String BRIGHTNESS_KEY = "saver_brightness", CLOCK_KEY = "saver_clock";
     static final int[] BRIGHTNESS = {100, 80, 60, 40, 25};
 
@@ -169,6 +169,7 @@ public class LofiDream extends DreamService {
             veil.setAlpha(1 - brightness);
             veil.setVisibility(brightness < 1 ? View.VISIBLE : View.GONE);
             if (settings.getInt(CLOCK_KEY, 0) == 2) clock.setVisibility(View.GONE);
+            if (settings.getInt(CLOCK_KEY, 0) == 0) root.findViewById(R.id.lofiDate).setVisibility(View.VISIBLE);
             sounds = new AmbientSound(root.getContext());
             scene = Math.max(0, Arrays.asList(SCENES).indexOf(settings.getString(SCENE_KEY, "rain")));
             sound = Math.max(0, Arrays.asList(SOUNDS).indexOf(settings.getString(SOUND_KEY, "off")));

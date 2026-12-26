@@ -18,7 +18,7 @@
     <string name="saver_brightness_says">Darker than the TV, only in the screen saver. The lights behind the TV get darker with it.</string>
     <string name="saver_brightness_tv">As the TV</string>
     <string name="saver_clock_says">In the corner. It moves a little every minute, for the sake of the screen.</string>
-    <string name="saver_clock_weather">With the weather</string>
+    <string name="saver_clock_weather">With the weather and the date</string>
     <string name="saver_clock_only">Only the clock</string>
     <string name="saver_quality">Quality</string>
     <string name="saver_quality_says">How sharp the videos may be, up to what this TV has. Where the internet is slower than that, they become smaller by themselves.</string>

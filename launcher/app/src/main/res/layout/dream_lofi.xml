@@ -52,6 +52,25 @@
             android:shadowRadius="10"
             android:includeFontPadding="false"
             android:visibility="gone" />
+
+        <!-- The day, written as on Home. LofiDream shows it with the weather. -->
+        <TextClock
+            android:id="@+id/lofiDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="9dp"
+            android:format12Hour="@string/date_format_home"
+            android:format24Hour="@string/date_format_home"
+            android:textAllCaps="true"
+            android:letterSpacing="0.14"
+            android:textColor="#CCFFFFFF"
+            android:textSize="16sp"
+            android:fontFamily="@string/font_regular"
+            android:shadowColor="#99000000"
+            android:shadowRadius="10"
+            android:includeFontPadding="false"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Darkens all of it, as chosen on the page "Screen saver". -->
