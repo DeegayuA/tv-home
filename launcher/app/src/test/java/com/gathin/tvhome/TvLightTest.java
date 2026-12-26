@@ -25,10 +25,19 @@ public class TvLightTest {
     }
 
     @Test public void theLightsFollow() {
-        assertEquals(40, TvLight.percent(60, 40));
-        assertEquals(100, TvLight.percent(60, 100));
-        assertEquals(60, TvLight.percent(60, -1));
-        assertEquals(5, TvLight.percent(60, 0));
+        assertEquals(40, TvLight.percent(60, 40, 1));
+        assertEquals(80, TvLight.percent(60, 40, 2));
+        assertEquals(20, TvLight.percent(60, 40, 0.5f));
+        assertEquals(100, TvLight.percent(60, 40, 4));
+        assertEquals(60, TvLight.percent(60, -1, 2));
+        assertEquals(5, TvLight.percent(60, 0, 2));
+        assertEquals(5, TvLight.percent(60, 6, 0.5f));
+    }
+
+    @Test public void byDayTheLightsAreTwiceAsBrightUntilSomebodyChooses() {
+        assertEquals(2, Lights.DAY[0], 0);
+        assertEquals(1, Lights.NIGHT[0], 0);
+        assertEquals(Lights.DAY.length, Lights.NIGHT.length);
     }
 
     @Test public void knowsAPictureWithHdr() {

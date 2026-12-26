@@ -47,8 +47,8 @@ For Android TV and Google TV. Open source. No account, no advertisements, no tra
   through the colours: waves, a running light, flowing colours, sparkles.
 - **All effects of WLED, for every app.** More than 160 built-in effects, each with its own sliders, switches and palette. Choose one
   for normal TV, for games, or for a single app such as Netflix. The strip shows it while you choose, and so does a drawing on the TV.
-- **As soft as you like.** At once, soft or very soft, a little earlier or later than the picture, and up to eight times as bright as
-  the TV for dark evenings.
+- **As soft as you like.** At once, soft or very soft, a little earlier or later than the picture. On TVs from TCL the lights are twice
+  as bright as the picture by day and just as bright at night, or as you choose for each: from half to eight times.
 - **One press away.** Press Info twice on the remote: lights off, or on, whatever is on the TV.
 - **More than one strip.** Several controllers can show the same colours.
 
@@ -93,7 +93,7 @@ Pictures of the real TV. The artwork of films is blurred here, as it belongs to 
 - Movements: waves, running light, flowing colours, sparkles, or all by turns
 - Colour sets for games: race, shooter, police, nature, night
 - SDR and HDR, natural, soft or strong colours, matched to the screen with test pictures
-- As bright as the TV, two, four or eight times as bright, or a fixed brightness from 1 to 100
+- Half, once, two, four or eight times as bright as the TV, one choice for the day and one for the night, or a fixed brightness from 1 to 100
 - Smoothness, timing and the number of updates by your choice, or by itself when the TV is busy
 - Finds WLED by itself, counts the LEDs, learns the corners, takes one strip or several
 - Only in the evening if you like, and off by itself when the TV sleeps or nobody is there

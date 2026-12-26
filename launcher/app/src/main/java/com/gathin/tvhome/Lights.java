@@ -56,9 +56,10 @@ final class Lights {
     static final String ON_KEY = "lights_on", BRIGHTNESS_KEY = "lights_brightness", DARK_ONLY_KEY = "lights_dark_only";
     /** The brightness goes up and down with the TV's (TvLight). */
     static final String FOLLOW_KEY = "lights_follow_tv";
-    /** So many times as bright as the TV. At night the TV is so dark that nobody sees the colours of its LEDs change. */
-    static final String OVER_KEY = "lights_over";
-    static final int[] OVER = {1, 2, 4, 8};
+    /** So many times as bright as the TV: by day the room is bright too, and the lights need more. The first is what
+     *  everybody has who has not chosen. */
+    static final String DAY_KEY = "lights_over_day", NIGHT_KEY = "lights_over_night";
+    static final float[] DAY = {2, 4, 8, 0.5f, 1}, NIGHT = {1, 2, 4, 8, 0.5f};
     /** How the lights move (Strip.Move, in small letters). */
     static final String MOVE_KEY = "lights_move";
     /** So many changes of the LEDs a second; 0: as the TV can. */
@@ -325,8 +326,10 @@ final class Lights {
     /** How bright the lights are: as bright as the TV, or as chosen. */
     int percent() {
         int chosen = settings.getInt(BRIGHTNESS_KEY, 50);
-        return settings.getBoolean(FOLLOW_KEY, true) ? Math.min(100,
-                TvLight.percent(chosen, TvLight.now()) * OVER[Math.floorMod(settings.getInt(OVER_KEY, 0), OVER.length)]) : chosen;
+        if (!settings.getBoolean(FOLLOW_KEY, true)) return chosen;
+        boolean night = evening(LocalTime.now());
+        float[] times = night ? NIGHT : DAY;
+        return TvLight.percent(chosen, TvLight.now(), times[Math.floorMod(settings.getInt(night ? NIGHT_KEY : DAY_KEY, 0), times.length)]);
     }
 
     private boolean wide() {

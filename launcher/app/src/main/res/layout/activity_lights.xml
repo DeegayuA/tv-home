@@ -183,8 +183,13 @@
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 
-            <LinearLayout android:id="@+id/lightsOver" style="@style/LightsRow">
-                <TextView style="@style/LightsLabel" android:text="@string/lightspage_over" />
+            <LinearLayout android:id="@+id/lightsDay" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_day" />
+                <TextView style="@style/LightsValue" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/lightsNight" style="@style/LightsRow">
+                <TextView style="@style/LightsLabel" android:text="@string/lightspage_night" />
                 <TextView style="@style/LightsValue" />
             </LinearLayout>
 

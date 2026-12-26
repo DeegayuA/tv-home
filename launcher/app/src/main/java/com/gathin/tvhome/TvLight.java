@@ -173,8 +173,9 @@ final class TvLight {
         return part == DAY ? Math.max(FIRST[part], before) : Math.min(FIRST[part], before);
     }
 
-    /** The lights' brightness when it follows the TV's: the same number, but 5 % at least, as less has no colours left. */
-    static int percent(int chosen, int tv) {
-        return tv < 0 ? chosen : Math.max(5, tv);
+    /** The lights' brightness when it follows the TV's: so many times its number, but 5 % at least, as less has no
+     *  colours left. */
+    static int percent(int chosen, int tv, float times) {
+        return tv < 0 ? chosen : Math.max(5, Math.min(100, Math.round(tv * times)));
     }
 }
