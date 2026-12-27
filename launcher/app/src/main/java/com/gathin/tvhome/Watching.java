@@ -93,10 +93,7 @@ final class Watching implements DisplayManager.DisplayListener {
         lights = Lights.of(ctx);
         pictures = new TubeColours(ctx, lights::scene, this::update);
         films = new FilmColours(ctx, lights::scene, this::update);
-        camera = new EyeColours(ctx, colours -> {
-            if (colours == null) pictures.again();   // the lights did not listen to them meanwhile
-            lights.seen(colours);
-        }, this::update);
+        camera = new EyeColours(ctx, lights::seen, this::update);
         player = new NowPlaying(ctx, now -> {
             track = now;
             update();

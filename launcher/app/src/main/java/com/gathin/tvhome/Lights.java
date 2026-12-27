@@ -328,7 +328,7 @@ final class Lights {
             home = colours;
         }
         source = HOME;
-        scene = null;
+        scene = told = null;
         main.removeCallbacks(picture);
         if (on()) main.postDelayed(picture, PICTURE_MS);
     }
@@ -447,7 +447,10 @@ final class Lights {
         boolean opened = !now.equals(open);
         // From one video to the next in the same app, songs or not, the last colours stay until the new ones are there. So do
         // those of the camera: it sees the next app at once.
-        if (!eye && (!by.equals(openedBy) || opened && !(tube(now) && tube(open)))) scene = null;
+        if (!by.equals(openedBy) || opened && !(tube(now) && tube(open))) {
+            told = null;
+            if (!eye) scene = null;
+        }
         source = open = now;
         openedBy = by;
         resting = false;
@@ -476,20 +479,29 @@ final class Lights {
 
     /** The video in front shows another picture (TubeColours). Its colours follow, but dark lights stay dark. */
     void scene(int[] colours) {
-        if (source.equals(HOME) || eye) return;
+        if (source.equals(HOME)) return;
+        told = colours;
+        if (eye) return;
         scene = colours;
         if (choice(source).matches("picture|sound|beat")) show(false);
     }
 
     /** A camera looks at the screen, and knows the colours of whatever is on it (EyeColours). */
     private boolean eye;
+    /** The last colours from scene(). While a camera sees the screen they wait here. */
+    private int[] told;
 
-    /** @param colours null: the camera does not see the screen any more. The app(), home() or still() that follows shows
-     *                 what the lights do without it. */
+    /** @param colours null: the camera does not see the screen any more. */
     void seen(int[] colours) {
         eye = colours != null;
-        scene = colours;
-        if (eye && !source.equals(HOME) && choice(source).matches("picture|beat")) show(false);
+        scene = eye ? colours : told;
+        if (eye) {
+            if (!source.equals(HOME) && choice(source).matches("picture|beat")) show(false);
+        } else {   // not at once: an app(), a home() or our screen saver may follow, and the lights do not change twice
+            main.postDelayed(() -> {
+                if (!source.equals(HOME) && !saver) show(false);
+            }, PICTURE_MS);
+        }
     }
 
     /** With a camera the lights would show the picture of this. null: of what they show now, as that stays. */
@@ -819,7 +831,7 @@ final class Lights {
         if (source.equals(HOME) && saver) percent = inSaver(percent, settings.getInt(SAVER_BRIGHT_KEY, 100));
         Strip.soft = Strip.SOFT[Math.floorMod(settings.getInt(SOFT_KEY, 0), Strip.SOFT.length)];
         // With few looks the colours are on their way from one to the next all the time, instead of waiting and jumping.
-        if (Strip.soft == 0 && (source.equals(HOME) || page != null || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
+        if (Strip.soft == 0 && (eye || source.equals(HOME) || page != null || TubeActivity.shown != null) && lookEvery(0) >= 500) Strip.soft = (int) lookEvery(0);
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];

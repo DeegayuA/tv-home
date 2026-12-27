@@ -14,6 +14,9 @@ import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
+import android.hardware.usb.UsbConstants;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.media.Image;
 import android.media.ImageReader;
 import android.net.Uri;
@@ -155,7 +158,7 @@ final class EyeFeed {
         for (String one : manager.getCameraIdList()) {
             Integer facing = manager.getCameraCharacteristics(one).get(CameraCharacteristics.LENS_FACING);
             boolean usb = facing != null && facing == CameraCharacteristics.LENS_FACING_EXTERNAL;
-            if (id == null || usb) id = one;
+            if (id == null && plugged() || usb) id = one;
             if (usb) break;
         }
         if (id == null) {
@@ -180,6 +183,19 @@ final class EyeFeed {
         opening = new Opening();
         manager.openCamera(id, opening, hand);
         hand.postDelayed(silent, SILENT_MS);
+    }
+
+    /** A webcam is in a USB socket. Not every TV calls it an external camera, but without one the only camera is the TV's own:
+     *  that one looks into the room and never at the screen, so it stays closed. */
+    private boolean plugged() {
+        UsbManager sockets = ctx.getSystemService(UsbManager.class);
+        if (sockets == null) return false;
+        for (UsbDevice one : sockets.getDeviceList().values()) {
+            for (int i = 0; i < one.getInterfaceCount(); i++) {
+                if (one.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_VIDEO) return true;
+            }
+        }
+        return false;
     }
 
     private final class Opening extends CameraDevice.StateCallback {

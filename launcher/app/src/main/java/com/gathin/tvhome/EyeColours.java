@@ -202,8 +202,8 @@ final class EyeColours {
             Log.w("EyeColours", "what the camera has learnt cannot be kept: " + full);
         }
         SharedPreferences.Editor edit = choices(ctx).edit().putBoolean(ON_KEY, true);
-        for (String source : new String[]{Lights.TV, Lights.GAMES, Lights.FILMS}) {
-            if ("sound".equals(choices(ctx).getString(source, null))) edit.remove(source);
+        if (!on(ctx)) for (String source : new String[]{Lights.TV, Lights.GAMES, Lights.FILMS}) {
+            if ("sound".equals(choices(ctx).getString(source, null))) edit.remove(source);   // with a camera it is a choice
         }
         edit.apply();
     }
