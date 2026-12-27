@@ -84,6 +84,15 @@ public class TileRefreshTest {
         assertEquals(TileRefresh.Action.NOTHING, r.onResume(false));
     }
 
+    @Test
+    public void aReloadAsksAgainForAFocusThatWasOnItsWayToATile() {
+        assertTrue(TileRefresh.refocusAfterReload(false, false, false, true));
+        assertTrue(TileRefresh.refocusAfterReload(false, false, true, false));
+        assertTrue(TileRefresh.refocusAfterReload(false, true, false, false));
+        assertFalse(TileRefresh.refocusAfterReload(false, false, false, false));   // the focus stays on a top button
+        assertFalse(TileRefresh.refocusAfterReload(true, true, true, true));       // the app library is open
+    }
+
     private static TileRefresh shown() {
         TileRefresh r = new TileRefresh();
         r.onStart();

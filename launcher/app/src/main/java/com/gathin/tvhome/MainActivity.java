@@ -1359,15 +1359,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      *                 on a return to the same tiles it would only mark a change that didn't happen.
      */
     private void reloadApps(boolean animate, boolean rebuild, boolean entrance) {
+        final boolean focusOnItsWay = pendingFocusScroll != null;   // the cancel below calls that request off
         cancelPendingFocusScroll();
-        RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
-        final boolean restoreLibrary = adapter.isLibraryAt(adapter.appCount()) && footer != null
-                && footer.itemView.findViewById(R.id.btnLibrary) != null
-                && footer.itemView.findViewById(R.id.btnLibrary).hasFocus();
+        // Asked of the view that has the focus: a lookup by place answers null for every place while a change waits
+        // for its layout, and after two changes in a row the focus went from the App library button to a tile.
+        View focus = grid.findFocus();
+        final boolean restoreLibrary = adapter.isLibraryAt(adapter.appCount()) && focus != null
+                && focus.getId() == R.id.btnLibrary;
         // Capture the app before rebinding can move focus and overwrite its key.
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
-        final boolean restoreFocus = appLibrary == null && (animate || grid.hasFocus());
+        final boolean restoreFocus = TileRefresh.refocusAfterReload(appLibrary != null, animate, grid.hasFocus(),
+                focusOnItsWay);
         if (restoreFocus) {
             glassShown = false;
             glass.setAlpha(0f);
@@ -3247,15 +3250,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /**
      * The view of a tile or of the footer, or null when it is not on the screen. Tiles that were built again a moment
      * ago are laid out first: until then RecyclerView answers null for every place, also for a tile that stands on the
-     * screen, and the focus waited for a scroll to that tile. The next change of the apps called that wait off, or the
-     * scroll had nowhere to go and never settled, and nothing asked for the focus again. Apps that changed in the
-     * moment in which Home started led there, and Home stood on the screen with no tile in focus.
+     * screen, and the focus waited for a scroll to that tile. The next change of the apps called that wait off (or,
+     * where the row fits between the paddings, the scroll had nowhere to go and never settled), and nothing asked for
+     * the focus again. Apps that changed in the moment in which Home started led there, and Home stood on the screen
+     * with no tile in focus. Only while Home is on the screen: behind another app the focus may wait, and a tile that
+     * got it there would bring back the big picture that was let go for the other app's memory.
      */
     private RecyclerView.ViewHolder laidOut(int position) {
         RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
-        if (holder != null || !grid.hasPendingAdapterUpdates() || !grid.isLaidOut() || grid.isComputingLayout()) {
+        if (holder != null || !started || !grid.hasPendingAdapterUpdates() || !grid.isLaidOut()
+                || grid.isComputingLayout()) {
             return holder;
         }
+        // One line each time: the test on the virtual TV counts them, and the log of a TV shows that it happened.
+        android.util.Log.i("TvHome.Focus", "apps changed a moment ago: the tiles are laid out at once");
         grid.scrollBy(0, 0);   // a scroll by nothing: RecyclerView first does the layout that it owes, at once
         return grid.findViewHolderForAdapterPosition(position);
     }
