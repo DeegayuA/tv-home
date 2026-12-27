@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Camera" (EyeActivity): a camera looks at the screen, so that the lights get the colours of everything on it. -->
+<resources>
+    <!-- Its row on the page "Lights". -->
+    <string name="lightspage_eye">Camera</string>
+    <string name="lightspage_eye_about">A webcam in the USB socket of the TV, or a camera in your network.</string>
+    <string name="lightspage_eye_says">A camera looks at the screen, so the lights also know the colours of HDMI and of every app.</string>
+
+    <!-- The line at the left has room for about 5 lines of 40 letters. -->
+    <string name="eye_camera">Which camera</string>
+    <string name="eye_usb">USB</string>
+    <string name="eye_network">Network</string>
+    <string name="eye_aim">Aim the camera at the TV: the whole screen should be in its picture and fill most of it. OK: the address of a camera in your network.</string>
+    <string name="eye_no_camera">No camera found. Plug one into the USB socket of the TV. Or choose one in your network with Right.</string>
+    <string name="eye_not_allowed">TV Home may not use the camera. OK asks again. If no question comes, allow it in the settings of the TV, under Apps.</string>
+    <string name="eye_usb_silent">The camera in the USB socket gives no picture. Pull it out and plug it in again.</string>
+    <string name="eye_no_answer">No picture comes from this address. Is the camera on, and in the same network? OK changes the address.</string>
+
+    <string name="eye_ask">Camera in your network</string>
+    <string name="eye_about">The address where the camera shows its video (MJPEG). An old phone can be the camera: a webcam app on it shows its address.</string>
+    <string name="eye_hint">192.0.2.5:8080</string>
+    <string name="eye_wrong">This is not an address.</string>
+
+    <string name="eye_learn">Learn the screen</string>
+    <string name="eye_start">Start</string>
+    <string name="eye_again">Again</string>
+    <string name="eye_learn_says">The TV shows stripes and colours for up to a minute. Nobody should walk past the camera. Afterwards it has to stay where it is.</string>
+    <string name="eye_learnt">Learnt. The camera sees %1$d%% of the edge of the screen, and the lights are %2$.1f seconds late. The camera has to stay where it is now.</string>
+    <string name="eye_blind">The camera does not see the TV. Aim it at the screen, and try again.</string>
+    <string name="eye_small">The screen is too small in the picture of the camera, or parts of it are outside. Bring the camera closer or aim it better, and try again.</string>
+    <string name="eye_moved">The colours did not come out right. Did the camera move, or did somebody walk past? In a dark room a lamp helps, or a camera closer to the TV. Then try again.</string>
+    <string name="eye_lost">The camera does not find the small grey mark at the edge of the screen. Something is in front of it, or it was moved: then let it learn the screen again.</string>
+
+    <string name="eye_use">Use the camera</string>
+    <string name="eye_use_says">The lights get the colours of HDMI, the console and every app. A small grey mark at the edge of the screen shows the camera how bright its picture is. Pictures are never kept or sent.</string>
+</resources>

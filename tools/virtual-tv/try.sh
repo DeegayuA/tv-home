@@ -99,12 +99,14 @@ for tile in netflix prime apple films store; do key DPAD_RIGHT; sleep 3; shot "$
 go_home
 key DPAD_UP DPAD_UP; shot 15-top-bar; go_home
 button up 1500; shot 15b-up-held   # a held Up stops at the title
+no_keyboard() { for _ in 1 2 3 4 5; do tv dumpsys input_method | grep -q 'mInputShown=true' && { key BACK; break; }; sleep 0.5; done; }   # it can come late
 # The other pages of this app, opened with the remote: they are not open to other programs, so not to this test either.
 page() { # class, picture, seconds, the keys that open it from Home
   go_home; name=$1; picture=$2; wait=$3; shift 3
   key "$@"; expect "$app/$own$name" "the remote opens $name"; sleep "$wait"; shot "$picture"
 }
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
+tv pm grant $app android.permission.CAMERA   # else Android's question lies over the page "Camera" as soon as that opens
 tv appops set $app WRITE_SETTINGS allow   # as the README says for a TV without the page "Modify system settings": walk.sh presses the row
 page VideosActivity 20-films 3 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
 key BACK; expect "$app/${own}MainActivity" "Back leaves the films"
@@ -191,13 +193,53 @@ go_home
 # Last of all, so that no tile before it moves. A keyboard on the screen would take Enter for one of its own keys.
 page LauncherSettingsActivity 30-site-row 1 $settings
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 2
-for n in 1 2 3 4 5; do tv dumpsys input_method | grep -q 'mInputShown=true' && { key BACK; break; }; sleep 0.5; done   # it can come late
+no_keyboard
 tv input text example.org; shot 30a-site-box; key ENTER
 expect "$app/${own}MainActivity" "Enter saves the website and leads to Home"; sleep 3; shot 30b-site-tile
 key DPAD_CENTER; expect "$app/${own}HouseActivity" "OK on the new tile opens the website"; sleep 6; shot 30c-site
 key BACK; expect "$app/${own}MainActivity" "Back leaves the website"
 go_home
 [ "$app" != com.gathin.tvhome ] || . "$here/walk.sh" || fail "the walk through the settings broke off"   # every row of the settings and quick presses on Home: once is enough, so not for the app's other name
+
+# The camera mode. camera.py plays a camera in the home network that looks at this TV: "Learn the screen" has to find the edge
+# of the screen in its pictures. After the walk, because the app keeps what it has learnt.
+in_focus() { tv dumpsys activity "$app/$own$1" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:id/$2[ }]"; }   # a page, a row: see focused
+said() {   # the line that a page with rows says on its left; nothing while a box is open over the page
+  tv "rm -f /data/local/tmp/eye.xml; uiautomator dump /data/local/tmp/eye.xml > /dev/null 2>&1; cat /data/local/tmp/eye.xml 2> /dev/null" |
+    sed -nE 's/.* text="([^"]*)" resource-id="[^"]*:id\/settingsSays".*/\1/p'
+}
+learn() { # the port of the camera
+  page LightsActivity 36-camera-lights 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+  for _ in $(seq 1 45); do in_focus LightsActivity lightsMatch && break; tv input keyevent DPAD_DOWN; done
+  in_focus LightsActivity lightsMatch || { fail "Down does not reach the row \"LED colours\", so not the camera below it either"; return; }
+  key DPAD_DOWN DPAD_CENTER; expect "$app/${own}EyeActivity" "the remote opens the page of the camera"
+  front | grep -q EyeActivity || return
+  key DPAD_CENTER; sleep 2; no_keyboard
+  tv input text "10.0.2.2:$1"; shot 36a-camera-box; key ENTER; sleep 1; key DPAD_DOWN   # to "Learn the screen"
+  for _ in 1 2 3; do before=$(said); [ -n "$before" ] && break; done   # Android gives nothing while the screen does not stand still
+  [ -n "$before" ] || { shot 36b-camera-no-page; fail "Enter does not save the address of the camera: its box is still open, or the page says nothing"; return; }
+  key DPAD_CENTER; began=$(ms); sleep 10
+  # A picture during the lesson, and it is the camera's own: one more screenshot of the TV now would make the camera late.
+  curl -sf -m 10 -o "$out/36b-camera-lesson.jpg" "http://127.0.0.1:$1/picture" && echo "picture 36b-camera-lesson" || fail "the camera has no picture during the lesson"
+  # The app writes the end of the lesson into Android's log. A look at the page meanwhile would take the processor from the camera.
+  while [ $(($(ms) - began)) -lt 170000 ] && ! tv logcat -d -s TvHome.Eye:I | grep 'the lesson is over'; do sleep 3; done
+  for _ in 1 2 3; do says=$(said); [ -n "$says" ] && [ "$says" != "$before" ] && break; sleep 1; done
+  shot 36c-camera-learnt   # the line stays the same during the lesson, and then it says what came out of it
+  sees=$(echo "$says" | grep -oE '[0-9]+ ?%' | head -1 | tr -dc 0-9)
+  [ "${sees:-0}" -ge 90 ] || { fail "after $(($(ms) - began)) ms the camera has not learnt at least 90 percent of the edge. The page says: \"$says\""; return; }
+  echo "ok: the camera sees $sees percent of the edge ($(($(ms) - began)) ms): $says"
+  key BACK; expect "$app/${own}LightsActivity" "Back leaves the page of the camera"
+  key BACK BACK; expect "$app/${own}MainActivity" "Back leads from the lights to Home"
+}
+if [ "$app" = com.gathin.tvhome ]; then
+  apt() { sudo timeout 120 apt-get "$@" < /dev/null > /dev/null; }
+  need="python3-numpy python3-pil"; apt install -y -qq $need || { apt update -qq; apt install -y -qq $need; } || fail "the camera's libraries cannot be installed"
+  /usr/bin/python3 "$here/camera.py" 8099 > "$out/36-camera.txt" 2>&1 & camera=$!   # not another python3, which would not have them
+  for _ in $(seq 1 20); do grep -q ready "$out/36-camera.txt" && break; sleep 0.5; done
+  if grep -q ready "$out/36-camera.txt"; then learn 8099; else fail "the camera does not start"; fi
+  go_home; kill "$camera"; wait "$camera" 2> /dev/null   # a "wait" further down would wait for it for ever
+  echo "--- the camera"; cat "$out/36-camera.txt"
+fi
 
 echo "--- memory"; tv dumpsys meminfo $app | grep -E 'TOTAL|Graphics|Java Heap|Native Heap' | head -6
 echo "--- frames"; tv dumpsys gfxinfo $app | grep -E 'Total frames|Janky|percentile' | head -7

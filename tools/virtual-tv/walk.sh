@@ -8,11 +8,11 @@
 # PART TWO presses the arrows on Home faster than a hand can. Then Home has to show the tile that has the focus.
 # PART THREE opens "My films" and its page "Home servers", which has to end its search with the row "Look again".
 #
-# The time, counted for the virtual TV (27, 20 and 10 rows, six tiles on Home): 436 seconds.
-#   90 looks at the screen of 3.2 s: Android waits a second for a still screen, and needs two to start and to read   288 s
+# The time, counted for the virtual TV (28, 20 and 10 rows, six tiles on Home): 445 seconds.
+#   92 looks at the screen of 3.2 s: Android waits a second for a still screen, and needs two to start and to read   294 s
 #   the three pages, opened as try.sh opens them: Home 5.2 s, 1 s for each of 17 keys, 1 s to stand, the picture      39 s
-#   80 commands with keys of 0.3 s, and the 11 quick ones of part two                                                 29 s
-#   the five pages behind rows: until they are in front, a second there, until they are gone                          10 s
+#   83 commands with keys of 0.3 s, and the 11 quick ones of part two                                                 30 s
+#   the six pages behind rows: until they are in front, a second there, until they are gone                           12 s
 #   part two: Home at its beginning and at its end, two slow presses                                                  12 s
 #   0.8 s after each of the 11 quick commands                                                                          9 s
 #   part three: nine looks, twice the five seconds of a search, Home, ten commands with keys                          49 s
@@ -89,6 +89,7 @@ Each app|dialog
 Brightness in films|next
 LEDs|page|StripActivity
 LED colours|page|MatchActivity
+Camera|page|EyeActivity
 More settings|more
 Open the WLED app|out|opens another app
 Home screen|next

@@ -55,6 +55,7 @@ final class Watching implements DisplayManager.DisplayListener {
     private final NowPlaying player;
     private final TubeColours pictures;
     private final FilmColours films;
+    private final EyeColours camera;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable watched = this::watched, idle = this::idle, look = this::look;
     private final BroadcastReceiver dreams = new BroadcastReceiver() {
@@ -92,6 +93,10 @@ final class Watching implements DisplayManager.DisplayListener {
         lights = Lights.of(ctx);
         pictures = new TubeColours(ctx, lights::scene, this::update);
         films = new FilmColours(ctx, lights::scene, this::update);
+        camera = new EyeColours(ctx, colours -> {
+            if (colours == null) pictures.again();   // the lights did not listen to them meanwhile
+            lights.seen(colours);
+        }, this::update);
         player = new NowPlaying(ctx, now -> {
             track = now;
             update();
@@ -127,7 +132,14 @@ final class Watching implements DisplayManager.DisplayListener {
         // Not a film on a page of this app either: it may have HDR.
         TvLight.look(ctx, front.equals(ctx.getPackageName()) && Lights.page == null && !dreaming && !TvLight.hdr());
         lights.follow();
+        camera(source());   // the evening may have begun, and with it the lights
         main.postDelayed(look, front.equals(TV_SETTINGS) ? LOOK_CLOSELY_MS : LOOK_MS);
+    }
+
+    /** The camera looks at the screen while the lights show its picture. Not at the pages of this app and its screen saver:
+     *  those tell their colours themselves, sooner and exactly. Only at its films, as nothing else can look at those. */
+    private void camera(String source) {
+        camera.show(!dreaming && TubeActivity.shown == null && (Lights.page == null || PageLight.filmInFront) && lights.wantsCamera(source));
     }
 
     /** Asks again with every new window until it is allowed: somebody may do that in the TV's settings at any time. */
@@ -143,6 +155,7 @@ final class Watching implements DisplayManager.DisplayListener {
         player.stop();
         pictures.stop();
         films.close();
+        camera.show(false);
         main.removeCallbacksAndMessages(null);
     }
 
@@ -214,6 +227,7 @@ final class Watching implements DisplayManager.DisplayListener {
         } else if (lights.known()) {
             Context words = LauncherLocale.wrap(ctx);
             Toast.makeText(ctx, words.getString(R.string.lights_mode, words.getString(lights.nextGame())), Toast.LENGTH_SHORT).show();
+            update();   // the camera opens for the picture, and closes after it
         }
     }
 
@@ -278,7 +292,8 @@ final class Watching implements DisplayManager.DisplayListener {
         return info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
     }
 
-    private void update() {
+    /** Something has changed: what is in front, what plays, or whether the lights shine. */
+    void update() {
         if (!awake) return;
         NowPlaying.Track shown = track != null && track.pkg.equals(front) && !dreaming ? track : null;
         if (shown != null) lights.song(shown.title);   // before app(), which shows it
@@ -286,22 +301,24 @@ final class Watching implements DisplayManager.DisplayListener {
         if (shown == null || films.found()) pictures.stop();
         else pictures.play(shown, false);   // first, as source() asks whether this one is a song
         String source = source();
-        if (shown != null && !films.found()) pictures.play(shown, lights.wantsPictures(source));
+        camera(source);
+        boolean wanted = lights.wantsPictures(source) && !camera.sees();   // the camera knows them better
+        if (shown != null && !films.found()) pictures.play(shown, wanted);
         if (!dreaming && source != null) {   // the screen saver tells its colours itself
             if (!Lights.HOME.equals(source)) lights.app(source, TubeActivity.shown != null ? YOUTUBE : source.equals(Lights.page) ? source : front);
             // Music behind Home goes on to the next song: no reason to wake them.
             else if (!lights.resting() && !lights.tries()) lights.home(null);
         }
         lights.still(shown != null && !films.found() && pictures.still());
-        films.show(lights.wantsPictures(source));   // after app(), which forgets the colours of the app before
+        films.show(wanted);   // after app(), which forgets the colours of the app before
         boolean tube = shown != null && shown.pkg.equals(YOUTUBE);
         count(tube ? shown.title : "", shown != null && shown.playing);
         // For "Your songs" in the screen saver. sure(): it is this video, and no advertisement under its title.
         if (tube && shown.playing && pictures.sure() && pictures.song() && !Songs.newest(ctx, pictures.video())) {
             Songs.add(ctx, pictures.video(), shown.title);
         }
-        // Songs stay: their lights move with the music, by a choice of its own.
-        if (tube && shown.playing && TubeActivity.shown == null && lights.real() && Lights.YOUTUBE.equals(source)
+        // Songs stay: their lights move with the music, by a choice of its own. And with a camera every video can stay.
+        if (tube && shown.playing && TubeActivity.shown == null && lights.real() && !EyeColours.on(ctx) && Lights.YOUTUBE.equals(source)
                 && lights.wantsPictures(source) && pictures.sure() && byItself(pictures.video(), opened, shown.durationMs)) real();
     }
 
@@ -350,6 +367,7 @@ final class Watching implements DisplayManager.DisplayListener {
         } else {
             pictures.stop();
             films.play(null);
+            camera.show(false);
             count("", false);
             switchedOff.run();
         }

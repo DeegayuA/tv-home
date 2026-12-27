@@ -30,7 +30,11 @@ final class LightColors {
 
     /** The same for a picture of the whole screen: what is black at its edge is black there, and not a bar of a film. */
     static int[] screen(Bitmap picture) {
-        int[] pixels = pixels(picture);
+        return screen(pixels(picture));
+    }
+
+    /** And for its 96 x 54 pixels (Eye). */
+    static int[] screen(int[] pixels) {
         return all(pixels, edges(pixels, WIDTH, false), WIDTH);
     }
 

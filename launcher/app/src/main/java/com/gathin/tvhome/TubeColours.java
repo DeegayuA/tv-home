@@ -361,6 +361,12 @@ final class TubeColours {
         worker = null;
     }
 
+    /** The lights had other colours meanwhile: they get those of this moment once more. */
+    void again() {
+        shown = null;
+        main.post(show);
+    }
+
     /** Shows the colours of this moment and comes back for the next picture. What is missing is looked for. */
     private void show() {
         main.removeCallbacks(show);

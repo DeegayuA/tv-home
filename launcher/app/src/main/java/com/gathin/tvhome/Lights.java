@@ -86,8 +86,9 @@ final class Lights {
     static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
             {0xFF0000, 0x0000FF, 0x0000FF}, {0x30FF20, 0x00A080, 0xFFD000}, {0x9020FF, 0x0030A0, 0x00C0FF}};
     /** What Info goes through while somebody holds it in a game: the sound with each of these colours, and then these looks.
-     *  The last one only when somebody has set up an effect for games. */
-    private static final LightsActivity.Look[] AFTER_COLOURS = {LightsActivity.Look.CALM, LightsActivity.Look.WHITE, LightsActivity.Look.EFFECT};
+     *  The effect only when somebody has set one up for games, and the picture only with a camera. */
+    private static final LightsActivity.Look[] AFTER_COLOURS = {LightsActivity.Look.CALM, LightsActivity.Look.WHITE,
+            LightsActivity.Look.EFFECT, LightsActivity.Look.PICTURE};
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     /** How strong the red, green and blue of the LEDs are, see Strip.even. */
@@ -271,10 +272,10 @@ final class Lights {
      *  @return the name of the mode */
     int nextGame() {
         boolean dark = !(on() && shines());
-        String look = settings.getString(GAMES, "sound");
-        int mode = gameMode(look, settings.getInt(GAME_KEY, 0)), colours = GAMES_COLOURS.length;
+        boolean camera = EyeColours.on(application);   // while the lights are dark it is closed, and sees nothing
+        int mode = gameMode(camera ? wish(GAMES) : choice(GAMES), settings.getInt(GAME_KEY, 0)), colours = GAMES_COLOURS.length;
         if (!dark || mode < 0) {
-            mode = nextGame(mode, settings.contains(GAMES + EFFECT_KEY));
+            mode = nextGame(mode, settings.contains(GAMES + EFFECT_KEY), camera);
             settings.edit().putString(GAMES, mode < colours ? "sound" : AFTER_COLOURS[mode - colours].key)
                     .putInt(GAME_KEY, mode < colours ? mode : 0).apply();
         }
@@ -289,8 +290,12 @@ final class Lights {
         return look.equals("sound") ? Math.floorMod(colours, GAMES_COLOURS.length) : -1;
     }
 
-    static int nextGame(int mode, boolean effect) {
-        return mode + 1 < GAMES_COLOURS.length + AFTER_COLOURS.length - (effect ? 0 : 1) ? mode + 1 : 0;
+    static int nextGame(int mode, boolean effect, boolean camera) {
+        for (int next = mode + 1; next < GAMES_COLOURS.length + AFTER_COLOURS.length; next++) {
+            LightsActivity.Look look = next < GAMES_COLOURS.length ? null : AFTER_COLOURS[next - GAMES_COLOURS.length];
+            if ((effect || look != LightsActivity.Look.EFFECT) && (camera || look != LightsActivity.Look.PICTURE)) return next;
+        }
+        return 0;
     }
 
     /** Until it is null again the lights show what a setting does, not what the TV shows. */
@@ -440,8 +445,9 @@ final class Lights {
      *  @param by the app itself, as many share one choice */
     void app(String now, String by) {
         boolean opened = !now.equals(open);
-        // From one video to the next in the same app, songs or not, the last colours stay until the new ones are there.
-        if (!by.equals(openedBy) || opened && !(tube(now) && tube(open))) scene = null;
+        // From one video to the next in the same app, songs or not, the last colours stay until the new ones are there. So do
+        // those of the camera: it sees the next app at once.
+        if (!eye && (!by.equals(openedBy) || opened && !(tube(now) && tube(open)))) scene = null;
         source = open = now;
         openedBy = by;
         resting = false;
@@ -470,9 +476,26 @@ final class Lights {
 
     /** The video in front shows another picture (TubeColours). Its colours follow, but dark lights stay dark. */
     void scene(int[] colours) {
-        if (source.equals(HOME)) return;
+        if (source.equals(HOME) || eye) return;
         scene = colours;
         if (choice(source).matches("picture|sound|beat")) show(false);
+    }
+
+    /** A camera looks at the screen, and knows the colours of whatever is on it (EyeColours). */
+    private boolean eye;
+
+    /** @param colours null: the camera does not see the screen any more. The app(), home() or still() that follows shows
+     *                 what the lights do without it. */
+    void seen(int[] colours) {
+        eye = colours != null;
+        scene = colours;
+        if (eye && !source.equals(HOME) && choice(source).matches("picture|beat")) show(false);
+    }
+
+    /** With a camera the lights would show the picture of this. null: of what they show now, as that stays. */
+    boolean wantsCamera(String source) {
+        String now = source == null ? this.source : source;
+        return on() && shines() && !now.equals(HOME) && wish(now).matches(hears() ? "picture|beat" : "picture");
     }
 
     /** Of what plays there is only a cover: the lights move with its sound then, where they would follow the picture. */
@@ -789,7 +812,7 @@ final class Lights {
             status(text -> show(false));
         }
         String look = !shines() ? "off" : preview != null ? preview : choice(source);
-        if (still && preview == null && look.equals("picture") && !source.equals(HOME)) look = hears() ? "beat" : "sound";
+        if (still && !eye && preview == null && look.equals("picture") && !source.equals(HOME)) look = hears() ? "beat" : "sound";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
@@ -800,7 +823,7 @@ final class Lights {
         early = EARLY[Math.floorMod(settings.getInt(EARLY_KEY, 0), EARLY.length)];
         int[] colours = scene != null && !look.equals("calm") ? scene : home;
         int[] game = GAMES_COLOURS[Math.floorMod(settings.getInt(GAME_KEY, 0), GAMES_COLOURS.length)];
-        if (source.equals(GAMES) && game != null) colours = game;
+        if (source.equals(GAMES) && game != null && !look.equals("picture")) colours = game;
         boolean trying = look.equals("picture") && preview != null;
         if (trying) colours = Strip.rainbow();
         String address = settings.getString(ADDRESS_KEY, null), over = null;
@@ -863,11 +886,17 @@ final class Lights {
     }
 
     private String choice(String source) {
-        if (source.equals(HOME) && saver) return settings.getString(SAVER, "picture");
-        String look = settings.getString(source, source.equals(HOME) || source.equals(SAVER) || source.equals(YOUTUBE)
-                || source.equals(OWN) ? "picture"
-                : source.equals(MUSIC) ? "beat" : "sound");
+        String look = wish(source);
+        if (source.equals(HOME) && saver) return look;
+        // Of these nobody but a camera knows the picture. The page Lights shows what it will look like.
+        if (look.equals("picture") && !eye && (source.equals(TV) || source.equals(GAMES) || source.equals(FILMS) || source.startsWith(APP))
+                && !(tries() && EyeColours.on(application))) return "sound";
         return look.equals("beat") && !hears() ? "sound" : look;   // the controller has a microphone of its own
+    }
+
+    /** What somebody has chosen for this, whether it can be had now or not. */
+    private String wish(String source) {
+        return settings.getString(source.equals(HOME) && saver ? SAVER : source, source.equals(MUSIC) ? "beat" : "picture");
     }
 
     /** Somebody has allowed the app to hear the sound of the TV. */

@@ -103,7 +103,7 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 | Home screen, screen saver | **Yes** | The colours at the edge of the picture |
 | YouTube, after you hold <kbd>Info</kbd> | **Yes** | The same. The video then plays inside TV Home: up to 1080p, no HDR, no subtitles, maybe advertisements |
 | YouTube's own app, your own films | **In steps** | The colours of each scene, from small preview pictures or from the file. Not for a film from a media server at home: behind it the lights keep the colours of the home screen |
-| Normal TV, consoles, Netflix, Prime Video | **No** | Light that moves with the sound. The controller needs a microphone |
+| Normal TV, consoles, Netflix, Prime Video | **No.** With a camera: **yes** | Light that moves with the sound. The controller needs a microphone. With [a camera that looks at the TV](#a-camera-for-everything-else): the real colours, from version 1.1.0, which comes next |
 
 <details>
 <summary>Every case in detail</summary>
@@ -113,21 +113,48 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 | --- | --- |
 | Home screen, screen saver | The real colours at the edge of the picture, for every LED. The app looks at a screen saver video from YouTube about ten times a second. Behind one of your own videos in the screen saver the wall keeps the colours of one picture of it. |
 | YouTube, after you hold Info, or by itself when you choose that | The real colours at the edge of the picture, for every LED, read about 30 times a second. The video goes on at the same second in YouTube's own player inside TV Home. YouTube may show advertisements there, because that player is not signed in to your account, and it shows no subtitles. A few videos play only in YouTube's app. Back leads to YouTube again. "By itself" leaves out songs and videos shorter than three minutes. |
-| YouTube's own app | The colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, and the light glides between them. In long videos a very short scene can be missed, and a cut can come early or late. For a video without such pictures, such as a live one, the light moves with the sound, in the colours of the video's cover. |
+| YouTube's own app | The colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, and the light glides between them. In long videos a very short scene can be missed, and a cut can come early or late. For a video without such pictures, such as a live one, the light moves with the sound, in the colours of the video's cover. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
 | Songs on YouTube | With "Picture and music": the colours of the video, and every beat runs through them. |
-| Your own films | The colours of every scene, read from the file: one picture every few seconds, with a glide between them. This holds in TV Home's own player, in the TV's player and in VLC. |
-| Films from a media server at home | The colours of the home screen. Such a film is not a file on the TV, so the app cannot read its scenes. |
-| HDMI (normal TV, consoles) | The colours of the home screen, moved by the sound. For games you can choose other colours, such as racing or nature. |
-| Netflix, Prime Video and others | The colours of the home screen, or of the cover when the app gives one, moved by the sound. |
+| Your own films | The colours of every scene, read from the file: one picture every few seconds, with a glide between them. This holds in TV Home's own player, in the TV's player and in VLC. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours at every moment. |
+| Films from a media server at home | The colours of the home screen. Such a film is not a file on the TV, so the app cannot read its scenes. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
+| HDMI (normal TV, consoles) | The colours of the home screen, moved by the sound. For games you can choose other colours, such as racing or nature. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
+| Netflix, Prime Video and others | The colours of the home screen, or of the cover when the app gives one, moved by the sound. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
 
 Instead of light that moves with the sound you can choose calm colours, soft white, a WLED effect or no light. "Picture and music"
 needs no microphone in the controller: it uses the sound of the TV itself, when you allow it. You can choose it for YouTube, music,
 your own films and the screen saver, but not for normal TV, consoles or Netflix.
 
-For the real colours of a console you need extra hardware between the console and the TV.
+For the real colours of a console you need extra hardware: [a camera](#a-camera-for-everything-else) that looks at the TV, from
+version 1.1.0, or a device between the console and the TV. For the device,
 [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
 
 </details>
+
+### A camera for everything else
+
+**From version 1.1.0, which comes next. It is not in 1.0.100.** No app may read the picture of an HDMI socket, a game console,
+Netflix or YouTube's own app. A camera that looks at the TV can see all of them, and the lights get the real colours.
+
+The TV shows stripes and colours for 15 to 40 seconds. Meanwhile the camera learns which part of its picture is which part of the
+screen. It may stand at any side, turned or upside down, but the TV should fill most of its picture. When you move the camera, let
+it learn again.
+
+**So far it has been tried only with cameras that a computer imitates: nobody has used it with a real camera yet.**
+
+- **What you need:** one of these cameras
+  - A USB webcam at the TV, one that needs no driver ("UVC"). A normal one stands in front of the TV, and one with a very wide lens
+    can sit on top of it. Some TVs may not let apps use a USB camera
+  - An old phone with an app that sends its camera into your home network as MJPEG, for example IP Webcam on Android
+  - Another camera in your home network that has such an address
+- **A small grey mark stays at the edge of the screen** while the camera is in use, about 5 x 3 cm on a 65-inch TV. A webcam makes its
+  picture brighter and darker as it likes, and the mark tells the app how much. On an OLED TV, a thing that stands still for a long
+  time is not ideal
+- **The lights are as late as the camera:** about 0.15 to 0.25 seconds with a USB camera, and more over Wi-Fi
+- **The pictures are never kept and never sent on.** The app looks at each one in memory and forgets it at once. It uses the camera
+  only while its page "Camera" is open, which shows the picture so that you can aim, and while the lights need it: not on Home, not in
+  the screen saver, and not while the TV sleeps.
+  From Android 12 on, Android shows its green dot while a USB camera is open. An app on a phone may keep the
+  phone's own camera open until you stop it there
 
 ### Choose a light, and see it at once
 
@@ -279,6 +306,7 @@ average brightness of 73 in TV Home's player and of 6 in YouTube's app. A screen
 can read the video, and keeps them for the apps of its maker. So no app from a store can see it on this TV.
 
 For the exact colours, hold Info on the video, or choose "By itself" at "Exact colours in YouTube" on the page "Lights".
+From version 1.1.0, which comes next, [a camera](#a-camera-for-everything-else) can look at YouTube's own app too.
 
 </details>
 <details>
@@ -514,7 +542,8 @@ Most of them are described under [Every feature](#every-feature).
   speak DLNA, and plays their films in TV Home's own player. It lists folders and films, no music and no photos, and of a
   very large folder only the first 2000 entries. Plex and Jellyfin show up only when their DLNA media server is on, and folders
   with a password, such as Windows shares, are not read. A film that the player cannot play opens in VLC, if you have it. Behind
-  a film from a home server the lights keep the colours of the home screen
+  a film from a home server the lights keep the colours of the home screen, unless [a camera](#a-camera-for-everything-else) looks
+  at the TV
 - The connection inside your home is not encrypted
 
 </details>
@@ -553,6 +582,7 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 | Files | For your own films in the TV's memory. |
 | Location | Only for the name of your Wi-Fi. The app never asks for it. You can allow it in the settings of the TV. |
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
+| Camera | From version 1.1.0, which comes next. Only for a USB camera that [looks at the TV](#a-camera-for-everything-else) for the lights. The app asks for it only on the page "Camera". No picture is kept or sent. A camera in your home network does not need it. |
 | Modify system settings | Only for the row "Starts by itself" of the screen saver's page: after how many minutes the TV starts it. Off until you switch it on, on the TV's own page. Some TVs have no such page: there a computer allows it once: see "When it starts" under [Every feature](#every-feature), in the part "Lofi screen saver". |
 | Change secure settings | The app cannot ask you for this, and the install script does not give it. Only a computer can give it, with `adb`. Then the page of the screen saver also has the row "Then the TV sleeps". |
 | Run at startup | The app names this permission but does not use it: the part that it is for is switched off, and it would do nothing. While the helper for the Home button is on, Android starts that helper with the TV all the same. |
@@ -563,7 +593,8 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 - **Netflix:** its public list of the most watched titles
 - **[Open-Meteo](https://open-meteo.com):** the name of the town, for the weather. You can switch this off
 - **The apps on your TV:** the pictures of what they suggest, from the address that the app gives, when you allow TV listings
-- **In your own network:** the lights, and your Home Assistant when you give its address
+- **In your own network:** the lights, and your Home Assistant when you give its address. From version 1.1.0 also a camera, when you
+  give its address
 - **A website that you put on Home:** the TV loads it from its own server when you open its tile, as a
   browser does
 - **Media servers at home:** the app asks the home network for media servers only while the page "Home servers" is open. It
@@ -575,8 +606,8 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 
-- [ ] **Next: a camera that looks at the screen.** The real colours of every app, of normal TV and of consoles, with a USB camera at
-  the TV or a camera in your Wi-Fi
+- [ ] Tests of [the camera that looks at the TV](#a-camera-for-everything-else) with real cameras. It is made, and comes with
+  version 1.1.0
 - [ ] Real colours of a console, through [HyperHDR](https://github.com/awawa-dev/HyperHDR) with a capture card
 - [ ] Finer steps of light in dark scenes, and better colours for films in HDR
 - [ ] Tests on TVs from other makers

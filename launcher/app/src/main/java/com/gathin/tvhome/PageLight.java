@@ -26,6 +26,9 @@ final class PageLight {
     /** Between two looks, and when the lights do not want the picture. */
     private static final long WATCH_MS = 20L, REST_MS = 1_000L;
 
+    /** A film of this app is in front. Nobody here looks at its picture, but a camera can (Watching). */
+    static boolean filmInFront;
+
     private final Activity page;
     private final boolean film;
     private final Runnable blind;
@@ -53,6 +56,7 @@ final class PageLight {
     void start() {
         on = true;
         told = null;
+        filmInFront = film;
         lights.page(Lights.OWN);
         look();
     }
@@ -60,6 +64,7 @@ final class PageLight {
     /** Something else comes. */
     void stop() {
         on = false;
+        filmInFront = false;
         main.removeCallbacks(look);
         lights.page(null);
     }

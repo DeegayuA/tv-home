@@ -387,6 +387,7 @@ public class HomeKeyService extends AccessibilityService {
         Lights lights = Lights.of(this);
         if (!twice || !lights.known()) return;
         Toast.makeText(this, lights.toggle() ? R.string.lights_on : R.string.lights_off, Toast.LENGTH_SHORT).show();
+        if (watching != null) watching.update();   // whoever looks for their colours begins, or stops
     }
 
     private void infoHeld() {

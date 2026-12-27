@@ -97,6 +97,10 @@ public final class LightsActivity extends Activity {
         }
     }
 
+    /** Television, consoles and films of other apps: only a camera sees their picture (EyeActivity). */
+    private static final Look[] UNSEEN = {Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF},
+            SEEN = {Look.PICTURE, Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF};
+
     /** One line of the page. */
     private final class Row {
         final ViewGroup view;
@@ -105,7 +109,7 @@ public final class LightsActivity extends Activity {
         final int icon, about;
         /** The setting of a row that chooses a look. The first of its looks counts until somebody chooses. */
         final String key;
-        final Look[] looks;
+        Look[] looks;
         /** For a row that keeps a number: the names of 0, 1, 2 ... */
         int[] names;
         String number;
@@ -145,7 +149,7 @@ public final class LightsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private Lights lights;
     private SharedPreferences settings;
-    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, real, dim, darkOnly, leds, match, app, apps, rest, selected;
+    private Row on, brightness, follow, byTime, move, speed, strong, game, sound, music, full, real, dim, darkOnly, leds, match, eye, app, apps, rest, selected;
     /** The rows that hardly anybody needs: they come below "More settings", when somebody asks for them. */
     private final List<Row> extra = new ArrayList<>();
     /** The row whose look the drawn TV and the strip show. */
@@ -223,10 +227,8 @@ public final class LightsActivity extends Activity {
                 Look.PICTURE, Look.EFFECT, Look.WHITE, Look.OFF);
         Row saverRow = new Row(R.id.lightsSaver, R.drawable.lights_moon, R.string.lightspage_saver_about, Lights.SAVER,
                 Look.PICTURE, Look.BEAT, Look.CALM, Look.SOUND, Look.EFFECT, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV,
-                Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF);
-        new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, Lights.GAMES,
-                Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsTv, R.drawable.lights_tv, R.string.lightspage_tv_about, Lights.TV, UNSEEN);
+        new Row(R.id.lightsGames, R.drawable.lights_games, R.string.lightspage_games_about, Lights.GAMES, UNSEEN);
         game = new Row(R.id.lightsGame, R.drawable.lights_games, R.string.lightspage_game_about, null).names(Lights.GAME_KEY, GAMES);
         sound = new Row(R.id.lightsSoundPattern, R.drawable.lights_music, R.string.lightspage_sound_pattern_about, null)
                 .names(Lights.SOUND_PATTERN_KEY, SOUNDS);
@@ -239,8 +241,7 @@ public final class LightsActivity extends Activity {
                 Look.WHITE, Look.OFF);
         music = new Row(R.id.lightsMusicPattern, R.drawable.lights_music, R.string.lightspage_music_pattern_about, null)
                 .names(Lights.MUSIC_PATTERN_KEY, SOUNDS);
-        new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS,
-                Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF);
+        new Row(R.id.lightsFilms, R.drawable.lights_films, R.string.lightspage_films_about, Lights.FILMS, UNSEEN);
         new Row(R.id.lightsOwn, R.drawable.lights_films, R.string.lightspage_own_about, Lights.OWN,
                 Look.PICTURE, Look.BEAT, Look.SOUND, Look.EFFECT, Look.CALM, Look.WHITE, Look.OFF);
         apps = new Row(R.id.lightsApps, R.drawable.lights_films, R.string.lightspage_apps_about, null);
@@ -249,6 +250,7 @@ public final class LightsActivity extends Activity {
         darkOnly = new Row(R.id.lightsDarkOnly, R.drawable.lights_moon, 0, null);
         leds = new Row(R.id.lightsLeds, R.drawable.lights_bulb, R.string.lightspage_leds_about, null);
         match = new Row(R.id.lightsMatch, R.drawable.lights_sun, R.string.lightspage_match_about, null);
+        eye = new Row(R.id.lightsEye, R.drawable.lights_camera, R.string.lightspage_eye_about, null);
         rest = new Row(R.id.lightsRest, R.drawable.lights_sun, 0, null);
         extra.addAll(Arrays.asList(homeRow, saverRow, speed, strong, game, sound, music, darkOnly));
         if (byTime.view.getVisibility() == View.VISIBLE) extra.add(byTime);
@@ -284,6 +286,11 @@ public final class LightsActivity extends Activity {
     protected void onStart() {
         super.onStart();
         visible = true;
+        for (Row row : rows) {   // the camera may have learnt the screen on the page behind this one
+            if (Lights.TV.equals(row.key) || Lights.GAMES.equals(row.key) || Lights.FILMS.equals(row.key)) {
+                row.looks = EyeColours.on(this) ? SEEN : UNSEEN;
+            }
+        }
         show(0);
         Config config = Config.load(this);
         motion = !config.animations || !ValueAnimator.areAnimatorsEnabled() ? 0
@@ -365,7 +372,7 @@ public final class LightsActivity extends Activity {
 
     /** OK opens another page: nothing to choose with the arrows. */
     private boolean opens(Row row) {
-        return row == app || row == apps || row == leds || row == match || row == rest;
+        return row == app || row == apps || row == leds || row == match || row == eye || row == rest;
     }
 
     /** The LEDs show the selected row. What has no look of its own is shown on the rainbow, or with the sound. */
@@ -379,8 +386,8 @@ public final class LightsActivity extends Activity {
 
     /** @param ok OK instead of an arrow: it opens the app, and goes on from the brightest to the darkest. */
     private void change(Row row, int by, boolean ok) {
-        if (row == leds || row == match) {
-            startActivity(new Intent(this, row == leds ? StripActivity.class : MatchActivity.class));
+        if (row == leds || row == match || row == eye) {
+            startActivity(new Intent(this, row == leds ? StripActivity.class : row == match ? MatchActivity.class : EyeActivity.class));
             return;
         }
         if (row == apps) {
@@ -522,6 +529,7 @@ public final class LightsActivity extends Activity {
         text(speed.value, times == 0 ? getString(R.string.lightspage_speed_auto) : getString(R.string.lightspage_speed_times, times), by);
         text(rest.value, getString(extra.get(0).view.getVisibility() == View.VISIBLE ? R.string.lightspage_rest_less : R.string.lightspage_rest_more), 0);
         text(match.value, getString(R.string.lightspage_match_open), 0);
+        text(eye.value, getString(EyeColours.on(this) ? R.string.on : R.string.off), 0);
         text(apps.value, getString(R.string.lightspage_apps_open), 0);
         text(leds.value, getString(lights.placed() ? R.string.lightspage_leds_done : R.string.lightspage_leds_open), 0);
         brightness.value.setText(getString(R.string.lightspage_percent, percent));
@@ -550,6 +558,7 @@ public final class LightsActivity extends Activity {
         if (selected == rest) return R.string.lightspage_rest_says;
         if (selected == apps) return R.string.lightspage_apps_says;
         if (selected == match) return R.string.lightspage_match_says;
+        if (selected == eye) return R.string.lightspage_eye_says;
         if (selected == leds) return R.string.lightspage_leds_says;
         if (selected == sound || selected == music) return R.string.lightspage_pattern_says;
         if (selected == dim) return R.string.lightspage_dim_says;

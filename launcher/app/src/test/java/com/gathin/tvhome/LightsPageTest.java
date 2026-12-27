@@ -36,14 +36,18 @@ public class LightsPageTest {
     @Test
     public void infoGoesThroughTheLightsForGames() {
         int all = Lights.GAMES_COLOURS.length, mode = Lights.gameMode("sound", all - 2);
-        assertEquals(all - 1, mode = Lights.nextGame(mode, false));
-        assertEquals(Lights.gameMode("calm", 0), mode = Lights.nextGame(mode, false));
-        assertEquals(Lights.gameMode("white", 0), mode = Lights.nextGame(mode, false));
-        assertEquals("nobody has set up an effect", 0, Lights.nextGame(mode, false));
-        assertEquals(Lights.gameMode("effect", 0), mode = Lights.nextGame(mode, true));
-        assertEquals(0, Lights.nextGame(mode, true));
-        assertEquals("an effect without settings of its own", 0, Lights.nextGame(mode, false));
-        assertEquals("off comes before the first", 0, Lights.nextGame(Lights.gameMode("off", 3), false));
+        assertEquals(all - 1, mode = Lights.nextGame(mode, false, false));
+        assertEquals(Lights.gameMode("calm", 0), mode = Lights.nextGame(mode, false, false));
+        assertEquals(Lights.gameMode("white", 0), mode = Lights.nextGame(mode, false, false));
+        assertEquals("nobody has set up an effect", 0, Lights.nextGame(mode, false, false));
+        assertEquals(Lights.gameMode("effect", 0), mode = Lights.nextGame(mode, true, false));
+        assertEquals(0, Lights.nextGame(mode, true, false));
+        assertEquals("an effect without settings of its own", 0, Lights.nextGame(mode, false, false));
+        assertEquals("off comes before the first", 0, Lights.nextGame(Lights.gameMode("off", 3), false, false));
+        mode = Lights.gameMode("picture", 0);
+        assertEquals("with a camera the picture is the last one", mode, Lights.nextGame(Lights.gameMode("white", 0), false, true));
+        assertEquals("also after an effect", mode, Lights.nextGame(Lights.gameMode("effect", 0), true, true));
+        assertEquals(0, Lights.nextGame(mode, true, true));
     }
 
     @Test
