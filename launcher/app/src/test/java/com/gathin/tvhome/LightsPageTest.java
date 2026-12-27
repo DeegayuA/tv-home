@@ -32,6 +32,20 @@ public class LightsPageTest {
         assertEquals("picture beat sound effect calm white off ", all.toString());
     }
 
+    /** Info held in a game: all its colours, then calm and white, and from the beginning. */
+    @Test
+    public void infoGoesThroughTheLightsForGames() {
+        int all = Lights.GAMES_COLOURS.length, mode = Lights.gameMode("sound", all - 2);
+        assertEquals(all - 1, mode = Lights.nextGame(mode, false));
+        assertEquals(Lights.gameMode("calm", 0), mode = Lights.nextGame(mode, false));
+        assertEquals(Lights.gameMode("white", 0), mode = Lights.nextGame(mode, false));
+        assertEquals("nobody has set up an effect", 0, Lights.nextGame(mode, false));
+        assertEquals(Lights.gameMode("effect", 0), mode = Lights.nextGame(mode, true));
+        assertEquals(0, Lights.nextGame(mode, true));
+        assertEquals("an effect without settings of its own", 0, Lights.nextGame(mode, false));
+        assertEquals("off comes before the first", 0, Lights.nextGame(Lights.gameMode("off", 3), false));
+    }
+
     @Test
     public void brightnessStopsAtBothEndsAndGoesRoundWithOk() {
         int[] steps = {1, 5, 10, 15};

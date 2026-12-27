@@ -377,7 +377,7 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     /** Info twice, quickly: the lights behind the TV go off or on, whatever is in front. Held: a YouTube video goes on
-     *  where the lights can see it. */
+     *  where the lights can see it, and in a game they go on to their next mode. */
     private void info(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_UP) handler.removeCallbacks(infoHeld);
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return;
@@ -391,7 +391,7 @@ public class HomeKeyService extends AccessibilityService {
 
     private void infoHeld() {
         infoAt = -TWICE_MS;
-        if (watching != null) watching.real();
+        if (watching != null) watching.held();
     }
 
     /** Unbound by Android: the user turned the helper off, so Home doesn't put it back (ServiceRepair). */

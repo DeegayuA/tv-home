@@ -6,4 +6,6 @@
     <!-- After Info was pressed twice on the remote. -->
     <string name="lights_on">Lights on</string>
     <string name="lights_off">Lights off</string>
+    <!-- Info held in a game: %1$s is the name of the light that comes now, like Racing. -->
+    <string name="lights_mode">Lights: %1$s</string>
 </resources>

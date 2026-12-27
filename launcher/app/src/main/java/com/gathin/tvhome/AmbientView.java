@@ -37,13 +37,15 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
     private static final long COLOURS_NS = 4_000_000_000L, LOOK_NS = 120_000_000L;
     /** Thirty pictures a second leave 33 ms for each; the rest belongs to the TV. */
     private static final long SLOW_NS = 22_000_000L, WARM_UP_NS = 600_000_000L;
+    /** So long the scene waits for its window to get the buttons. Another window may have them, and keep them. */
+    private static final long OPEN_NS = 1_000_000_000L;
     /** How many lines each scene is drawn with: fewer once it was too slow. The TV's display hardware scales it up. */
     private static final int[] LINES = {720, 720, 720, 720, 720};
     private static final int FAR_WIDTH = 256, FAR_HEIGHT = 128, NOISE = 256;
 
     private volatile int scene, drawn = -1;
     private volatile float time, fade;
-    private long last, told;
+    private long last, told, begun;
     private int lines;
     private Consumer<int[]> lights;
     /** See Weather.sky. */
@@ -52,6 +54,9 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean looking, running;
     private volatile boolean hidden;
+    /** The window is on the screen. Android shows it only after the first pictures of this view, so those stay black: a
+     *  slow chip needs seconds for a scene, and no button would do anything until then. */
+    private volatile boolean open;
     private float brightness = 1;
 
     // For the drawing thread only.
@@ -89,6 +94,8 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
 
     void start() {
         running = true;
+        open = false;
+        begun = 0;
         fade = 0;
         time = FIRST_S + new Random().nextInt(1000);   // not the same picture each evening
         onResume();
@@ -108,6 +115,8 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
         Choreographer.getInstance().postFrameCallbackDelayed(this, 20);
         float passed = Math.max(0, Math.min((now - last) / 1e9f, 0.1f));   // no jump after a pause
         last = now;
+        if (begun == 0) begun = now;
+        open = open || hasWindowFocus() || now - begun > OPEN_NS;
         time += passed;
         boolean leaves = drawn != scene || time > LAST_S;
         fade = Math.max(0, Math.min(1, fade + (leaves ? -passed : passed) / FADE_S));
@@ -177,7 +186,7 @@ public class AmbientView extends GLSurfaceView implements GLSurfaceView.Renderer
         // the main thread waits for the first picture too.
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-        if (black && height == LINES[scene]) prepare(scene);
+        if (black && open && height == LINES[scene]) prepare(scene);
         black = true;
     }
 

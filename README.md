@@ -7,7 +7,7 @@
 A free launcher for Android TV and Google TV, with ambient light for [WLED](https://kno.wled.ge) strips, a lofi screen saver and your own films.<br>
 Open source, 9 MB, without an account, tracking or advertisements of its own. It also works without an LED strip.
 
-**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.0.90](#new-in-version-1090) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
+**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.0.100](#new-in-version-10100) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
 
 [![Version](https://img.shields.io/github/v/release/DeegayuA/tv-home?label=version&color=0E7490)](https://github.com/DeegayuA/tv-home/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/DeegayuA/tv-home/build.yml?branch=main)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
@@ -136,6 +136,7 @@ For the real colours of a console you need extra hardware between the console an
 <img src="docs/effects.webp" width="880" alt="The page for the light of one app: effect, speed, size, palette, colours and mirrored, beside a drawn TV whose strip shows the effect">
 
 **A light for each thing.** YouTube, games, music and films each have their own. Press <kbd>Info</kbd> twice to switch the light off or on.
+In a game on a console, hold it for the next light.
 
 <img src="docs/lights-page.webp" width="880" alt="The page Lights: a drawn TV with glowing light around it, and one row for each kind of picture">
 
@@ -346,9 +347,26 @@ In part. Many of the older texts are translated. The newer pages, such as lights
 
 </details>
 
+## New in version 1.0.100
+
+The public version before it was 1.0.90. New since then:
+
+- **In a game on a console, hold Info** and the lights go on to the next mode: racing, shooter, police, nature, night, calm colours,
+  soft white, and then as on Home again. Its name stands on the screen for a moment
+- **The screen saver listens to the remote from its first moment**, also on a TV with a slow graphics chip
+- **Home always starts with a tile lit.** When other apps changed at the same moment, it could come up without one, and OK did nothing
+- **The lights shine through the whole screen saver**, also when it starts 15 minutes or more after the last press
+- **A film that you pause** keeps its colours on the wall, also when it opens paused or comes back after standby
+- **When a server at home does not answer, the TV says so**, and a film that could not be opened keeps its place
+- **Websites as tiles** have a white ground as in every browser, find names such as nas.lan at home, and ask before you remove them
+- **Upright photos from a phone** work as wallpaper
+- **Long names in the settings** become smaller before they are cut
+
+The notes of [each release](https://github.com/DeegayuA/tv-home/releases) have the rest.
+
 ## New in version 1.0.90
 
-The last public version was 1.0.50. Since then:
+The public version before it was 1.0.50. New since then:
 
 - **Films from a NAS or a computer at home**, in "My films": it finds the media servers in your home network that speak DLNA
 - **A player of its own for your films.** The picture goes straight to the screen, with 4K and HDR as they are, and Dolby sound
@@ -384,7 +402,8 @@ Most of them are described under [Every feature](#every-feature).
   those that you tick. This needs WLED 16, a microphone in the controller, and a single controller with one segment and without a
   PIN on its settings. Without these the app moves the lights itself, with the sound of the TV
 - **Seven patterns for the sound:** soft waves, from the middle, flame, balls, loudness, puddles, ripples
-- **Game colours:** racing, shooter, police, nature, night. No app can see the game, so you choose what fits it
+- **Game colours:** racing, shooter, police, nature, night. No app can see the game, so you choose what fits it. While you play on
+  a console, hold Info for the next one. After the last come calm colours and soft white
 - **Five ways to show colours:** exact, soft, vibrant, very vibrant, warm
 - **For SDR or for HDR:** you choose, or on TVs from TCL the app does
 - **Smoothness and timing** by your choice, and how often the lights take new colours from the picture: 1 to 30 times a second
@@ -608,7 +627,7 @@ run the tests before you send a pull request.
 ## Thanks and licences
 
 TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
-project would not exist. TV Home also takes over its updates: version 1.0.90 has them up to 26 December 2026.
+project would not exist. TV Home also takes over its updates: version 1.0.100 has them up to 26 December 2026.
 The code is free under the [GPL 3.0](LICENSE).
 
 <details>

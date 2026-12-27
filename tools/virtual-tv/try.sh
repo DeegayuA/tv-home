@@ -130,8 +130,12 @@ page SaverSettingsActivity 26a-saver-page 3 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENT
 key DPAD_DOWN DPAD_RIGHT; sleep 1; shot 26b-saver-picture
 key DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_LEFT; sleep 1; shot 26c-saver-brightness
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; sleep 1; shot 26d-saver-below
-key DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_CENTER; sleep 3
-expect "$app/${own}SaverActivity" "its first row starts the screen saver"; sleep 3; shot 26e-saver-dark
+key DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_CENTER
+expect "$app/${own}SaverActivity" "its first row starts the screen saver"
+# GitHub's computers have no graphics chip and need seconds for its first pictures. The buttons must not wait for them.
+for _ in $(seq 1 15); do reached=$(tv dumpsys input | grep -A1 FocusedWindows: | grep -c SaverActivity); [ "$reached" = 0 ] || break; sleep 0.2; done
+[ "$reached" = 0 ] && fail "no button reaches the screen saver while it draws its first pictures" || echo "ok: the buttons reach the screen saver ($(($(ms) - t)) ms)"
+sleep 6; shot 26e-saver-dark
 key BACK; sleep 1; expect "$app/${own}SaverSettingsActivity" "Back leads to its page again"
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT   # as bright as the TV again
 go_home

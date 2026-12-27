@@ -207,9 +207,19 @@ final class Watching implements DisplayManager.DisplayListener {
         return ctx.getSharedPreferences(OpenOnStart.BOOT_PREFS, Context.MODE_PRIVATE);
     }
 
-    /** Info was held: the YouTube video in front goes on in this app, at the same second, where the lights see its picture
+    /** Info was held. In a game the lights go on to their next mode; else it is about a video (real). */
+    void held() {
+        if (dreaming || !Lights.GAMES.equals(source())) {
+            real();
+        } else if (lights.known()) {
+            Context words = LauncherLocale.wrap(ctx);
+            Toast.makeText(ctx, words.getString(R.string.lights_mode, words.getString(lights.nextGame())), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** The YouTube video in front goes on in this app, at the same second, where the lights see its picture
      *  (TubeActivity). Or back again. */
-    void real() {
+    private void real() {
         if (TubeActivity.shown != null) {
             TubeActivity.shown.back();
             return;

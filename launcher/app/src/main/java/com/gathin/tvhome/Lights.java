@@ -85,6 +85,9 @@ final class Lights {
     static final String GAME_KEY = "lights_game";
     static final int[][] GAMES_COLOURS = {null, {0xFF3000, 0x0040FF, 0xFFFFFF}, {0xFF1800, 0xFF7000, 0x400000},
             {0xFF0000, 0x0000FF, 0x0000FF}, {0x30FF20, 0x00A080, 0xFFD000}, {0x9020FF, 0x0030A0, 0x00C0FF}};
+    /** What Info goes through while somebody holds it in a game: the sound with each of these colours, and then these looks.
+     *  The last one only when somebody has set up an effect for games. */
+    private static final LightsActivity.Look[] AFTER_COLOURS = {LightsActivity.Look.CALM, LightsActivity.Look.WHITE, LightsActivity.Look.EFFECT};
     private static final long SOUND_TURN_MS = 3 * 60_000L;
     /** Which LED sits at which corner (Strip.places), and how many there are. */
     /** How strong the red, green and blue of the LEDs are, see Strip.even. */
@@ -262,6 +265,32 @@ final class Lights {
         boolean on = !(on() && shines());   // switched on, but waiting for the evening: somebody wants light now
         setOn(on);
         return on;
+    }
+
+    /** Info held in a game: its lights go on to the next mode. Dark ones only come on, with the mode they have.
+     *  @return the name of the mode */
+    int nextGame() {
+        boolean dark = !(on() && shines());
+        String look = settings.getString(GAMES, "sound");
+        int mode = gameMode(look, settings.getInt(GAME_KEY, 0)), colours = GAMES_COLOURS.length;
+        if (!dark || mode < 0) {
+            mode = nextGame(mode, settings.contains(GAMES + EFFECT_KEY));
+            settings.edit().putString(GAMES, mode < colours ? "sound" : AFTER_COLOURS[mode - colours].key)
+                    .putInt(GAME_KEY, mode < colours ? mode : 0).apply();
+        }
+        if (dark) setOn(true);
+        else show(true);   // somebody asks for light, also when another app has switched it off
+        return mode < colours ? LightsActivity.GAMES[mode] : AFTER_COLOURS[mode - colours].title;
+    }
+
+    /** The number of a mode for games: first those of GAMES_COLOURS, then AFTER_COLOURS. -1: another look, like off. */
+    static int gameMode(String look, int colours) {
+        for (int i = 0; i < AFTER_COLOURS.length; i++) if (AFTER_COLOURS[i].key.equals(look)) return GAMES_COLOURS.length + i;
+        return look.equals("sound") ? Math.floorMod(colours, GAMES_COLOURS.length) : -1;
+    }
+
+    static int nextGame(int mode, boolean effect) {
+        return mode + 1 < GAMES_COLOURS.length + AFTER_COLOURS.length - (effect ? 0 : 1) ? mode + 1 : 0;
     }
 
     /** Until it is null again the lights show what a setting does, not what the TV shows. */
