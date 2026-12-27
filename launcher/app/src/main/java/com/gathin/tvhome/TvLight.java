@@ -32,6 +32,8 @@ final class TvLight {
     private static long nowAt = -FRESH_MS, hdrAt = -FRESH_MS;
     private static int lastNow = -1;
     private static boolean lastHdr;
+    /** On the way to the brightness of another part of the day: what the TV has now is nobody's choice. */
+    private static volatile boolean gliding;
 
     private TvLight() {
     }
@@ -106,11 +108,12 @@ final class TvLight {
         int part = part(LocalTime.now()), before = settings.getInt(PART_KEY, part), now = now();
         if (now < 0) return;
         if (part == before) {
-            if (plain && now != settings.getInt(LEVEL_KEY + part, -1)) settings.edit().putInt(LEVEL_KEY + part, now).apply();
+            if (plain && !gliding && now != settings.getInt(LEVEL_KEY + part, -1)) settings.edit().putInt(LEVEL_KEY + part, now).apply();
             return;
         }
         int level = level(part, settings.getInt(LEVEL_KEY + part, -1), settings.getInt(LEVEL_KEY + before, -1));
         settings.edit().putInt(PART_KEY, part).putInt(LEVEL_KEY + part, level).apply();
+        gliding = true;
         new Thread(() -> {
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
             for (int at = now; at != level; at += Integer.signum(level - at)) {
@@ -118,6 +121,8 @@ final class TvLight {
                 SystemClock.sleep(STEP_MS);
             }
             set(level, true);
+            SystemClock.sleep(FRESH_MS);   // now() may still give a value from the way
+            gliding = false;
         }, "tv light").start();
     }
 

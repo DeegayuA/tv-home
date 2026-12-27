@@ -156,7 +156,8 @@ public final class LauncherSettingsActivity extends RowsActivity {
         if (now.equals("none")) return getString(R.string.wallpaper_none);
         if (now.equals(WallpaperRotation.CHOICE_ALL)) return getString(R.string.wallpaper_all);
         File dir = Config.dir(this);
-        return WallpaperCaptions.read(dir == null ? null : new File(dir, "wallpapers")).getOrDefault(now, now);   // its name, if it has one
+        // Its name, if it has one, and of that the first part: "Swiss Alps, Switzerland" has room in the list only.
+        return WallpaperCaptions.read(dir == null ? null : new File(dir, "wallpapers")).getOrDefault(now, now).split(",| & ", 2)[0];
     }
 
     /** What cannot be taken back is asked first. */

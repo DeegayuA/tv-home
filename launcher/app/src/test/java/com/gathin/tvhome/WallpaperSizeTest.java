@@ -42,6 +42,11 @@ public class WallpaperSizeTest {
         assertNull(WallpaperSize.coverScale(1280, 720, 1920, 1080));
     }
 
+    @Test public void anUprightPhonePhotoIsNotRefused() {
+        assertEquals(2, WallpaperSize.sampleSize(3024, 4032, 1920, 1080));
+        assertEquals(2, WallpaperSize.sampleSize(3800, 2850, 1920, 1080));   // lying, and a little under twice the screen
+    }
+
     @Test
     public void aPhoneSizedPhotoIsAcceptedOnceSampledDown() {
         int s = WallpaperSize.sampleSize(4032, 3024, 1920, 1080);

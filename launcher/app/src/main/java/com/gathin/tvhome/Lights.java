@@ -11,6 +11,7 @@ import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.Display;
@@ -236,6 +237,8 @@ final class Lights {
     /** The screen saver has ended: Home shows the picture from before, and does not tell its colours again. */
     void restore(int[] colours) {
         home = colours;
+        // Else Watching tells what is in front now. Not on the way to standby: the lights would come on again.
+        if (HomeKeyService.running == null && application.getSystemService(PowerManager.class).isInteractive()) show(false);
     }
 
     /** On remembers how the lights are now and shows the colours; off puts the lights back. */
@@ -245,8 +248,13 @@ final class Lights {
         settings.edit().putBoolean(ON_KEY, on).putInt(ALWAYS_KEY, on ? OpenOnStart.boot(application) : -2).apply();
         searchedAt = -SEARCH_AGAIN_MS;   // somebody is looking at the lights
         plain = false;
-        if (on) show(true);
-        else send(BACK);
+        if (on) {
+            show(true);
+            return;
+        }
+        send(BACK);
+        main.removeCallbacks(here);   // it sends that once more, if the controller is away just now
+        waiting = main.postDelayed(here, HERE_MS);
     }
 
     /** Info twice on the remote: whatever they do now, the other. true: they shine. */
@@ -393,6 +401,7 @@ final class Lights {
     /** Our screen saver runs, or has ended: it tells its colours as Home does, but has a choice of its own. */
     void saver(boolean runs) {
         saver = runs;
+        if (runs) resting = false;   // it may start after the lights went to rest behind Home
     }
 
     private boolean still;
@@ -463,7 +472,7 @@ final class Lights {
 
     /** Nobody is in front of the TV: dark until home(null), app() or screen(true). */
     void rest() {
-        if (!on() || asleep) return;
+        if (!on() || asleep || saver) return;   // the screen saver starts in the same minute, and shines
         resting = true;
         main.removeCallbacks(picture);
         send(OFF);
@@ -817,7 +826,10 @@ final class Lights {
             if (!asleep) screen(false);   // the helper for the Home button is off, and nobody else tells it
             return;
         }
-        network.execute(this::stay);
+        network.execute(() -> {
+            if (on()) stay();   // lights that somebody has switched off are not kept on
+            else if (BACK.equals(wanted.get())) tell();   // the controller was away then: once more, and without a search
+        });
         show(false);
     }
 
@@ -942,6 +954,7 @@ final class Lights {
             // Below a layer the picture's segment stays as it is: only the effect over it is another one.
             String text = back ? asBefore(before) : off ? dark : message.substring(0, message.length() - look.length())
                     + (over != null ? "\"seg\":" + over + "}" : apart && strip.wanted() ? layered(look, count(), null) : look);
+            if (off) settings.edit().putBoolean(DARK_KEY, true).apply();   // first: they may be dark though the answer gets lost
             if (ask("/json/state", text) == null) return false;
             if (back || switches) lit = !back && !off;
             fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
@@ -979,8 +992,8 @@ final class Lights {
                 strip.glow(false, DIP * 100L);
                 SystemClock.sleep(DIP * 100L + 50L);
             }
+            dipped = true;   // first: they may be dark though the answer gets lost
             if (ask("/json/state", "{\"on\":false," + fade(soft ? 0 : DIP) + "}") == null) return false;
-            dipped = true;
             SystemClock.sleep(soft ? 50L : DIP * 100L + 50L);
         }
         if (!single) {

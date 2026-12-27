@@ -20,5 +20,8 @@ public class HouseActivityTest {
         assertEquals("http://192.0.2.7", HouseActivity.address("192.0.2.7", ""));
         assertEquals("http://nas/films", HouseActivity.address("nas/films", ""));
         assertEquals("http://nas:8080", HouseActivity.address("nas:8080", ""));
+        assertEquals("http://nas.lan", HouseActivity.address("nas.lan", ""));
+        assertEquals("http://fritz.box/films", HouseActivity.address("fritz.box/films", ""));
+        assertEquals("https://lan.example.org", HouseActivity.address("lan.example.org", ""));
     }
 }

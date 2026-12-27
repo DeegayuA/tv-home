@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One line of the page "Home screen settings": its name, and what is chosen. -->
+<!-- One line of the page "Home screen settings": its name, and what is chosen. A long choice (the name of a town, of an
+     app or of a holiday) becomes smaller before it is cut. For that Android needs a fixed height and "maxLines". -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/LightsRow">
     <TextView style="@style/LightsLabel" android:ellipsize="end" />
-    <TextView style="@style/LightsValue" android:ellipsize="end" android:paddingHorizontal="32dp" />
+    <TextView style="@style/LightsValue" android:layout_height="match_parent" android:ellipsize="end"
+        android:paddingHorizontal="32dp" android:singleLine="false" android:maxLines="1"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp" android:autoSizeMaxTextSize="20sp" />
 </LinearLayout>

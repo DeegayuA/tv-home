@@ -122,10 +122,14 @@ final class FilmColours {
     private void step() {
         main.removeCallbacks(step);
         Film film = this.film;
-        if (film == null || film.unreadable || !wanted || track == null || !track.playing) return;
+        if (film == null || film.unreadable || !wanted || track == null) return;
         long now = SystemClock.uptimeMillis();
         if (now < settled) {
             main.postAtTime(step, settled);
+            return;
+        }
+        if (!track.playing) {
+            still(film, track.positionMs());
             return;
         }
         long at = Math.max(0, track.positionMs() + EARLY_MS + Lights.early);
@@ -141,6 +145,21 @@ final class FilmColours {
         if (colours == null || shown != null && !TubeColours.differ(shown, colours)) return;
         shown = colours;
         lights.accept(colours);
+    }
+
+    /** A film that stands still shows one picture, and its colours are read once: after a pause, after a jump, and when
+     *  the page of the film comes back after standby. */
+    private void still(Film film, long at) {
+        worker.execute(() -> {
+            film.read(at);
+            int[] colours = at(film.scenes, at);
+            main.post(() -> {
+                if (colours == null || film != this.film || !wanted || track == null || track.playing
+                        || track.positionMs() != at) return;
+                shown = colours;
+                lights.accept(colours);
+            });
+        });
     }
 
     /** The file with this name, or null. Players leave the ending away. Not for the main thread. */

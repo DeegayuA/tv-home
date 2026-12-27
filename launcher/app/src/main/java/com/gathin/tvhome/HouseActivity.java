@@ -80,7 +80,8 @@ public class HouseActivity extends Activity {
         String server = slash < 0 ? text : text.substring(0, slash), path = slash < 0 ? "" : text.substring(slash);
         int colon = server.indexOf(':');
         String name = (colon < 0 ? server : server.substring(0, colon)).toLowerCase(Locale.ROOT);
-        boolean inside = !name.contains(".") || name.endsWith(".local") || name.matches("[\\d.]+");
+        boolean inside = !name.contains(".")
+                || name.matches("[\\d.]+|.*\\.(local|lan|home|internal|home\\.arpa)|(.*\\.)?fritz\\.box");
         return (inside ? "http://" : "https://") + server + (inside && colon < 0 ? port : "") + path;
     }
 
@@ -132,6 +133,16 @@ public class HouseActivity extends Activity {
             /** Back leaves the dashboard, and does not go to the login again. */
             @Override public void onPageFinished(WebView view, String url) {
                 if (entered || site == null && url.contains("/auth/")) return;
+                entered = true;
+                view.clearHistory();
+            }
+
+            /** The page can be seen: from here on its history counts, and it gets the white ground that every browser
+             *  gives. Many pages have black text and name no ground of their own. */
+            @Override public void onPageCommitVisible(WebView view, String url) {
+                if (site == null) return;
+                view.setBackgroundColor(Color.WHITE);
+                if (entered) return;
                 entered = true;
                 view.clearHistory();
             }
@@ -188,6 +199,10 @@ public class HouseActivity extends Activity {
                 }).obtainMessage());
                 return false;
             }
+        });
+        if (site != null) web.setDownloadListener((url, agent, disposition, type, length) -> {   // a file is no page
+            Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
+            if (!entered) finish();   // the address of the tile itself is one: nothing would ever show
         });
         all = new FrameLayout(this);
         all.addView(web);

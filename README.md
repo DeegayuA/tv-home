@@ -472,10 +472,10 @@ Most of them are described under [Every feature](#every-feature).
 - **In the player:** OK pauses and plays. Left and right jump 10 seconds, and further while you hold the key. Down leads to
   "Subtitles" and "Sound", where the film has them, and to "From the beginning". A film that you left goes on about five seconds
   before that place the next time. One that you left in its first minute or close to its end begins anew
-- **Subtitles:** send the srt file too, with the name of its film: `Film.srt` or `Film.en.srt` for `Film.mkv`. TV Home's own
-  player lists it under "Subtitles", and shows it by itself as long as you have chosen nothing there. After that the player
-  begins each film with the language that you chose last, or without subtitles after "Off". A film from a home server also has
-  subtitles when the server offers them as srt
+- **Subtitles:** send the srt file too, with the name of its film: `Film.srt` or `Film.en.srt` for `Film.mkv`. Save it as
+  UTF-8, or letters such as ä, é and ñ are shown wrongly. TV Home's own player lists it under "Subtitles", and shows it by
+  itself as long as you have chosen nothing there. After that the player begins each film with the language that you chose
+  last, or without subtitles after "Off". A film from a home server also has subtitles when the server offers them as srt
 - **Films from a NAS or a computer at home.** "Home servers" in "My films" finds the media servers in your home network that
   speak DLNA, and plays their films in TV Home's own player. It lists folders and films, no music and no photos, and of a
   very large folder only the first 2000 entries. Plex and Jellyfin show up only when their DLNA media server is on, and folders

@@ -14,11 +14,12 @@ final class WallpaperSize {
         return width > 0 && height > 0 && (long) width * height <= MAX_PIXELS;
     }
 
-    /** The largest power-of-two sample size that still covers the screen in both directions. */
+    /** The largest power-of-two sample size that still covers the screen in both directions. The next one for a picture that
+     *  would be refused at that size, as the upright photo of a phone: a little soft is better than none. */
     static int sampleSize(int width, int height, int screenW, int screenH) {
         int sample = 1;
         while (width / (sample * 2) >= screenW && height / (sample * 2) >= screenH) sample *= 2;
-        return sample;
+        return accepted(width / sample, height / sample) ? sample : sample * 2;
     }
 
     /**

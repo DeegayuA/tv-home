@@ -49,8 +49,9 @@ final class TileRefresh {
      * Whether a reload of the tiles has to put the focus on a tile again. A change of the apps must not take the
      * focus from a top button or from the Inputs list, so the focus goes back only on the way in to Home (animated),
      * or when the reload finds it on a tile or on its way to one. On its way: a request still waited for the grid to
-     * scroll to its tile. The reload calls that wait off and nobody else asks again, so right after a start of Home
-     * the focus stayed on a hidden button, with no tile lit.
+     * scroll to its tile, and would have taken the focus at the end of that scroll, from a button too. The reload
+     * calls that wait off and nobody else asks again, so right after a start of Home the focus stayed on a hidden
+     * button, with no tile lit.
      */
     static boolean refocusAfterReload(boolean libraryOpen, boolean animated, boolean gridHasFocus,
                                       boolean focusOnItsWay) {

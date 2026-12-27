@@ -1387,7 +1387,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
         if (restoreFocus) {
             // Keep a focused footer at the end even when the app count changes.
-            if (restoreLibrary) grid.post(this::focusLibrary);
+            if (restoreLibrary) grid.post(() -> {
+                focusLibrary();
+                // As in restoreFocus(): without this, a socket that is connected now would get no tile.
+                tilesReady = true;
+                openTelevision();
+                startPendingSettingsReorder();
+                showCardPrompt();
+            });
             else restoreFocus();
         } else {
             // A package change must not steal focus from a top button or the Inputs popup.
@@ -3262,8 +3269,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 || grid.isComputingLayout()) {
             return holder;
         }
-        // One line each time: the test on the virtual TV counts them, and the log of a TV shows that it happened.
-        android.util.Log.i("TvHome.Focus", "apps changed a moment ago: the tiles are laid out at once");
+        // The moment that could cost the focus: no tile has it yet. The test on the virtual TV counts these lines.
+        if (!grid.hasFocus()) android.util.Log.i("TvHome.Focus", "the tiles were built again a moment ago: they are laid out at once");
         grid.scrollBy(0, 0);   // a scroll by nothing: RecyclerView first does the layout that it owes, at once
         return grid.findViewHolderForAdapterPosition(position);
     }
@@ -4573,9 +4580,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (editing) addSettingsMenuRow(rows, popup, 0, R.string.tile_rename, () -> rename(pkg, adapter.labelAt(position)));
         boolean site = Sites.is(pkg);   // a website's tile is no app and no page of this app: it is changed and removed here
         if (site) addSettingsMenuRow(rows, popup, 0, R.string.site_change, () -> Sites.ask(this, pkg, changed -> reloadApps(false)));
+        String label = adapter.labelAt(position);
         if (appLibraryEnabled || editing || site) addSettingsMenuRow(rows, popup, 0, R.string.library_remove_shortcut, () -> {
-            if (site) Sites.remove(this, pkg);
-            else if (!LibraryApps.save(this, pkg, false)) {
+            if (site) {   // its address is gone with it, and nothing brings it back: asks first
+                new AlertDialog.Builder(this).setTitle(R.string.library_remove_shortcut).setMessage(label)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                            Sites.remove(this, pkg);
+                            reloadApps(false);
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+                return;
+            }
+            if (!LibraryApps.save(this, pkg, false)) {
                 Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
                 return;
             }

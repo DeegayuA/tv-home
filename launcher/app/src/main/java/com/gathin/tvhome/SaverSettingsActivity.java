@@ -148,8 +148,16 @@ public final class SaverSettingsActivity extends RowsActivity {
         return next;
     }
 
+    /** later() before this page set the start to "never"; 0: it did not. */
+    private int before;
+
     /** Both of the TV's times. Its sleep is counted from the last press too, so it moves along with the start. */
     private void times(int start, int later) {
+        boolean never = starts() == Integer.MAX_VALUE;
+        int sleep = Settings.Secure.getInt(getContentResolver(), SLEEP, -1);
+        if (!never && start == Integer.MAX_VALUE) before = later;
+        // Back from "never": the TV has kept its sleep, and later() cannot say how long after the start that was.
+        if (never && start != Integer.MAX_VALUE && sleep > 0) later = before > 0 ? before : Math.max(LATER[0], sleep / 60_000 - start);
         try {
             Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, millis(start));
             if (secure) {   // without a screen saver the TV's sleep stays as it is

@@ -18,6 +18,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.accessibility.CaptioningManager;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -272,9 +273,11 @@ public class FilmActivity extends Activity implements Player.Listener {
         player = null;
         words.setCues(null);
 
-        long place = goOn(at, length);
-        if (place > 0) places.edit().putLong(key, place).apply();
-        else places.edit().remove(key).apply();
+        if (chosen) {   // else nothing of the film has come yet, and its place stays as it was
+            long place = goOn(at, length);
+            if (place > 0) places.edit().putLong(key, place).apply();
+            else places.edit().remove(key).apply();
+        }
         if (film != null && FilmRules.folder().equals(film.getParentFile())) {   // the films of other apps have no rule
             double share = length > 0 ? (double) watched / length : 0;
             long now = System.currentTimeMillis();
@@ -373,7 +376,10 @@ public class FilmActivity extends Activity implements Player.Listener {
     public void onPlaybackStateChanged(int state) {
         if (state == Player.STATE_ENDED) finish();
         else if (state == Player.STATE_READY && player.getCurrentTracks().isEmpty()) cannot();   // it knows nothing in this file
-        else tick();   // now it may know its length
+        else {
+            tick();   // now it may know its length
+            tell();   // and the lights with it: of a film that stands still when its page opens they hear nothing else
+        }
     }
 
     @Override
@@ -401,7 +407,13 @@ public class FilmActivity extends Activity implements Player.Listener {
                 || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED;
         if (sound && !plain) plainSound();
         else if (!bare && missing(error, getIntent().getStringExtra(SUBTITLES))) withoutSubtitles();
-        else cannot();
+        else if (film == null && (error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)) {
+            // The server is gone, and not the film: another player would not get it either.
+            Toast.makeText(this, R.string.servers_failed, Toast.LENGTH_LONG).show();
+            close();
+            finish();
+        } else cannot();
     }
 
     /** The film goes by the clock of its sound. Whether that is right shows after some seconds without a jump or a pause. */
