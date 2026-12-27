@@ -556,6 +556,8 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 
+- [ ] **Next: a camera that looks at the screen.** The real colours of every app, of normal TV and of consoles, with a USB camera at
+  the TV or a camera in your Wi-Fi
 - [ ] Real colours of a console, through [HyperHDR](https://github.com/awawa-dev/HyperHDR) with a capture card
 - [ ] Finer steps of light in dark scenes, and better colours for films in HDR
 - [ ] Tests on TVs from other makers
