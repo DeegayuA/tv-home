@@ -86,8 +86,8 @@ wave, and after 15 minutes at most it goes dark by itself.
 
 ### Hardly a delay beside a 4K HDR video
 
-An app cannot see the picture of YouTube's own app. So TV Home takes the colours of each scene from the small preview
-pictures of the video, and the light glides from one to the next.
+An app cannot see the picture of YouTube's own app ([why?](#questions)). So TV Home takes the colours of each scene from the
+small preview pictures of the video, and the light glides from one to the next.
 
 <img src="docs/lights.webp" width="880" alt="A TV on a wall shows a turning wheel of colours. The light on the wall around it has the same colours at every edge and turns with it.">
 
@@ -263,6 +263,21 @@ been tried on one TV from TCL.
 
 On the home screen, yes: you see TV Home instead. Nobody pays this project for the trailers and suggestions on it. Some of them come
 from your apps, when you allow it, and those apps choose them. In other apps, no: YouTube and the others show what they always show.
+
+</details>
+<details>
+<summary>Why do the lights see the real picture of the screen saver, but not that of YouTube's own app?</summary>
+<br>
+
+The screen saver is a part of TV Home, and so is the player that opens when you hold Info. An app may look at its own window, so
+the lights get the real picture there. YouTube's app hands its video to the chip of the TV, which puts it on the screen past
+Android. That is how you get 4K and HDR. But in every copy of the screen the video is black.
+
+Measured on the TCL C645 with the same video in both players, where 0 is black and 255 is white: a copy of the screen had an
+average brightness of 73 in TV Home's player and of 6 in YouTube's app. A screen recording was black there too. The TV has tools that
+can read the video, and keeps them for the apps of its maker. So no app from a store can see it on this TV.
+
+For the exact colours, hold Info on the video, or choose "By itself" at "Exact colours in YouTube" on the page "Lights".
 
 </details>
 <details>
