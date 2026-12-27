@@ -620,6 +620,12 @@ final class Strip {
         return out;
     }
 
+    /** The address in what somebody typed, also when that is a whole link; or null. */
+    static String host(String typed) {
+        String host = typed.trim().replaceFirst("^[A-Za-z]+://", "").replaceFirst("[/:?#].*", "");
+        return host.isEmpty() ? null : host;
+    }
+
     /** "12,80,170,240", or null. */
     static int[] corners(String text) {
         try {

@@ -2,6 +2,13 @@
 <!-- "Set up the LEDs" (StripActivity). -->
 <resources>
     <string name="strip_title">Set up the LEDs</string>
+    <!-- Below "No lights found. Check that they have power and use the same Wi-Fi as the TV.", and it stays during the next search. -->
+    <string name="strip_type">Are they on, and still not found? Press OK and type their address.</string>
+    <!-- In its place when somebody has typed the address %1$s. -->
+    <string name="strip_typed">No lights answer at %1$s. OK changes the address.</string>
+    <string name="strip_ask">Address of the lights</string>
+    <string name="strip_ask_about">The WLED app shows it with the name of the lights, and your router in its list of devices.</string>
+    <string name="strip_hint">192.0.2.6</string>
     <!-- %1$d is the number of LEDs. -->
     <string name="strip_count">%1$d LEDs. Is the green light on the first one and the red light on the last one?</string>
     <string name="strip_count_about">No red light? Hold Left until it appears at the end of the strip. Dark LEDs after it? Press Right. OK when it is right.</string>

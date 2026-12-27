@@ -624,25 +624,32 @@ final class Lights {
         }
     }
 
-    /** Every controller in the network; the one that is in use too when it does not say its name. Up to 20 seconds. */
-    void find(Consumer<List<Strip.Box>> done) {
+    /** Every controller in the network, and first the one that is in use when the search does not find it. Up to 20 seconds.
+     *  @param typed only the one at this address, for a network in which the search finds nothing; or null */
+    void find(String typed, Consumer<List<Strip.Box>> done) {
         network.execute(() -> {
             List<Strip.Box> boxes = new ArrayList<>();
-            for (NsdServiceInfo one : scan(null, true)) {
-                Strip.Box box = box(one.getServiceName(), one.getHost().getHostAddress());
+            if (typed == null) for (NsdServiceInfo found : scan(null, true)) {
+                Strip.Box box = box(found.getServiceName(), found.getHost().getHostAddress());
                 if (box != null) boxes.add(box);
             }
-            Strip.Box known = boxes.isEmpty() && known() ? box(settings.getString(NAME_KEY, ""), settings.getString(ADDRESS_KEY, null)) : null;
-            if (known != null) boxes.add(known);
+            String name = settings.getString(NAME_KEY, ""), address = typed != null ? typed : settings.getString(ADDRESS_KEY, null);
+            if (boxes.stream().noneMatch(one -> one.address.equals(address) || one.service.equals(name))) {
+                Strip.Box box = box(typed != null ? null : name, address);
+                if (box != null) boxes.add(0, box);
+            }
             main.post(() -> done.accept(boxes));
         });
     }
 
+    /** @param service the name under which the search has found it; null: somebody has typed the address, and what it calls
+     *                 itself for good takes the place of the name */
     private Strip.Box box(String service, String address) {
         String info = ask(address, "/json/info", null);
         try {
             JSONObject answer = info == null ? null : new JSONObject(info);
-            return answer == null ? null : new Strip.Box(service, answer.getString("name"), address, answer.getJSONObject("leds").getInt("count"));
+            return answer == null ? null : new Strip.Box(service != null ? service : answer.optString("mac", address),
+                    answer.getString("name"), address, answer.getJSONObject("leds").getInt("count"));
         } catch (JSONException otherDevice) {
             return null;
         }
@@ -665,7 +672,8 @@ final class Lights {
         network.execute(() -> {
             Strip.Box first = boxes.get(0);
             String before = settings.getString(BEFORE_KEY, null);
-            boolean same = first.service.equals(settings.getString(NAME_KEY, ""));
+            // The search may find one whose address was typed, and the other way round.
+            boolean same = first.service.equals(settings.getString(NAME_KEY, "")) || first.address.equals(settings.getString(ADDRESS_KEY, null));
             SharedPreferences.Editor edit = settings.edit();
             if (!same) {
                 if (laid != null) leave(before, ask("/json/cfg", null));

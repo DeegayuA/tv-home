@@ -1,5 +1,5 @@
-# The walk through the settings and over Home, on the virtual TV. try.sh reads this file near its end, for the app
-# com.gathin.tvhome only, and it uses the helpers of try.sh: tv, key, shot, fail, front, ms, page, go_home.
+# The walk through the settings and over Home, on the virtual TV. A part of try.sh, and it uses its helpers: tv, key, shot, fail,
+# front, ms, page, go_home, helper_back.
 #
 # PART ONE goes down the pages Lights, Settings and Screen saver. On every row it presses OK and writes one line into
 # shots/walk.txt: page | row | value before | value after | what happened. A new value is put back with Left; a page or
@@ -252,6 +252,5 @@ servers() {
 }
 servers
 
-for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done   # each look switched the helper off for a moment
-go_home   # the first tile again, as try.sh expects for what comes next
+helper_back   # each look switched the helper off for a moment
 echo "--- walk.txt"; cat "$out/walk.txt"; echo "--- end of walk.txt"

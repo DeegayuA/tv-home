@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -8,15 +9,18 @@ import android.graphics.Paint;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * "Set up the LEDs": finds the lights, and asks for every corner of the TV which LED sits there. One LED shines, the
@@ -48,8 +52,11 @@ public final class StripActivity extends Activity {
     private SharedPreferences settings;
     private List<Strip.Box> boxes = Collections.emptyList();
     private int step = SEARCH, count, wanted, at, chosen;
-    /** lit: the LEDs show the set-up. busy: the controller learns another number of LEDs. */
+    /** lit: the LEDs show the set-up. busy: the app talks to the controller, and no button counts. */
     private boolean visible, lit, busy;
+    /** The address of the lights that somebody has typed, or null, and the box that asks for it while it is open. */
+    private String typed;
+    private AlertDialog box;
     private TextView found, says, about;
     private Tv tv;
 
@@ -71,6 +78,7 @@ public final class StripActivity extends Activity {
         visible = true;
         lit = busy = false;
         step = SEARCH;
+        about.setText("");
         search();
     }
 
@@ -84,16 +92,18 @@ public final class StripActivity extends Activity {
 
     private void search() {
         says.setText(R.string.lightspage_searching);
-        about.setText("");
         tv.show(SEARCH);
-        lights.find(all -> {
-            if (!visible) return;
+        String asked = typed;
+        lights.find(asked, all -> {
+            // The box searches anew when it closes, and then only the answer to that counts.
+            if (!visible || box != null || step != SEARCH || busy || !Objects.equals(asked, typed)) return;
             handler.removeCallbacks(search);
-            all.removeIf(box -> box.count < 4);
+            all.removeIf(one -> one.count < 4);
             boxes = all;
             chosen = 0;
             if (all.isEmpty()) {
                 says.setText(R.string.lightspage_none);
+                about.setText(typed == null ? getString(R.string.strip_type) : getString(R.string.strip_typed, typed));
                 handler.postDelayed(search, SEARCH_AGAIN_MS);
             } else if (all.size() == 1) {
                 use();
@@ -101,6 +111,33 @@ public final class StripActivity extends Activity {
                 step = CHOOSE;
                 choose();
             }
+        });
+    }
+
+    /** The search does not reach the lights in every network: here somebody types their address. */
+    private void ask() {
+        handler.removeCallbacks(search);   // the answer from the address would have to wait for it
+        EditText address = new EditText(this);
+        address.setSingleLine();
+        address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint(R.string.strip_hint);
+        address.setText(typed);
+        box = new AlertDialog.Builder(this)
+                .setTitle(R.string.strip_ask)
+                .setMessage(R.string.strip_ask_about)
+                .setView(address)
+                .setPositiveButton(android.R.string.ok, (dialog, button) -> typed = Strip.host(address.getText().toString()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener(dialog -> {
+                    box = null;
+                    if (!visible || step != SEARCH) return;
+                    about.setText("");
+                    search();
+                })
+                .show();
+        address.setOnEditorActionListener((v, action, event) -> {   // a real key comes twice: down and up
+            if (event == null || event.getAction() == KeyEvent.ACTION_DOWN) box.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
         });
     }
 
@@ -123,9 +160,10 @@ public final class StripActivity extends Activity {
         List<Strip.Box> used = new ArrayList<>(boxes);
         if (chosen < boxes.size()) used = Collections.singletonList(boxes.get(chosen));
         else used.sort((a, b) -> b.count - a.count);
-        step = SEARCH;   // no button counts until the lights are ready
+        busy = true;
         String name = name(used.get(0));
         lights.choose(used, () -> {
+            busy = false;
             if (!visible) return;
             found.setText(name);
             count = wanted = lights.count();
@@ -198,9 +236,11 @@ public final class StripActivity extends Activity {
             }
             return true;
         }
-        if (step == SEARCH || by == 0 && !ok) return super.dispatchKeyEvent(event);
+        if (!ok && (step == SEARCH || by == 0)) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN || busy) return true;
-        if (step == CHOOSE) {
+        if (step == SEARCH) {
+            if (event.getRepeatCount() == 0 && box == null) ask();
+        } else if (step == CHOOSE) {
             if (event.getRepeatCount() > 0) return true;
             if (ok) {
                 use();

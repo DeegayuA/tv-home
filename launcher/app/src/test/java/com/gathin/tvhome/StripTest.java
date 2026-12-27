@@ -37,6 +37,15 @@ public class StripTest {
         assertArrayEquals(new int[]{1, 2, 3, 4}, Strip.corners("1,2,3,4"));
     }
 
+    @Test public void theAddressThatSomebodyTypes() {
+        for (String typed : new String[]{"192.0.2.6", " 192.0.2.6 ", "http://192.0.2.6/", "HTTP://192.0.2.6:80/settings?x", "192.0.2.6/"}) {
+            assertEquals(typed, "192.0.2.6", Strip.host(typed));
+        }
+        assertEquals("wled-tv.local", Strip.host("wled-tv.local"));
+        assertNull(Strip.host(" "));
+        assertNull(Strip.host("http://"));
+    }
+
     @Test public void everyLedGetsItsEdge() {
         int[] pixels = new int[48 * 27];   // left half red, right half blue
         for (int i = 0; i < pixels.length; i++) pixels[i] = i % 48 < 24 ? 0xFFFF0000 : 0xFF0000FF;

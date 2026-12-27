@@ -252,7 +252,8 @@ bash install.sh ADDRESS
 always [go back](INSTALL.md#go-back).
 
 **For the light** you also need a strip whose LEDs each have their own colour, and a WLED controller that already works in the same
-network. The TV finds it, helps you to count the LEDs, and learns the four corners.
+network. The TV finds it, helps you to count the LEDs, and learns the four corners. From version 1.1.2 on you can type its address
+when the search finds nothing.
 
 **Dark by day?** At first the lights shine only from 17:30 to 6:30. "Only after dark" on the page Lights, under "More settings",
 changes that. Lights that you switch on by hand shine by day too, until the TV goes to sleep: press <kbd>Info</kbd> twice.
