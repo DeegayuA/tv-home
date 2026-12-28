@@ -1212,6 +1212,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Intent app = input == null ? liveTvIntent() : null;
         if (input != null) openInput(input);
         else if (app != null) open(app);
+        else Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -3987,13 +3988,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return true;
     }
 
-    /** The Live TV app's launch intent: its leanback entry point, or the configured action if it has none. */
+    /** The Live TV app's launch intent: its leanback entry point, or if it has none the configured action, its entry point
+     *  for phones, or its channels. */
     private Intent liveTvIntent() {
         if (liveTvPkg.isEmpty()) return null;
         Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(liveTvPkg);
-        if (i != null || liveTvAction.isEmpty()) return i;
-        Intent byAction = new Intent(liveTvAction).setPackage(liveTvPkg);
-        return getPackageManager().resolveActivity(byAction, 0) != null ? byAction : null;
+        if (i == null && !liveTvAction.isEmpty()) i = ofLiveTv(new Intent(liveTvAction));
+        if (i == null) i = getPackageManager().getLaunchIntentForPackage(liveTvPkg);
+        return i != null ? i : ofLiveTv(new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(TvContract.Channels.CONTENT_URI, TvContract.Channels.CONTENT_TYPE));
+    }
+
+    /** The same for the Live TV app alone, or null when that app does not take it. */
+    private Intent ofLiveTv(Intent i) {
+        return getPackageManager().resolveActivity(i.setPackage(liveTvPkg), 0) != null ? i : null;
     }
 
     /** The TV's own source-selection panel, for TVs that have no TvInputManager (TCL Android TV 9): a

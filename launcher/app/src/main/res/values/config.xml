@@ -57,7 +57,8 @@
         <item>io.github.abhishekkaisar.glassos</item>
     </string-array>
 
-    <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
+    <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. A TV that does not have this one: the app that
+         came with it and opens its sockets and channels (Config.inThisTv). Leave empty to omit. -->
     <string name="live_tv_package" translatable="false">com.tcl.tv</string>
 
     <!-- Open the Live TV app above the first time Home comes up after the TV is switched on, for sets that are
@@ -298,7 +299,8 @@
     <!-- Package of the stock launcher, for TVs whose firmware turns it back on after it was disabled. XGIMI's
          com.xgimi.xrmservice does, on every one of its remote keys, power included (docs/TROUBLESHOOTING.md).
          Whenever that launcher's home screen comes up anyway, HomeKeyService (HOME_KEY_SERVICE=1) sends the TV
-         straight back here. A theme's config.json can set it too. Leave empty to omit. -->
+         straight back here. A theme's config.json can set it too. A TV that does not have this one: the home that came with
+         it (Config.inThisTv). Leave empty to omit. -->
     <string name="stock_home_redirect" translatable="false">com.google.android.apps.tv.launcherx</string>
 
     <!-- For TVs whose firmware opens the Live TV app (live_tv_package) by itself at every power-on, with no setting

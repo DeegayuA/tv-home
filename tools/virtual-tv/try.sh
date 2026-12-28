@@ -80,9 +80,10 @@ focused() { tv dumpsys activity $app/${own}MainActivity | grep -cE ' [A-Z.]F[A-Z
 
 adb install -r app-release.apk || fail "the app cannot be installed"
 adb logcat -c
-# As on the real TV: Google's home stays switched on, and the helper brings this home up instead of it.
-echo '{"stock_home_redirect": "com.google.android.tvlauncher"}' | timeout 60 adb shell content write --uri content://$app.theme/config.json
-echo "its settings: $(tv content read --uri content://$app.theme/config.json)"
+# As on the real TV: Google's home stays switched on, and the helper brings this home up instead of it. It is not the home
+# that the app knows by name, so the app has to find out by itself what this TV came with.
+echo "the home of this TV: $(tv cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr '\n' ' ')"
+echo "its app for channels: $(tv cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel | tr '\n' ' ')"
 tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService
 tv settings put secure accessibility_enabled 1
 helper_back

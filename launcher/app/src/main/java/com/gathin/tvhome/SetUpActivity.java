@@ -130,8 +130,9 @@ public final class SetUpActivity extends Activity {
     private TextView hintView;
     private ProgressBar ring;
     private int growMs;
-    /** This app is the home of the TV; its helper for the Home button is on. */
-    private boolean home, helper;
+    /** This app is the home of the TV; its helper for the Home button is on; the TV's own home goes before any other, whatever
+     *  somebody chooses (Google TV). */
+    private boolean home, helper, outranks;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -143,9 +144,10 @@ public final class SetUpActivity extends Activity {
         growMs = !config.animations ? 0 : config.reducedMotion ? Motion.REDUCED_MS : 160;
 
         String app = getString(R.string.app_name), ask = getString(R.string.set_up_ask_how);
-        // Where the TV keeps its own home, the helper sends the Home button here. It also tells the lights what is on.
+        // Where the TV keeps its own home, the helper sends the Home button here. On all others this one shall be chosen: then
+        // the TV's own does not come up first. The helper also tells the lights what is on.
         new Step(R.id.setUpHome, getString(R.string.set_up_home_how, app), "",
-                () -> helper && !home ? R.string.set_up_not_needed : stateOf(home), this::openHome);
+                () -> helper && outranks ? R.string.set_up_not_needed : stateOf(home), this::openHome);
         new Step(R.id.setUpButton, getString(R.string.set_up_button_how, getString(R.string.home_key_name)), lookFor(R.string.set_up_accessibility),
                 () -> home && !helper && !Lights.of(this).on() ? R.string.set_up_not_needed : stateOf(helper),
                 step -> agreed(step, R.string.set_up_button_consent, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -170,7 +172,7 @@ public final class SetUpActivity extends Activity {
     protected void onResume() {
         super.onResume();
         findViewById(android.R.id.content).setAlpha(1f);
-        home = isHome();
+        readHome();
         helper = helperOn();
         int ready = 0, at = 0;
         for (Step step : steps) {
@@ -203,10 +205,12 @@ public final class SetUpActivity extends Activity {
         return done ? R.string.set_up_done : R.string.set_up_open;
     }
 
-    private boolean isHome() {
-        ResolveInfo home = getPackageManager().resolveActivity(
+    private void readHome() {
+        ResolveInfo now = getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
-        return home != null && getPackageName().equals(home.activityInfo.packageName);
+        String app = now == null ? "" : now.activityInfo.packageName;
+        home = getPackageName().equals(app);
+        outranks = !home && now != null && (now.priority > 0 || getString(R.string.stock_home_redirect).equals(app));
     }
 
     /** The owner has chosen this home and the TV opens its own all the same: Google TV gives its own a higher rank. */

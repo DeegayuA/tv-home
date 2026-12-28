@@ -76,13 +76,15 @@ public class LofiVideoTest {
     }
 
     @Test public void aSlowInternetGetsASmallerVideoAndLaterAnotherTry() {
-        int best = LofiVideo.best(0);
+        int best = LofiVideo.best(0, false);
         assertEquals(2, LofiVideo.size(1, 1, false, best));
         assertEquals("480p is the least", 5, LofiVideo.size(5, 1, false, best));
         assertEquals(4, LofiVideo.size(5, 0, true, best));
         assertEquals("4K is the most", 1, LofiVideo.size(1, -1, true, best));
-        assertEquals("unless somebody wants 8K", 0, LofiVideo.size(1, -1, false, LofiVideo.best(4320)));
-        assertEquals("or less", 3, LofiVideo.size(1, -1, true, LofiVideo.best(1080)));
+        assertEquals("unless somebody wants 8K", 0, LofiVideo.size(1, -1, false, LofiVideo.best(4320, false)));
+        assertEquals("or less", 3, LofiVideo.size(1, -1, true, LofiVideo.best(1080, false)));
+        assertEquals("a TV with 1 GB of memory", 3, LofiVideo.size(3, -1, true, LofiVideo.best(0, true)));
+        assertEquals("unless somebody wants 4K there", 1, LofiVideo.best(2160, true));
     }
 
     @Test public void theChoiceEndsWithTheScreen() {

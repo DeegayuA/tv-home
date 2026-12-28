@@ -74,7 +74,10 @@ This home was made on a TCL TV with Google TV and has only been tried there. On 
   play opens in VLC, if you install it, or in another player on the TV. On this TCL that can be the TV's own film player,
   which does not exist elsewhere.
 - **Apps:** a tile for an app that is not on your TV is left out, and another app takes its place.
-- **After a restart** the TV's own home may show first. Press Home once.
+- **After a restart** the TV's own home may show first. Press Home once. Where the TV lets you choose this home in the step
+  "Home screen", it comes up by itself.
+- **A TV with 1 GB of memory:** the videos of the screen saver come in Full HD at most, unless you choose more under
+  Settings, Screen saver, "Quality".
 - **The lights** need a WLED controller in the same network as the TV, set up and working. Other lights, such as Philips
   Hue, do not work. Without a controller, leave that step out; nothing else needs it. "Moves with the sound" needs a
   controller with a microphone.

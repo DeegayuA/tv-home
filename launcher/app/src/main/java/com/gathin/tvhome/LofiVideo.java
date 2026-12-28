@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -104,12 +105,16 @@ final class LofiVideo extends FrameLayout {
     private static final String[] SIZES = {"4", "2", "1.34", "1", "0.67", "0.45"};
     /** Which of them is 1080p. An app's window has no more pixels on a TV, and what moves fast needs the decoder's time. */
     private static final int FULL_HD = 3;
-    /** Chosen on the page of the screen saver. The best size, in LINES, or 0: up to 4K, by the speed of the internet; films
+    /** Chosen on the page of the screen saver. The best size, in LINES, or 0: up to what the TV has the memory for (SMALL_TV,
+     *  4K on the others), by the speed of the internet; films
      *  in HDR too; the data saver (0: off, 1: the smallest size, 2: and only for a while, see LofiDream); and after how many
      *  minutes another video comes, 0: at its end. */
     static final String BEST_KEY = "saver_best", HDR_KEY = "saver_hdr", DATA_KEY = "saver_data", CHANGE_KEY = "saver_change";
     static final int[] CHANGE = {30, 10, 60, 0};
     private static final long SLOW_MS = 5_000L;
+    /** A TV with less memory than this, in bytes, has 1 GB: a page that plays 4K is too much for it. */
+    private static final long SMALL_TV = 1_500_000_000L;
+    private final boolean small;
     private static final int TIMEOUT_MS = 5_000;
 
     private final Window window;
@@ -173,6 +178,9 @@ final class LofiVideo extends FrameLayout {
         this.playing = playing;
         this.failed = failed;
         settings = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        ctx.getSystemService(ActivityManager.class).getMemoryInfo(memory);
+        small = memory.totalMem < SMALL_TV;
         audio = ctx.getSystemService(AudioManager.class);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(music())
                 .setOnAudioFocusChangeListener(change -> loud(change == AudioManager.AUDIOFOCUS_GAIN)).build();
@@ -321,7 +329,7 @@ final class LofiVideo extends FrameLayout {
     /** The size of the player, for this internet. @param by 1: a smaller one, -1: a larger one, 0: the one that is right */
     private String size(int by) {
         long today = LocalDate.now().toEpochDay();
-        int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today), best(settings.getInt(BEST_KEY, 0)));
+        int now = size(settings.getInt(SIZE_KEY, 0), by, today != settings.getLong(SIZE_DAY_KEY, today), best(settings.getInt(BEST_KEY, 0), small));
         settings.edit().putInt(SIZE_KEY, now).putLong(SIZE_DAY_KEY, today).apply();
         String size = SIZES[watcher != null ? Math.max(FULL_HD, now) : settings.getInt(DATA_KEY, 0) > 0 ? SIZES.length - 1 : now];
         if (ready) say("size " + size);
@@ -332,10 +340,10 @@ final class LofiVideo extends FrameLayout {
         return Math.max(best, Math.min(SIZES.length - 1, before + by - (anotherDay ? 1 : 0)));
     }
 
-    /** The place in SIZES of the best one that somebody allows. 8K only for those who ask for it. */
-    static int best(int lines) {
+    /** The place in SIZES of the best one that somebody allows. 8K only for those who ask for it, and so is 4K on a small TV. */
+    static int best(int lines, boolean small) {
         for (int i = 0; i < LINES.length; i++) if (LINES[i] == lines) return i;
-        return 1;
+        return small ? FULL_HD : 1;
     }
 
     /** What there is to choose on a screen with so many lines: 0, by itself, and then from the best to the smallest. */
