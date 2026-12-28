@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -470,22 +471,48 @@ final class Config {
      * task: the one Android opens now, else the first. An empty name leaves the task out on purpose.
      */
     private static String inThisTv(Context ctx, String named, Intent task) {
-        if (named.isEmpty()) return named;
-        PackageManager pm = ctx.getPackageManager();
+        if (named.isEmpty() || installed(ctx, named)) return named;
+        List<String> apps = ownApps(ctx, task);
+        // Among all apps: asked for the TV's own alone, Android 8 to 10 forget what somebody has chosen for good. The
+        // answer can also be this app, or Android's question "which one?".
+        ResolveInfo now = ctx.getPackageManager().resolveActivity(task, PackageManager.MATCH_DEFAULT_ONLY);
+        if (now != null && apps.contains(now.activityInfo.packageName)) return now.activityInfo.packageName;
+        return apps.isEmpty() ? named : apps.get(0);
+    }
+
+    /** The apps that came with this TV and do this. Not a file manager: it takes whatever there is, and ES File Explorer
+     *  came up for HDMI 1 because it says that it shows channels (RCA, base project #805). */
+    static List<String> ownApps(Context ctx, Intent task) {
+        List<String> apps = takers(ctx, task);
+        if (task.getType() != null) apps.removeAll(takers(ctx, new Intent(task).setDataAndType(task.getData(), "any/thing")));
+        apps.removeAll(Arrays.asList(ctx.getPackageName(), "com.estrongs.android.pop"));
+        return apps;
+    }
+
+    private static List<String> takers(Context ctx, Intent task) {
+        // Android's stand-in for a home that is missing has a rank below zero.
+        return ctx.getPackageManager().queryIntentActivities(task, PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY)
+                .stream().filter(app -> app.priority >= 0).map(app -> app.activityInfo.packageName).collect(Collectors.toList());
+    }
+
+    private static boolean installed(Context ctx, String app) {
         try {
-            pm.getApplicationInfo(named, 0);
-            return named;
-        } catch (PackageManager.NameNotFoundException anotherMaker) {
-            // Android's stand-in for a home that is missing has a rank below zero.
-            List<String> apps = pm.queryIntentActivities(task, PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY)
-                    .stream().filter(app -> app.priority >= 0)
-                    .map(app -> app.activityInfo.packageName).filter(app -> !app.equals(ctx.getPackageName())).collect(Collectors.toList());
-            // Among all apps: asked for the TV's own alone, Android 8 to 10 forget what somebody has chosen for good. The
-            // answer can also be this app, or Android's question "which one?".
-            ResolveInfo now = pm.resolveActivity(task, PackageManager.MATCH_DEFAULT_ONLY);
-            if (now != null && apps.contains(now.activityInfo.packageName)) return now.activityInfo.packageName;
-            return apps.isEmpty() ? named : apps.get(0);
+            ctx.getPackageManager().getApplicationInfo(app, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException no) {
+            return false;
         }
+    }
+
+    /** The first list of sources in source_panels that this TV has, as it is written there, or "". */
+    private static String knownPanel(Context ctx) {
+        for (String panel : ctx.getResources().getStringArray(R.array.source_panels)) {
+            try {
+                if (ctx.getPackageManager().getActivityInfo(ComponentName.unflattenFromString(panel.split("=")[0]), 0).exported) return panel;
+            } catch (PackageManager.NameNotFoundException anotherBoard) {   // the next one
+            }
+        }
+        return "";
     }
 
     static Config load(Context ctx) {
@@ -769,8 +796,13 @@ final class Config {
             if (chosen.size() > 1 && rotationMinutes == 0) rotationMinutes = WallpaperRotation.ALL_MINUTES;   // no theme says how often
         }
         // A theme that names the TV's own panel of sources has said all there is about them.
-        if (panelService.isEmpty()) liveTv = inThisTv(ctx, liveTv, new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(TvContract.buildChannelUriForPassthroughInput("any"), TvContract.Channels.CONTENT_ITEM_TYPE));
+        if (panelService.isEmpty()) {
+            String[] panel = (installed(ctx, liveTv) ? "" : knownPanel(ctx)).split("=", 2);
+            panelService = panel[0];
+            if (panel.length > 1) panelAction = panel[1];
+            liveTv = panelService.isEmpty() ? inThisTv(ctx, liveTv, new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(TvContract.buildChannelUriForPassthroughInput("any"), TvContract.Channels.CONTENT_ITEM_TYPE)) : "";
+        }
         stockHomeRedirect = inThisTv(ctx, stockHomeRedirect, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
         // A festive skin comes only from a theme; config.xml has no festival. seasonal_skin names one the same way
         // but launchers before it ignore the key, so a theme can carry it without older ones showing the diya skin.

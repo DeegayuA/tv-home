@@ -157,6 +157,7 @@ jobs:
           - { artifact: tv-home, id: com.gathin.tvhome, part: walk }
           - { artifact: tv-home, id: com.gathin.tvhome, part: lights }
           - { artifact: tv-home, id: com.gathin.tvhome, part: starts }
+          - { artifact: tv-home, id: com.gathin.tvhome, part: maker }
           - { artifact: tv-home-play, id: io.github.deegayua.tvhome, part: home }
           - { artifact: tv-home-play, id: io.github.deegayua.tvhome, part: starts }
     env:

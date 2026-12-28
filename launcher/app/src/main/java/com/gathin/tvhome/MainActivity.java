@@ -150,6 +150,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String sourcePanelService;
     private String sourcePanelAction;
     private String sourcePanelExtra;
+    /** The app that is the TV's own home (Config.stockHomeRedirect). */
+    private String stockHomePkg;
     private boolean coocaaSources;
 
     private AppAdapter adapter;
@@ -585,6 +587,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sourcePanelService = cfg.sourcePanelService;
         sourcePanelAction = cfg.sourcePanelAction;
         sourcePanelExtra = cfg.sourcePanelExtra;
+        stockHomePkg = cfg.stockHomeRedirect;
         coocaaSources = cfg.coocaaSources;
 
         root = findViewById(R.id.root);
@@ -1638,6 +1641,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return false;
     }
 
+    /** Menu opens the little menu of the gear. Source opens the list of the round button, on a TV of another maker: some
+     *  leave this button to the home screen (CVTE boards). A TV with Google's home answers it by itself. */
+    private boolean menuOrSource(KeyEvent event) {
+        boolean menu = event.getKeyCode() == KeyEvent.KEYCODE_MENU;
+        if (!menu && (event.getKeyCode() != KeyEvent.KEYCODE_TV_INPUT || stockHome() == null)) return false;
+        if (RemoteKeys.menuReleased(event.getAction(), event.getFlags())) {
+            if (menu) showSettingsMenu();
+            else showInputs();
+        }
+        return true;
+    }
+
     // ---- reorder ---------------------------------------------------------------------------------
 
     /** Blue the glass turns while reorder mode is on. */
@@ -1674,6 +1689,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (editing && !reordering && editKey(event)) return true;
+        if (!editing && !reordering && openPopup == null && cardPrompt == null && menuOrSource(event)) return true;
         if (!reordering) return super.dispatchKeyEvent(event);
         if (dockEditing) return dispatchDockEdit(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
@@ -3928,9 +3944,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnInputs.setVisibility(View.GONE);
             return;
         }
-        boolean any = liveTvIntent() != null || !sourcePanelService.isEmpty()
-                || (coocaaSources && !CoocaaSources.list(this).isEmpty());
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        boolean any = liveTvIntent() != null || !sourcePanelService.isEmpty() || tim != null && stockHome() != null
+                || (coocaaSources && !CoocaaSources.list(this).isEmpty());
         if (!any && tim != null) {
             for (TvInputInfo info : tim.getTvInputList()) {
                 // Inputs hidden in Settings > Inputs are left out of the menu, so they don't count here either.
@@ -4005,9 +4021,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** The TV's own source-selection panel, for TVs that have no TvInputManager (TCL Android TV 9): a
-     *  service, or an activity on sets whose panel is a dialog (BYINTEK U4's QuickSourceActivity). */
+     *  service, or an activity on sets whose panel is a dialog (BYINTEK U4's QuickSourceActivity). Where nobody knows
+     *  its name, or it does not open: the TV's own home, which has the sockets too. */
     private void openSourcePanel() {
-        openSourcePanel(this, sourcePanelService, sourcePanelAction, sourcePanelExtra);
+        HomeKeyService.visiting = stockHome() != null;
+        if (sourcePanelService.isEmpty()
+                || !openSourcePanel(this, sourcePanelService, sourcePanelAction, sourcePanelExtra)) openStockHome();
     }
 
     /** Open the configured vendor source panel from either Home or the remote key service. */
@@ -4033,6 +4052,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             Toast.makeText(context, R.string.not_available, Toast.LENGTH_SHORT).show();
             return false;
         }
+    }
+
+    /** The home that came with the TV, or null: Google's own has nothing that is missing here. */
+    private Intent stockHome() {
+        if (stockHomePkg.isEmpty() || stockHomePkg.equals(getString(R.string.stock_home_redirect))) return null;
+        ResolveInfo home = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(stockHomePkg), 0);
+        return home == null ? null : new Intent().setClassName(stockHomePkg, home.activityInfo.name);
+    }
+
+    private void openStockHome() {
+        Intent home = stockHome();
+        if (home == null) return;
+        HomeKeyService.visiting = true;
+        open(home);
     }
 
     private void open(Intent i) {
@@ -4075,6 +4109,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         Watching.input(adapter.placeOf(sourceId));
+        HomeKeyService.visiting = stockHome() != null;   // some makers show the socket in their home
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {
@@ -4100,6 +4135,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
                 : new Intent(Intent.ACTION_VIEW, uri.buildUpon().scheme(inputUriScheme).build()))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // A board whose own list is the only way, or a TV of another maker without an app for this address: whatever else
+        // takes it, such as a file manager, shows no picture of the socket.
+        if (inputAction.isEmpty() && inputUriScheme.isEmpty() && (liveTvPkg.isEmpty() && !sourcePanelService.isEmpty()
+                || stockHome() != null && Config.ownApps(this, view).isEmpty())) {
+            openSourcePanel();
+            return;
+        }
         // Aim it at the TV app first: apps installed later (a streaming app, a file manager) can claim the same
         // channel URI too, and with two or more handlers Android shows a chooser instead of the input (WhaleOS).
         if (!liveTvPkg.isEmpty()) {
@@ -4114,7 +4156,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         } catch (ActivityNotFoundException | SecurityException e) {
             if (inputAction.isEmpty()) {
-                Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+                if (stockHome() != null) openStockHome();
+                else Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
                 return;
             }
         }
@@ -4321,6 +4364,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             final Intent liveTvIntent = liveTv;
             addInputRow(rows, popup, R.drawable.ic_livetv, getString(R.string.live_tv), -1, () -> open(liveTvIntent));
         }
+        if (stockHome() != null) addInputRow(rows, popup, R.drawable.lights_home, getString(R.string.stock_home), -1, this::openStockHome);
         if (rows.getChildCount() == 0) {
             Toast.makeText(this, R.string.no_inputs, Toast.LENGTH_SHORT).show();
             return;
@@ -4454,6 +4498,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (vendor != null) open(vendor);
             });
         }
+        if (stockHome() != null) addSettingsMenuRow(rows, popup, R.drawable.lights_home, R.string.stock_home, this::openStockHome);
         if (moduleCards) addSettingsMenuRow(rows, popup, R.drawable.ic_apps, R.string.module_cards, this::showModuleCards);
         if (tileMenuEnabled && dockRow) addSettingsMenuRow(rows, popup, R.drawable.ic_apps, R.string.dock_edit, this::startDockEdit);
         // A launcher may not restart the TV itself; the Home key helper can open the system power menu instead.

@@ -80,6 +80,9 @@
     <string name="settings_forget_value">Begin again</string>
     <string name="settings_forget_says">Forgets what was watched on this TV.</string>
     <string name="settings_privacy_says">What this app keeps, and what it never sends.</string>
+    <string name="about_tv">About this TV</string>
+    <string name="about_tv_says">For a photo when something does not work: what this TV is, and what its buttons send.</string>
+    <string name="about_tv_press">Press any button to see its name</string>
     <string name="settings_reset">Look of Home</string>
     <string name="settings_reset_value">Reset</string>
     <string name="settings_reset_says">Rows, clock, wallpaper and movements as they were at first.</string>

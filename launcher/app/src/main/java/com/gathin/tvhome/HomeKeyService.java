@@ -88,6 +88,10 @@ public class HomeKeyService extends AccessibilityService {
     private String stockHomePackage = "";
     /** Until this uptime a stock home window is one opened on purpose (voice search results), not a revived home. */
     private long stockDeepLinkUntil;
+    /** Somebody went from Home to the TV's own home, or to its sockets, which some makers show in their home: that stays
+     *  until somebody presses a button on Home again, or the screen goes dark. Not until Home is in front: it can be for a
+     *  moment, between the TV's list of sources and the picture of the socket. */
+    static boolean visiting;
     /** power_on_home: the Live TV package to send back to Home, empty when off; armed until this uptime or a key. */
     private String powerOnLiveTv = "";
     private long powerOnUntil;
@@ -266,7 +270,10 @@ public class HomeKeyService extends AccessibilityService {
         // home_key_service.xml subscribes to no events: ask for window changes, for Watching and the redirects.
         AccessibilityServiceInfo info = getServiceInfo();
         if (watching == null) watching = new Watching(this, config.liveTvPackage, stockHomePackage, () -> televisionIn(TV_AFTER_WAKE_MS),
-                () -> handler.postDelayed(inTheDark, DARK_MS));
+                () -> {
+                    visiting = false;
+                    handler.postDelayed(inTheDark, DARK_MS);
+                });
         SharedPreferences boots = getSharedPreferences("boot", MODE_PRIVATE);
         int boot = OpenOnStart.boot(this);
         if (firstBindAfterBoot(boot, boots.getInt("tv_boot", -1), SystemClock.elapsedRealtime())) {
@@ -438,7 +445,7 @@ public class HomeKeyService extends AccessibilityService {
         if (stockHome.contains(cls.toString()) || isStockHomeAlias(pkg, cls)) {
             // Google TV shows voice search results in launcherx's HomeActivity, reached through the Assistant and
             // launcherx's own LauncherDeepLink; sending that back here lost the results. Such a window stays.
-            boolean onPurpose = deepLinked(now, stockDeepLinkUntil);
+            boolean onPurpose = visiting || deepLinked(now, stockDeepLinkUntil);
             // launcherx reports HomeActivity two or three times as the results page settles; the whole burst stays,
             // and a later one (Home pressed on the results page) is sent back as usual.
             if (onPurpose) stockDeepLinkUntil = Math.min(stockDeepLinkUntil, now + DEEP_LINK_BURST_MS);
@@ -668,6 +675,7 @@ public class HomeKeyService extends AccessibilityService {
     /** power_on_home: a key on Home hands the TV to the user too. With key_filter false this service sees no keys,
      *  so an input picked from the Inputs menu was sent back to Home until the window ran out. */
     static void keyOnHome() {
+        visiting = false;
         HomeKeyService service = running;
         if (service == null) return;
         service.powerOnUntil = 0;
@@ -778,6 +786,7 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     private void openHome() {
+        visiting = false;
         Intent open = stockHomeStays() ? new Intent(this, MainActivity.class)
                 : new Intent(Intent.ACTION_MAIN).setPackage(getPackageName());
         startActivity(open.addCategory(Intent.CATEGORY_HOME)

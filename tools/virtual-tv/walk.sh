@@ -121,6 +121,7 @@ More effects|next
 Suggestions|dialog
 Look of Home|dialog
 Privacy policy|dialog
+About this TV|dialog
 Home app|out|opens the settings of the TV
 Restart*|out|opens the menu that restarts the TV'
 rows_saver='Start now|page|SaverActivity

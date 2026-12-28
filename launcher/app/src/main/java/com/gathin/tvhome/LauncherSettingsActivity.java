@@ -14,10 +14,14 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.ThumbnailUtils;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -36,6 +40,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * Behind the gear: the TV's own settings, and everything about Home. What has its own button on Home, the lights and the
@@ -139,6 +144,7 @@ public final class LauncherSettingsActivity extends RowsActivity {
         page(R.string.privacy_title, R.drawable.ic_lock, R.string.settings_privacy_says, R.string.settings_open,
                 () -> new AlertDialog.Builder(this).setTitle(R.string.privacy_title).setMessage(R.string.privacy_text)
                         .setPositiveButton(android.R.string.ok, null).show());
+        page(R.string.about_tv, R.drawable.lights_tv, R.string.about_tv_says, R.string.settings_open, this::aboutTv);
         page(R.string.settings_default, R.drawable.lights_home, R.string.settings_default_says, R.string.settings_open,
                 () -> open(new Intent(this, HomeSettingsActivity.class)));
         // A launcher may not restart the TV itself; the helper for the Home button can open the TV's own menu for it.
@@ -169,6 +175,38 @@ public final class LauncherSettingsActivity extends RowsActivity {
         File dir = Config.dir(this);
         // Its name, if it has one, and of that the first part: "Swiss Alps, Switzerland" has room in the list only.
         return WallpaperCaptions.read(dir == null ? null : new File(dir, "wallpapers")).getOrDefault(now, now).split(",| & ", 2)[0];
+    }
+
+    /** For a TV that no computer can reach: one photo of this shows whose board it has, who opens its sockets, and whether a
+     *  button comes through to an app at all. */
+    private void aboutTv() {
+        PackageManager pm = getPackageManager();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo now = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        StringBuilder facts = new StringBuilder(this.<TextView>findViewById(R.id.version).getText())
+                .append("\nTV: ").append(Build.MANUFACTURER).append(", ").append(Build.MODEL).append(", ").append(Build.BOARD)
+                .append(", ").append(Build.HARDWARE).append(", Android ").append(Build.VERSION.RELEASE)
+                .append("\nHome button: ").append(now == null ? "-" : now.activityInfo.packageName)
+                .append(HomeKeyService.running == null ? "" : ", helper on")
+                .append("\nThe TV's own home: ").append(config.stockHomeRedirect)
+                .append("\nTelevision: ").append(config.liveTvPackage)
+                .append("\nSource list: ").append(config.sourcePanelService);
+        TvInputManager tv = getSystemService(TvInputManager.class);
+        if (tv != null) for (TvInputInfo one : tv.getTvInputList()) {
+            facts.append("\n").append(one.loadLabel(this)).append(": ").append(one.getId());
+        }
+        // The first two words of a name say whose it is: com.cvte, com.toptech.
+        facts.append("\nFrom: ").append(pm.getInstalledPackages(PackageManager.MATCH_SYSTEM_ONLY).stream()
+                .map(one -> one.packageName.split("\\.")).filter(name -> name.length > 1 && !name[1].equals("android") && !name[1].equals("google"))
+                .map(name -> name[0] + "." + name[1]).distinct().sorted().collect(Collectors.joining(", ")));
+        AlertDialog box = new AlertDialog.Builder(this).setTitle(R.string.about_tv_press).setMessage(facts)
+                .setPositiveButton(android.R.string.ok, null).create();
+        box.setOnKeyListener((dialog, code, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) box.setTitle(KeyEvent.keyCodeToString(code) + ", " + code + ", " + event.getScanCode());
+            return false;
+        });
+        box.show();
+        box.<TextView>findViewById(android.R.id.message).setTextSize(12);
     }
 
     /** What cannot be taken back is asked first. */

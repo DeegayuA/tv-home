@@ -103,6 +103,11 @@
         <!-- Coocaa OS sources for the Inputs menu (coocaa_sources); see CoocaaSources. -->
         <provider android:authorities="com.skyworth.tv.provider" />
         <provider android:authorities="com.skyworth.tv.sdk.provider" />
+        <!-- The lists of sources of TVs without Google (source_panels). -->
+        <package android:name="com.cvte.tv.globalui" />
+        <package android:name="com.toptech.tvmenu" />
+        <package android:name="com.sdt.app.skysettings" />
+        <package android:name="com.softwinner.awsource" />
         <!-- Apps that show films or HDMI without a tile (Watching): invisible, they would be taken for Home. -->
         <package android:name="com.tcl.tv" />
         <package android:name="com.tcl.ui_mediaCenter" />

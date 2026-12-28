@@ -2,7 +2,7 @@
 # Runs on GitHub's virtual TV: starts the home screen, presses the buttons of the remote and takes pictures.
 # Ends with an error when the home screen crashes, hangs or does not do what a button promises.
 # This is the beginning and the end. PART names the file between them, so that several virtual TVs share the work: home, walk,
-# lights or starts.
+# lights, starts or maker.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 app=${APP:-com.gathin.tvhome}   # its name on the TV; the one for Google Play has another
@@ -45,7 +45,7 @@ jar=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
 key=$PWD/test.keystore
 keytool -genkeypair -keystore "$key" -storepass android -alias t -keyalg RSA -validity 30 -dname CN=Test 2>/dev/null
 edge() { echo "<item android:gravity=\"$1\" android:$2><color android:color=\"#$3\"/></item>"; }
-stand_in() { # package, name, picture of its tile, the colours at the top, right, bottom and left
+stand_in() { # package, name, picture of its tile, the colours at the top, right, bottom and left; more parts of it in $also
   d=$(mktemp -d); mkdir -p "$d/res/drawable-nodpi" "$d/res/values"; cp "$here/$3.png" "$d/res/drawable-nodpi/banner.png"
   theme=
   if [ $# = 7 ]; then
@@ -62,6 +62,7 @@ stand_in() { # package, name, picture of its tile, the colours at the top, right
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="www.youtube.com"/></intent-filter>
     </activity>
+    ${also:-}
   </application>
 </manifest>
 X

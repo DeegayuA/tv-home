@@ -136,6 +136,19 @@
          Source button does. Leave empty to omit. -->
     <string name="source_panel_extra" translatable="false"></string>
 
+    <!-- Such panels by name, for a TV without the app in live_tv_package: the first one that is installed stands in for
+         the two settings above, and live_tv_package is then empty (Config.load), because on these boards nothing else opens
+         a socket. "component", or "component=action" where the panel wants one. From the base project's notes, each seen on
+         a real TV: CVTE boards (X.Vision 50XYU765, Sankey, Super General), Toptech boards (RCA, Seleco, HQ), BYINTEK,
+         Allwinner. Every package here also stands in the manifest's <queries>. -->
+    <string-array name="source_panels" translatable="false">
+        <item>com.cvte.tv.globalui/.InputSourceActivity</item>
+        <item>com.toptech.tvmenu/.input.InputActivity=com.toptech.tv.action.INPUT_ACTIVITY</item>
+        <item>com.toptech.tvmenu/.ui.InputsActivity=com.toptech.tv.action.TV_INPUTS</item>
+        <item>com.sdt.app.skysettings/.entry.activity.QuickSourceActivity</item>
+        <item>com.softwinner.awsource/.MainActivity</item>
+    </string-array>
+
     <!-- Coocaa OS (Skyworth, China) registers no inputs with TvInputManager; com.skyworth.tv lists its
          sources (HDMI 1, HDMI 2, AV, the tuner) through its own provider instead. true: show those in the
          Inputs menu and switch with com.skyworth.tv, ahead of the source panel above, which stays as the
