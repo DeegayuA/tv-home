@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -492,7 +494,20 @@ final class Config {
     private static List<String> takers(Context ctx, Intent task) {
         // Android's stand-in for a home that is missing has a rank below zero.
         return ctx.getPackageManager().queryIntentActivities(task, PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY)
-                .stream().filter(app -> app.priority >= 0).map(app -> app.activityInfo.packageName).collect(Collectors.toList());
+                .stream().filter(app -> app.priority >= 0 && forPeople(app.activityInfo))
+                .map(app -> app.activityInfo.packageName).collect(Collectors.toList());
+    }
+
+    /** Some that say they are the home of a TV are a factory menu (Hisense's com.hisense.uifac, Philips's com.dfm), the first
+     *  set-up (com.haier.tv.provision) or a page for the seconds in which the TV starts. No button may lead there. */
+    private static final Pattern NOT_FOR_PEOPLE = Pattern.compile("(?i)\\.(ui)?fac|factory|provision|setup|directboot|fallback|\\.dfm\\b");
+
+    static boolean forPeople(ActivityInfo app) {
+        return forPeople(app.packageName + "/" + app.name);
+    }
+
+    static boolean forPeople(String app) {
+        return !NOT_FOR_PEOPLE.matcher(app).find();
     }
 
     private static boolean installed(Context ctx, String app) {

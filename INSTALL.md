@@ -1,7 +1,7 @@
 # Put this home screen on your TV
 
 One app file for every TV or box with **Android TV** or **Google TV**, Android 8 or newer. It does not work on Samsung
-and LG TVs. So far it has been tried on one TV, a TCL with Google TV, and not on Fire TV.
+and LG TVs. So far it has been in long use on one TV only, a TCL with Google TV. It has not been tried on Fire TV.
 
 Your TV's own home screen stays on the TV and stays switched on, so you can always go back.
 
@@ -65,11 +65,17 @@ When a TV has no page for a step, the line says so. The script on a computer can
 
 ## What is different on other TVs
 
-This home was made on a TCL TV with Google TV and has only been tried there. On other TVs:
+This home was made on a TCL TV with Google TV, the only TV on which it has been in long use. What it does for the Menu button, the
+Source button and HDMI on TVs of other makers was tried on virtual TVs only. On other TVs:
 
 - **HDMI:** a socket gets a tile only when the TV tells apps about its sockets. A box or a stick has none. The names you
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the
-  tile says "HDMI 1", and you can rename it: Settings, Edit home screen.
+  tile says "HDMI 1", and you can rename it: Settings, Edit home screen. A tile that cannot open its socket directly opens
+  the TV's own list of sources, or the TV's own home screen where TV Home does not know such a list.
+- **Menu and Source:** on Home, Menu opens the little menu of the gear. On TVs without Google's home screen, Source opens
+  the list of sources, where the TV passes this button on to an app. The round button with the plug opens it on every TV.
+- **When something does not work:** open Settings, "About this TV", and press the button in question. Take a photo of the page
+  and [send it to us](https://github.com/DeegayuA/tv-home/issues/new). Issues are public.
 - **Your own films** play in TV Home's own player, which is part of the app and not of the TV. A film that this player cannot
   play opens in VLC, if you install it, or in another player on the TV. On this TCL that can be the TV's own film player,
   which does not exist elsewhere.

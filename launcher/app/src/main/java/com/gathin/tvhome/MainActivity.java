@@ -1645,13 +1645,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      *  leave this button to the home screen (CVTE boards). A TV with Google's home answers it by itself. */
     private boolean menuOrSource(KeyEvent event) {
         boolean menu = event.getKeyCode() == KeyEvent.KEYCODE_MENU;
-        if (!menu && (event.getKeyCode() != KeyEvent.KEYCODE_TV_INPUT || stockHome() == null)) return false;
-        if (RemoteKeys.menuReleased(event.getAction(), event.getFlags())) {
-            if (menu) showSettingsMenu();
-            else showInputs();
+        if (!menu && (event.getKeyCode() != KeyEvent.KEYCODE_TV_INPUT || stockHome() == null && !ownListOnly())) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) pressedOnHome = event.getKeyCode();
+            onUserInteraction();
+        } else if (pressedOnHome == event.getKeyCode()) {
+            pressedOnHome = 0;
+            if (RemoteKeys.menuReleased(event.getAction(), event.getFlags())) {
+                if (menu) showSettingsMenu();
+                else showInputs();
+            }
         }
         return true;
     }
+
+    /** Not a press that began in the TV's own list: there Source may close that list, and must not open it again. */
+    private int pressedOnHome;
 
     // ---- reorder ---------------------------------------------------------------------------------
 
@@ -3945,7 +3954,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        boolean any = liveTvIntent() != null || !sourcePanelService.isEmpty() || tim != null && stockHome() != null
+        boolean any = liveTvIntent() != null || !sourcePanelService.isEmpty() || stockHome() != null
                 || (coocaaSources && !CoocaaSources.list(this).isEmpty());
         if (!any && tim != null) {
             for (TvInputInfo info : tim.getTvInputList()) {
@@ -4057,9 +4066,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The home that came with the TV, or null: Google's own has nothing that is missing here. */
     private Intent stockHome() {
         if (stockHomePkg.isEmpty() || stockHomePkg.equals(getString(R.string.stock_home_redirect))) return null;
-        ResolveInfo home = getPackageManager().resolveActivity(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(stockHomePkg), 0);
-        return home == null ? null : new Intent().setClassName(stockHomePkg, home.activityInfo.name);
+        for (ResolveInfo home : getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(stockHomePkg), 0)) {
+            if (Config.forPeople(home.activityInfo)) return new Intent().setClassName(stockHomePkg, home.activityInfo.name);
+        }
+        return null;
+    }
+
+    /** A board on which only its own list opens a socket (config.xml, source_panels, or a theme that says the same). */
+    private boolean ownListOnly() {
+        return liveTvPkg.isEmpty() && !sourcePanelService.isEmpty();
     }
 
     private void openStockHome() {
@@ -4097,6 +4113,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      *  throws SecurityException, which used to take Home down with it (YaOS before the manifest asked
      *  for ACCESS_TV_SOURCE). */
     private void openInput(String inputId) {
+        HomeKeyService.visiting = stockHome() != null;   // some makers show the socket in their home
+        Uri uri = TvContract.buildChannelUriForPassthroughInput(inputId);
+        Intent view = (inputUriScheme.isEmpty()
+                ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
+                : new Intent(Intent.ACTION_VIEW, uri.buildUpon().scheme(inputUriScheme).build()))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Also a TV of another maker without an app for this address: whatever else takes it, such as a file manager, shows
+        // no picture of the socket.
+        if (inputAction.isEmpty() && inputUriScheme.isEmpty()
+                && (ownListOnly() || stockHome() != null && Config.ownApps(this, view).isEmpty())) {
+            openSourcePanel();
+            return;
+        }
         // A CEC device is a child input of its HDMI port; the vendor source number belongs to the port
         // (MiTV-MFFU0). Only that lookup uses the parent: the generic path below still opens the child.
         String sourceId = inputId;
@@ -4109,7 +4138,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         Watching.input(adapter.placeOf(sourceId));
-        HomeKeyService.visiting = stockHome() != null;   // some makers show the socket in their home
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {
@@ -4129,18 +4157,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } catch (ActivityNotFoundException | SecurityException e) {
                 // fall through to the standard way
             }
-        }
-        Uri uri = TvContract.buildChannelUriForPassthroughInput(inputId);
-        Intent view = (inputUriScheme.isEmpty()
-                ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
-                : new Intent(Intent.ACTION_VIEW, uri.buildUpon().scheme(inputUriScheme).build()))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        // A board whose own list is the only way, or a TV of another maker without an app for this address: whatever else
-        // takes it, such as a file manager, shows no picture of the socket.
-        if (inputAction.isEmpty() && inputUriScheme.isEmpty() && (liveTvPkg.isEmpty() && !sourcePanelService.isEmpty()
-                || stockHome() != null && Config.ownApps(this, view).isEmpty())) {
-            openSourcePanel();
-            return;
         }
         // Aim it at the TV app first: apps installed later (a streaming app, a file manager) can claim the same
         // channel URI too, and with two or more handlers Android shows a chooser instead of the input (WhaleOS).

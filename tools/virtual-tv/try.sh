@@ -22,7 +22,7 @@ expect() { # package, what it proves: waits up to six seconds
   fail "$2, but in front is: $(front)"
 }
 button() { timeout 60 bash "$here/../press.sh" "$@"; }   # a real remote, as far as Android can tell
-helper_back() { for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && break; sleep 0.5; done; }
+helper_back() { for _ in $(seq 1 20); do tv dumpsys accessibility | grep -q 'Bound services:{Service' && return; sleep 0.5; done; false; }
 
 go_home() {   # for the next picture; whether the button works is tested on its own
   button home; for _ in $(seq 1 25); do front | grep -q "$app/${own}MainActivity" && { sleep 2; return; }; sleep 0.2; done

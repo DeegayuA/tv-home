@@ -8,11 +8,21 @@ stays() { # package, what it proves: in front, and still there after eight secon
   expect "$1" "$2"; sleep 8; front | grep -q "$1" && echo "ok: and it stays there" || fail "$2, but then this comes: $(front)"
 }
 back() { button home; expect "$app/${own}MainActivity" "the Home button brings this home back"; sleep 2; }
+helper_on() { tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; helper_back; }
 again() { # Home starts anew, as after an installation, and looks at what this TV has
-  tv am force-stop $app; tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; helper_back
-  tv am start -W -n $app/${own}MainActivity > /dev/null; sleep 8
+  tv am force-stop $app; sleep 2   # only now Android takes the helper out of its list, also one that was put in again before
+  tv am start -W -n $app/${own}MainActivity > /dev/null; helper_on || helper_on || fail "the helper for the Home button does not come back"
+  sleep 8
   echo "apps for channels now: $(tv cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel | tr '\n' ' ')"
 }
+
+round() { # the focus on the round button for the sources
+  key DPAD_UP DPAD_UP; for _ in 1 2 3 4 5 6; do in_focus MainActivity btnInputs && return; key DPAD_LEFT; done
+  fail "Home has no round button for the sources"
+}
+# Some TVs give a button to one app of their own before anybody else sees it, and this virtual TV can do so with Source.
+tv dumpsys window policy | grep 'KEYCODE_[A-Z_]*='
+source_key() { ! tv dumpsys window policy | grep -q 'KEYCODE_TV_INPUT='; }
 
 echo "--- the TV's own home, on purpose"
 go_home; key MENU; sleep 1; shot 40-menu-button
@@ -35,16 +45,15 @@ also='<activity-alias android:name="com.example.files.Open" android:targetActivi
 echo '{"launch_actions": ["com.google.android.youtube.tv=input:com.example.tv/.Sockets/HW6"]}' > config.json
 adb push config.json /sdcard/Android/data/$app/files/config.json || fail "the tile for a socket cannot be set"
 again; shot 42-another-maker
-key TV_INPUT; expect com.cvte.tv.globalui "the Source button opens the TV's own list"; back
+if source_key; then key TV_INPUT; expect com.cvte.tv.globalui "the Source button opens the TV's own list"; back
+else echo "::warning::not tried: the Source button, which this virtual TV gives to its television app before anybody else"; fi
 key DPAD_CENTER; expect com.cvte.tv.globalui "the tile of a socket opens that list, and no file manager"; back
-key DPAD_UP DPAD_UP; for _ in 1 2 3 4 5 6; do in_focus MainActivity btnInputs && break; key DPAD_LEFT; done; shot 43-round-button
-in_focus MainActivity btnInputs || fail "Home has no round button for the sources"
-key DPAD_CENTER; expect com.cvte.tv.globalui "the round button opens that list"; back
+round; shot 43-round-button; key DPAD_CENTER; expect com.cvte.tv.globalui "the round button opens that list"; back
 
 echo "--- no app for a socket, and a list of sources that nobody knows"
 adb uninstall com.cvte.tv.globalui; again
-key TV_INPUT; sleep 1; shot 44-sources
-[ "$(lists)" -gt 0 ] && echo "ok: the Source button opens a list on Home" || fail "the Source button does nothing on Home"
+if source_key; then key TV_INPUT; else round; key DPAD_CENTER; fi; sleep 1; shot 44-sources
+[ "$(lists)" -gt 0 ] && echo "ok: a list of sources opens on Home" || fail "no list of sources opens on Home"
 key DPAD_CENTER; stays $theirs "its row opens the TV's own home"; back   # the only row here
 key DPAD_CENTER; stays $theirs "the tile of a socket opens the TV's own home, and no file manager"
 key SLEEP; sleep 5; key WAKEUP; sleep 5; echo "after standby in the TV's own home, this is in front: $(front)"
@@ -52,8 +61,14 @@ go_home
 
 echo "--- About this TV"
 page LauncherSettingsActivity 45-settings 1 $settings
-tv input keyevent $(printf 'DPAD_DOWN %.0s' $(seq 40)); sleep 1; key DPAD_UP DPAD_UP DPAD_CENTER; sleep 1; key MENU; sleep 1; shot 46-about-this-tv
+about() { tv dumpsys activity "$app/${own}LauncherSettingsActivity" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:string/about_tv[ }]"; }
+windows() { tv dumpsys window windows | grep -c 'Window #.*LauncherSettingsActivity'; }   # a dialog is a window more
+tv input keyevent $(printf 'DPAD_DOWN %.0s' $(seq 40)); sleep 1; for _ in 1 2 3 4 5; do about && break; key DPAD_UP; done
+about || fail "Settings has no row About this TV"
+alone=$(windows); key DPAD_CENTER; sleep 1; key MENU; sleep 1; shot 46-about-this-tv
 tv "uiautomator dump /data/local/tmp/about.xml > /dev/null; cat /data/local/tmp/about.xml" > "$out/46-about-this-tv.xml"
 grep -q 'KEYCODE_MENU, 82' "$out/46-about-this-tv.xml" && echo "ok: the page About this TV names the button that was pressed" || fail "About this TV does not name the Menu button"
 grep -oE 'text="[^"]*own home[^"]*"' "$out/46-about-this-tv.xml" | head -3
-key BACK; sleep 1; expect "$app/${own}LauncherSettingsActivity" "Back closes it"
+[ "$(windows)" -gt "$alone" ] || fail "About this TV is no window of its own"
+key BACK; sleep 1; expect "$app/${own}LauncherSettingsActivity" "Back leads to the page again"
+[ "$(windows)" = "$alone" ] && echo "ok: and closes the box" || fail "Back does not close About this TV"

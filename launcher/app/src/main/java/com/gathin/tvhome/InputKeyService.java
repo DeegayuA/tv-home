@@ -89,7 +89,9 @@ public class InputKeyService extends AccessibilityService {
                         config.sourcePanelService, config.sourcePanelAction, config.sourcePanelExtra))) {
                     startActivity(new Intent(ACTION_VIEW_INPUTS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 }
-            } catch (ActivityNotFoundException | SecurityException ignored) {
+            } catch (ActivityNotFoundException | SecurityException noSwitcher) {   // then Home's own list, where it has one
+                if (config.showInputsPill) startActivity(new Intent(this, MainActivity.class)
+                        .setAction(MainActivity.ACTION_VIEW_INPUTS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
         }
         return true;

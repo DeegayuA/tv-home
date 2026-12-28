@@ -5,9 +5,9 @@
 **A calm home screen for your TV, and a wall that glows with it.**
 
 A free launcher for Android TV and Google TV, with ambient light for [WLED](https://kno.wled.ge) strips, a lofi screen saver and your own films.<br>
-Open source, 9 MB, without an account, tracking or advertisements of its own. It also works without an LED strip.
+Open source, 11.6 MB, without an account, tracking or advertisements of its own. It also works without an LED strip.
 
-**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.0.100](#new-in-version-10100) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
+**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.1.10](#new-in-version-1110) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
 
 [![Version](https://img.shields.io/github/v/release/DeegayuA/tv-home?label=version&color=0E7490)](https://github.com/DeegayuA/tv-home/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/DeegayuA/tv-home/build.yml?branch=main)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
@@ -25,7 +25,7 @@ How well the light follows depends on [what you watch](#what-the-lights-can-and-
 </div>
 
 > [!NOTE]
-> **This is a beta.** TV Home has been used on one TV so far, the TCL in the films. It is made for Android TV and Google TV
+> **This is a beta.** TV Home has been in long use on one TV only, the TCL in the films. It is made for Android TV and Google TV
 > from Android 8 on. Its home screen is built on the launcher of CleanYourTV, and the users of that project have sent in records
 > of many more TVs: see [Which TVs](#which-tvs). [Tell us](https://github.com/DeegayuA/tv-home/issues/new) how it goes on yours.
 
@@ -103,7 +103,7 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 | Home screen, screen saver | **Yes** | The colours at the edge of the picture |
 | YouTube, after you hold <kbd>Info</kbd> | **Yes** | The same. The video then plays inside TV Home: up to 1080p, no HDR, no subtitles, maybe advertisements |
 | YouTube's own app, your own films | **In steps** | The colours of each scene, from small preview pictures or from the file. Not for a film from a media server at home: behind it the lights keep the colours of the home screen |
-| Normal TV, consoles, Netflix, Prime Video | **No.** With a camera: **yes** | Light that moves with the sound. The controller needs a microphone. With [a camera that looks at the TV](#a-camera-for-everything-else): the real colours, from version 1.1.0, which comes next |
+| Normal TV, consoles, Netflix, Prime Video | **No.** With a camera: **yes** | Light that moves with the sound. The controller needs a microphone. With [a camera that looks at the TV](#a-camera-for-everything-else): the real colours, not yet tried with a real camera |
 
 <details>
 <summary>Every case in detail</summary>
@@ -113,26 +113,26 @@ An app cannot see everything that a TV shows. Read this before you buy a strip:
 | --- | --- |
 | Home screen, screen saver | The real colours at the edge of the picture, for every LED. The app looks at a screen saver video from YouTube about ten times a second. Behind one of your own videos in the screen saver the wall keeps the colours of one picture of it. |
 | YouTube, after you hold Info, or by itself when you choose that | The real colours at the edge of the picture, for every LED, read about 30 times a second. The video goes on at the same second in YouTube's own player inside TV Home. YouTube may show advertisements there, because that player is not signed in to your account, and it shows no subtitles. A few videos play only in YouTube's app. Back leads to YouTube again. "By itself" leaves out songs and videos shorter than three minutes. |
-| YouTube's own app | The colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, and the light glides between them. In long videos a very short scene can be missed, and a cut can come early or late. For a video without such pictures, such as a live one, the light moves with the sound, in the colours of the video's cover. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
+| YouTube's own app | The colours of the scene. They come from the small preview pictures of the video, one for every 1 to 10 seconds, and the light glides between them. In long videos a very short scene can be missed, and a cut can come early or late. For a video without such pictures, such as a live one, the light moves with the sound, in the colours of the video's cover. With [a camera](#a-camera-for-everything-else): the real colours. |
 | Songs on YouTube | With "Picture and music": the colours of the video, and every beat runs through them. |
-| Your own films | The colours of every scene, read from the file: one picture every few seconds, with a glide between them. This holds in TV Home's own player, in the TV's player and in VLC. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours at every moment. |
-| Films from a media server at home | The colours of the home screen. Such a film is not a file on the TV, so the app cannot read its scenes. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
-| HDMI (normal TV, consoles) | The colours of the home screen, moved by the sound. For games you can choose other colours, such as racing or nature. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
-| Netflix, Prime Video and others | The colours of the home screen, or of the cover when the app gives one, moved by the sound. With [a camera](#a-camera-for-everything-else), from version 1.1.0: the real colours. |
+| Your own films | The colours of every scene, read from the file: one picture every few seconds, with a glide between them. This holds in TV Home's own player, in the TV's player and in VLC. With [a camera](#a-camera-for-everything-else): the real colours at every moment. |
+| Films from a media server at home | The colours of the home screen. Such a film is not a file on the TV, so the app cannot read its scenes. With [a camera](#a-camera-for-everything-else): the real colours. |
+| HDMI (normal TV, consoles) | The colours of the home screen, moved by the sound. For games you can choose other colours, such as racing or nature. With [a camera](#a-camera-for-everything-else): the real colours. |
+| Netflix, Prime Video and others | The colours of the home screen, or of the cover when the app gives one, moved by the sound. With [a camera](#a-camera-for-everything-else): the real colours. |
 
 Instead of light that moves with the sound you can choose calm colours, soft white, a WLED effect or no light. "Picture and music"
 needs no microphone in the controller: it uses the sound of the TV itself, when you allow it. You can choose it for YouTube, music,
 your own films and the screen saver, but not for normal TV, consoles or Netflix.
 
-For the real colours of a console you need extra hardware: [a camera](#a-camera-for-everything-else) that looks at the TV, from
-version 1.1.0, or a device between the console and the TV. For the device,
+For the real colours of a console you need extra hardware: [a camera](#a-camera-for-everything-else) that looks at the TV,
+or a device between the console and the TV. For the device,
 [HyperHDR](https://github.com/awawa-dev/HyperHDR) is a good place to start.
 
 </details>
 
 ### A camera for everything else
 
-**From version 1.1.0, which comes next. It is not in 1.0.100.** No app may read the picture of an HDMI socket, a game console,
+No app may read the picture of an HDMI socket, a game console,
 Netflix or YouTube's own app. A camera that looks at the TV can see all of them, and the lights get the real colours.
 
 The TV shows stripes and colours for 15 to 40 seconds. Meanwhile the camera learns which part of its picture is which part of the
@@ -167,7 +167,7 @@ In a game on a console, hold it for the next light.
 
 <img src="docs/lights-page.webp" width="880" alt="The page Lights: a drawn TV with glowing light around it, and one row for each kind of picture">
 
-<sub>This picture is from an earlier version. The page now has one more row, "Exact colours in YouTube".</sub>
+<sub>This picture is from an earlier version. The page now has two more rows, "Exact colours in YouTube" and "Camera".</sub>
 
 **The wall answers while you choose.** Here the brightness goes from 15% up to 100% and back down, and then the selection moves down the rows.
 
@@ -202,7 +202,9 @@ home network and plays their films.
 
 **Made for a TV or a box with Android TV or Google TV, from Android 8 on.**
 
-TV Home itself has been used on one TV so far: a 65-inch TCL C645 with Google TV (Android 12). Its home screen is built on the
+TV Home itself has been in long use on one TV only: a 65-inch TCL C645 with Google TV (Android 12). The test version 1.1.6 was
+also installed on one TV of another maker, and there the Menu button and HDMI did not work. Version 1.1.10 has a repair for both,
+but so far it has been tried on virtual TVs only, with stand-ins for the parts of such a TV. Its home screen is built on the
 launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv), though, and that project has records of many more TVs. Its
 users have sent it lists for **565 models from 153 brands**. Each list says which preinstalled apps one owner switched off on
 that TV. Many notes also say how its launcher went there, and about 50 say that it was not installed or could not be. 529 of
@@ -222,7 +224,7 @@ These are records of what its users did on those TVs. They are not tests of TV H
 
 | Your TV | What to expect |
 | --- | --- |
-| Android TV or Google TV, Android 8 or newer | The home screen is built on the launcher of CleanYourTV, so it should start where that one does. This is expected, not tested: TV Home has changed that launcher and added much to it. The lights, the screen saver and the films are TV Home's own additions, tried on one TV |
+| Android TV or Google TV, Android 8 or newer | The home screen is built on the launcher of CleanYourTV, so it should start where that one does. This is expected, not tested: TV Home has changed that launcher and added much to it. The lights, the screen saver and the films are TV Home's own additions, tried on one TV. What the Menu button, the Source button and HDMI do on TVs of other makers was tried on virtual TVs only |
 | A TV from TCL with Android TV or Google TV | Probably also a few extras, such as light that follows the brightness of the TV, SDR or HDR chosen by the app, and the brightness of the TV by the time of day. They use a part of TCL's own software and have been tried on one TV |
 | Fire TV | Not tried. Fire OS does not let another app be the home screen. CleanYourTV reports one exception, a Fire TV Stick 4K of the second generation (2023, Fire OS 8): there its launcher still runs on top of Amazon's home, with a setting for that. Nearly all its other Fire TV lists only switch apps off |
 | A few TCL sets made for China | They refuse every other home screen, says CleanYourTV |
@@ -252,7 +254,7 @@ bash install.sh ADDRESS
 always [go back](INSTALL.md#go-back).
 
 **For the light** you also need a strip whose LEDs each have their own colour, and a WLED controller that already works in the same
-network. The TV finds it, helps you to count the LEDs, and learns the four corners. From version 1.1.2 on you can type its address
+network. The TV finds it, helps you to count the LEDs, and learns the four corners. You can also type its address
 when the search finds nothing.
 
 **Dark by day?** At first the lights shine only from 17:30 to 6:30. "Only after dark" on the page Lights, under "More settings",
@@ -307,7 +309,7 @@ average brightness of 73 in TV Home's player and of 6 in YouTube's app. A screen
 can read the video, and keeps them for the apps of its maker. So no app from a store can see it on this TV.
 
 For the exact colours, hold Info on the video, or choose "By itself" at "Exact colours in YouTube" on the page "Lights".
-From version 1.1.0, which comes next, [a camera](#a-camera-for-everything-else) can look at YouTube's own app too.
+[A camera](#a-camera-for-everything-else) can look at YouTube's own app too, but nobody has tried that with a real camera yet.
 
 </details>
 <details>
@@ -317,6 +319,15 @@ From version 1.1.0, which comes next, [a camera](#a-camera-for-everything-else) 
 You can hardly see one in [the film of the wheel of colours](#hardly-a-delay-beside-a-4k-hdr-video), beside a 4K HDR video on YouTube. That is one TV; others were not measured. The app sends
 fewer updates when the TV is busy. For videos in YouTube's app and for your own films you can move the light by up to a second, if it comes too early or
 too late on your TV.
+
+</details>
+<details>
+<summary>Why do the lights come on although the TV is off?</summary>
+<br>
+
+That is WLED, not TV Home: after a power cut or a restart it switches the strip on by itself. In WLED, open Config, "LED &
+Hardware", part "Power up": take away the tick at "Turn LEDs on after power up/reset", and set "Apply preset at boot" to 0. TV Home
+switches the lights on when it needs them. If the controller restarts while the TV is on, they stay dark until you open another app.
 
 </details>
 <details>
@@ -376,6 +387,25 @@ In part. Many of the older texts are translated. The newer pages, such as lights
 
 </details>
 
+## New in version 1.1.10
+
+The public version before it was 1.0.100. New since then:
+
+- **A camera can give the lights the real colours** of normal TV, consoles, Netflix and YouTube's own app: a USB webcam, or a camera
+  in your home network, such as an old phone. It has been tried only with cameras that a computer imitates, never with a real one.
+  See [A camera for everything else](#a-camera-for-everything-else)
+- **The Menu button** on Home opens the little menu of the gear
+- **For TVs from other makers:** an HDMI tile that cannot open its socket directly opens the TV's own list of sources, or the TV's
+  own home screen. The Source button on Home opens such a list too, where the TV passes this button on to an app. This was tried on
+  virtual TVs only
+- **"About this TV" in Settings** shows what the TV is, and the name of each button that you press. Take a photo of it when
+  something does not work
+- **The wallpaper list shows a small picture** of every photo, and eight photos from Patagonia are new
+- **The address of the lights** can be typed when the search finds nothing. When your router gives them another address later, TV Home
+  finds them again by their name
+- **On a TV with 1 GB of memory** the videos of the screen saver come in Full HD at most, unless you choose more
+- **The newest of CleanYourTV**, up to 27 December 2026
+
 ## New in version 1.0.100
 
 The public version before it was 1.0.90. New since then:
@@ -392,25 +422,6 @@ The public version before it was 1.0.90. New since then:
 - **Long names in the settings** become smaller before they are cut
 
 The notes of [each release](https://github.com/DeegayuA/tv-home/releases) have the rest.
-
-## New in version 1.0.90
-
-The public version before it was 1.0.50. New since then:
-
-- **Films from a NAS or a computer at home**, in "My films": it finds the media servers in your home network that speak DLNA
-- **A player of its own for your films.** The picture goes straight to the screen, with 4K and HDR as they are, and Dolby sound
-  goes to the TV as it is where the TV takes it. A film that it cannot play opens in another player
-- **A website as a tile** on the home screen, with a pointer or with the arrow keys
-- **In the screen saver:** your songs from YouTube, bookmarks for the videos that you like, the date under the clock, weaker or
-  stronger lights, and a row that says when it starts
-- **A music effect of WLED over the picture**, in the true colours of the video
-- **Eight landscape photos** as wallpaper
-- **A subtitle in a black bar** no longer makes the lights beside the bar go dark, as long as the film is lit from side to side
-  and the subtitle is narrower than three quarters of the picture
-- **The newest of CleanYourTV**, up to 26 December 2026: large pictures of apps take less memory, the wallpaper waits until the
-  clock of the TV is right, and more texts are in Spanish and Bengali
-
-Most of them are described under [Every feature](#every-feature).
 
 ## Every feature
 
@@ -458,6 +469,10 @@ Most of them are described under [Every feature](#every-feature).
 - **Large tiles** for apps and HDMI sockets. A socket that the TV tells apps about gets a tile once TV Home has found something
   connected to it, or when somebody gave it a name; if no socket is like that, every socket gets one. A USB stick has a tile while
   it is plugged in, if the TV has an app that can open it: the media player of a TCL TV, VLC or Kodi
+- **Menu and Source:** on Home, Menu opens the little menu of the gear. On TVs without Google's home screen, Source opens the list of
+  sources, where the TV passes this button on to an app, and the little menu also has a row for the TV's own home screen
+- **About this TV**, in Settings: what the TV is, and the name of each button that you press. A photo of it helps when something does
+  not work
 - **New episodes with dates, trailers and videos** above the tiles
 - **All episodes of a programme** in one list, when YouTube has them
 - **The most watched films and series on Netflix** in your country, with age ratings where Netflix gives them
@@ -474,8 +489,8 @@ Most of them are described under [Every feature](#every-feature).
 - **When you switch the TV on:** TV Home, normal television, or what the TV always did. The first two work only while the helper
   for the Home button is on: step 2 of "Set up this TV"
 - **Your look:** 4 to 7 tiles in a row, up to three more rows, 12 or 24 hours, animations on or off
-- **Wallpapers:** eight landscape photos come with the app, and eight more from Patagonia from version 1.1.3 on. Choose one in
-  Settings, or all of them in turns
+- **Wallpapers:** eight landscape photos come with the app, and eight more from Patagonia. Choose one in
+  Settings, where each has a small picture beside its name, or all of them in turns
 - **Brightness of the TV by the time of day** (TVs from TCL): one brightness by day, one in the evening and one from 22:30. Switch
   on "TV by time of day" on the page Lights, under "More settings". It needs the helper for the Home button
 
@@ -584,7 +599,7 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 | Files | For your own films in the TV's memory. |
 | Location | Only for the name of your Wi-Fi. The app never asks for it. You can allow it in the settings of the TV. |
 | Microphone | Android asks for this when an app wants to know how loud the TV plays. Only for "Picture and music", and only when you choose it. Nothing is recorded or sent. |
-| Camera | From version 1.1.0, which comes next. Only for a USB camera that [looks at the TV](#a-camera-for-everything-else) for the lights. The app asks for it only on the page "Camera". No picture is kept or sent. A camera in your home network does not need it. |
+| Camera | Only for a USB camera that [looks at the TV](#a-camera-for-everything-else) for the lights. The app asks for it only on the page "Camera". No picture is kept or sent. A camera in your home network does not need it. |
 | Modify system settings | Only for the row "Starts by itself" of the screen saver's page: after how many minutes the TV starts it. Off until you switch it on, on the TV's own page. Some TVs have no such page: there a computer allows it once: see "When it starts" under [Every feature](#every-feature), in the part "Lofi screen saver". |
 | Change secure settings | The app cannot ask you for this, and the install script does not give it. Only a computer can give it, with `adb`. Then the page of the screen saver also has the row "Then the TV sleeps". |
 | Run at startup | The app names this permission but does not use it: the part that it is for is switched off, and it would do nothing. While the helper for the Home button is on, Android starts that helper with the TV all the same. |
@@ -595,7 +610,7 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 - **Netflix:** its public list of the most watched titles
 - **[Open-Meteo](https://open-meteo.com):** the name of the town, for the weather. You can switch this off
 - **The apps on your TV:** the pictures of what they suggest, from the address that the app gives, when you allow TV listings
-- **In your own network:** the lights, and your Home Assistant when you give its address. From version 1.1.0 also a camera, when you
+- **In your own network:** the lights, and your Home Assistant when you give its address. Also a camera, when you
   give its address
 - **A website that you put on Home:** the TV loads it from its own server when you open its tile, as a
   browser does
@@ -608,8 +623,8 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 
 **Ideas, not promises.** [Tell us](https://github.com/DeegayuA/tv-home/issues/new) which one you want first, or build it.
 
-- [ ] Tests of [the camera that looks at the TV](#a-camera-for-everything-else) with real cameras. It is made, and comes with
-  version 1.1.0
+- [ ] Tests of [the camera that looks at the TV](#a-camera-for-everything-else) with real cameras. So far only cameras that a
+  computer imitates have been tried
 - [ ] Real colours of a console, through [HyperHDR](https://github.com/awawa-dev/HyperHDR) with a capture card
 - [ ] Finer steps of light in dark scenes, and better colours for films in HDR
 - [ ] Tests on TVs from other makers
@@ -622,7 +637,7 @@ choose "Your songs" in the row "Picture" on the page of the screen saver, and pr
 ## Help and build
 
 **Try it on your TV and [tell us the model](https://github.com/DeegayuA/tv-home/issues/new).** This helps most right now. Channels, translations and code are welcome too.
-More than 600 tests run after every push to `main`.
+More than 660 tests run after every push to `main`.
 
 <details>
 <summary>Build it, change it or translate it</summary>
@@ -639,7 +654,8 @@ In a copy of this repository on GitHub the workflow does the same after every pu
 keystore of your own (password `android`), as base64. Android installs an update only over an app with the same key. So you cannot
 install your own build over the app from the releases. Remove that app first.
 
-`gh workflow run build.yml` also starts the app on a virtual TV and takes pictures of it.
+`gh workflow run build.yml` also tries the app on seven virtual TVs at the same time and takes pictures of it. One of them plays a TV
+of another maker.
 
 You can change most things on the TV. The rest is in [`config.xml`](launcher/app/src/main/res/values/config.xml) and needs a build
 of your own:
@@ -660,7 +676,7 @@ run the tests before you send a pull request.
 ## Thanks and licences
 
 TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
-project would not exist. TV Home also takes over its updates: version 1.0.100 has them up to 26 December 2026.
+project would not exist. TV Home also takes over its updates: version 1.1.10 has them up to 27 December 2026.
 The code is free under the [GPL 3.0](LICENSE).
 
 <details>
