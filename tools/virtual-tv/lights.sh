@@ -61,9 +61,14 @@ follow() { # the port of the camera, which has learnt the screen: the LEDs show 
   helper_back   # the looks at the page have switched it off for a moment
   stand_in com.netflix.ninja Netflix netflix 00B000 0000E0 D0B000 D00000
   stand_in com.amazon.amazonvideo.livingroom "Prime Video" prime D0B000 D00000 00B000 0000E0
-  sleep 3; tv am start -W -n com.netflix.ninja/android.app.Activity > /dev/null
-  shows "on live | top green, right blue, bottom yellow, left red" "the LEDs have the colours of an app that only the camera sees" 30
+  sleep 3; heard=$(wc -l < "$out/36-lights.txt"); tv am start -W -n com.netflix.ninja/android.app.Activity > /dev/null
+  shows "on live | top green, right blue, bottom yellow, left red" "the LEDs have the colours of an app that only the camera sees" 30; seen=$? took=$(($(ms) - t))
   shot 36g-camera-app; curl -sf -m 10 -o "$out/36g-camera-sees.jpg" "http://127.0.0.1:$1/picture"
+  # Another look in between makes the lights dark for a moment. They wait for a slow camera only so long (Lights.FIRST_LOOK_MS).
+  if [ $seen != 0 ]; then :
+  elif ! tail -n "+$((heard + 1))" "$out/36-lights.txt" | grep -q '{"on":false'; then echo "ok: from Home to the app the lights change once, and are never dark"
+  elif [ $took -lt 3500 ]; then fail "the lights go dark between Home and the app, and the camera was not late ($took ms)"
+  else echo "note: the camera was late ($took ms), and the lights went with the sound first"; fi
   [ "$(marks)" -gt 0 ] || fail "the grey mark is not on the screen while the camera looks"
   tv am start -W -n com.amazon.amazonvideo.livingroom/android.app.Activity > /dev/null
   shows "on live | top yellow, right red, bottom green, left blue" "and those of the next app" 15

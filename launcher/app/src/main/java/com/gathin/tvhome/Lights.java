@@ -127,6 +127,8 @@ final class Lights {
     static final int[] EARLY = {0, 200, 500, 1_000, -1_000, -500, -200};
     static volatile int early;
     private static final long PICTURE_MS = 600L;
+    /** A camera that has just been opened needs some seconds for its first look at an app. */
+    private static final long FIRST_LOOK_MS = 4_000L;
     /** The controller goes dark by itself after ALONE minutes: no light burns all night because the TV has lost its power
      *  or the Wi-Fi. While the TV is on it says so every few minutes. */
     private static final int ALONE = 15;
@@ -445,7 +447,7 @@ final class Lights {
      *  also when the screen saver over it has ended.
      *  @param by the app itself, as many share one choice */
     void app(String now, String by) {
-        boolean opened = !now.equals(open);
+        boolean opened = !now.equals(open), fromHome = open == null;
         // From one video to the next in the same app, songs or not, the last colours stay until the new ones are there. So do
         // those of the camera: it sees the next app at once.
         if (!by.equals(openedBy) || opened && !(tube(now) && tube(open))) {
@@ -456,6 +458,8 @@ final class Lights {
         openedBy = by;
         resting = false;
         main.removeCallbacks(picture);
+        if (fromHome && !eye && EyeColours.on(application) && wantsCamera(now)) awaited = SystemClock.uptimeMillis() + FIRST_LOOK_MS;
+        if (awaits()) main.postAtTime(picture, awaited);   // every app() has just removed it, also one for the same app
         show(opened);
     }
 
@@ -489,12 +493,19 @@ final class Lights {
 
     /** A camera looks at the screen, and knows the colours of whatever is on it (EyeColours). */
     private boolean eye;
+    /** Until this uptime its first look may still come: the lights keep Home's colours, and change once instead of twice. */
+    private long awaited;
     /** The last colours from scene(). While a camera sees the screen they wait here. */
     private int[] told;
+
+    private boolean awaits() {
+        return SystemClock.uptimeMillis() < awaited;
+    }
 
     /** @param colours null: the camera does not see the screen any more. */
     void seen(int[] colours) {
         eye = colours != null;
+        awaited = 0;
         scene = eye ? colours : told;
         if (eye) {
             if (!source.equals(HOME) && choice(source).matches("picture|beat")) show(false);
@@ -845,7 +856,7 @@ final class Lights {
             status(text -> show(false));
         }
         String look = !shines() ? "off" : preview != null ? preview : choice(source);
-        if (still && !eye && preview == null && look.equals("picture") && !source.equals(HOME)) look = hears() ? "beat" : "sound";
+        if (still && !eye && !awaits() && preview == null && look.equals("picture") && !source.equals(HOME)) look = hears() ? "beat" : "sound";
         if (light && !look.equals("off")) settings.edit().putBoolean(DARK_KEY, true).apply();
         int percent = percent();
         if (source.equals(FILMS) || source.startsWith(APP)) percent = Math.max(1, percent * DIMS[Math.floorMod(settings.getInt(DIM_KEY, 0), DIMS.length)] / 100);
@@ -921,8 +932,8 @@ final class Lights {
     private String choice(String source) {
         String look = wish(source);
         if (source.equals(HOME) && saver) return look;
-        // Of these nobody but a camera knows the picture. The page Lights shows what it will look like.
-        if (look.equals("picture") && !eye && (source.equals(TV) || source.equals(GAMES) || source.equals(FILMS) || source.startsWith(APP))
+        // Of these nobody but a camera knows the picture, once it has looked. The page Lights shows what it will look like.
+        if (look.equals("picture") && !eye && !awaits() && (source.equals(TV) || source.equals(GAMES) || source.equals(FILMS) || source.startsWith(APP))
                 && !(tries() && EyeColours.on(application))) return "sound";
         return look.equals("beat") && !hears() ? "sound" : look;   // the controller has a microphone of its own
     }
