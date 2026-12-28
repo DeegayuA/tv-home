@@ -3,7 +3,6 @@ package com.gathin.tvhome;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -75,7 +74,7 @@ public final class EyeActivity extends RowsActivity {
         tv.setScaleType(ImageView.ScaleType.FIT_CENTER);   // who aims the camera has to see the edges of its picture
         new Row(R.string.eye_camera, R.drawable.lights_camera,
                 () -> trouble == EyeFeed.Trouble.NOTHING ? R.string.eye_aim : line(trouble), this::server, by -> other(), () -> {
-                    if (EyeColours.address(this).isEmpty() && !allowed()) allow();
+                    if (trouble == EyeFeed.Trouble.NOT_ALLOWED) allow();
                     else ask();
                 });
         learn = new Row(R.string.eye_learn, R.drawable.lights_tv, () -> problem != 0 ? problem : R.string.eye_learn_says,
@@ -152,13 +151,7 @@ public final class EyeActivity extends RowsActivity {
         problem = 0;
         found = SystemClock.uptimeMillis();
         pictures(false);
-        String address = EyeColours.address(this);
-        if (address.isEmpty() && !asked && !allowed()) allow();
-        feed = new EyeFeed(this, address, (picture, time) -> see(number, picture, time));
-    }
-
-    private boolean allowed() {
-        return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        feed = new EyeFeed(this, EyeColours.address(this), (picture, time) -> see(number, picture, time));
     }
 
     private void allow() {
@@ -240,6 +233,8 @@ public final class EyeActivity extends RowsActivity {
         int says = problem;
         if (now != trouble && now == EyeFeed.Trouble.NOTHING || !lost && problem == R.string.eye_lost) problem = 0;
         if (lost && problem == 0) problem = R.string.eye_lost;
+        // Not over the box for the address, and not over the stripes.
+        if (now == EyeFeed.Trouble.NOT_ALLOWED && !asked && board == null && hasWindowFocus()) allow();
         if (now == trouble && problem == says) return;
         trouble = now;
         refresh();

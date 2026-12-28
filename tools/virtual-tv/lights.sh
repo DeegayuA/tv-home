@@ -34,6 +34,7 @@ learn() { # the port of the camera
   set_up
   key DPAD_DOWN DPAD_DOWN DPAD_CENTER; expect "$app/${own}EyeActivity" "the remote opens the page of the camera"
   front | grep -q EyeActivity || return
+  sleep 3; front | grep -q EyeActivity && echo "ok: no question about the camera where none is plugged in" || fail "a question lies over the page of the camera: $(front)"
   key DPAD_CENTER; sleep 2; no_keyboard
   tv input text "10.0.2.2:$1"; shot 36a-camera-box; key ENTER; sleep 1; key DPAD_DOWN   # to "Learn the screen"
   for _ in 1 2 3; do before=$(said); [ -n "$before" ] && break; done   # Android gives nothing while the screen does not stand still

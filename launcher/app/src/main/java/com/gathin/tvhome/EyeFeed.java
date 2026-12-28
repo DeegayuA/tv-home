@@ -146,13 +146,9 @@ final class EyeFeed {
         reader = null;
     }
 
-    @SuppressLint("MissingPermission")   // the first lines ask for it
+    @SuppressLint("MissingPermission")   // looked at before the camera is opened
     private void open() throws CameraAccessException {
         if (closed()) return;
-        if (ctx.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            again(Trouble.NOT_ALLOWED);
-            return;
-        }
         CameraManager manager = ctx.getSystemService(CameraManager.class);
         String id = null;
         for (String one : manager.getCameraIdList()) {
@@ -163,6 +159,11 @@ final class EyeFeed {
         }
         if (id == null) {
             again(Trouble.NO_CAMERA);
+            return;
+        }
+        // Only now: where no camera is plugged in, nobody has to be asked for a permission.
+        if (ctx.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            again(Trouble.NOT_ALLOWED);
             return;
         }
         CameraCharacteristics about = manager.getCameraCharacteristics(id);

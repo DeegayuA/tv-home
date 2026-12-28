@@ -97,7 +97,6 @@ echo "pictures after $SECONDS s"; sleep 2; shot 02-tv
 expect "$app" "Home is in front"
 [ "$(focused)" = 1 ] && echo "ok: one tile has the focus" || fail "after its first start Home has $(focused) tiles in focus, so the next presses go elsewhere"
 tv pm grant $app android.permission.READ_EXTERNAL_STORAGE
-tv pm grant $app android.permission.CAMERA   # else Android's question lies over the page "Camera" as soon as that opens
 tv appops set $app WRITE_SETTINGS allow   # as the README says for a TV without the page "Modify system settings": walk.sh presses the row
 . "$here/${PART:-home}.sh" || fail "the part ${PART:-home} broke off"
 adb logcat -d > "$out/log.txt"
