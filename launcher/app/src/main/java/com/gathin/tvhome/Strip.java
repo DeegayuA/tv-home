@@ -49,6 +49,11 @@ final class Strip {
             this.address = address;
             this.count = Math.max(1, count);
         }
+
+        /** The same controller: with a new address, or found in another way. */
+        boolean same(Box other) {
+            return other.service.equals(service) || other.address.equals(address);
+        }
     }
 
     /** More strips, which show the same colours as the one behind the TV. */

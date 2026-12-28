@@ -23,6 +23,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -210,14 +211,19 @@ public final class LauncherSettingsActivity extends RowsActivity {
         }
     }
 
-    /** A TV that no computer has sent pictures to gets the photos that come with the app, and their names. */
+    /** A TV that no computer has sent pictures to gets the photos that come with the app, and their names. A new version can
+     *  bring more of them. */
     private void ownWallpapers(File folder) {
         try {
-            String[] own = getAssets().list("wallpapers");
-            if (own == null || !folder.isDirectory() && !folder.mkdirs()) return;
+            List<String> own = Arrays.asList(getAssets().list("wallpapers"));
+            List<File> there = WallpaperRotation.images(folder);
+            if (!there.isEmpty() && there.stream().noneMatch(one -> own.contains(one.getName()))) return;
+            if (!folder.isDirectory() && !folder.mkdirs()) return;
             for (String name : own) {
+                File copy = new File(folder, name);
+                if (there.contains(copy)) continue;
                 try (InputStream in = getAssets().open("wallpapers/" + name)) {
-                    Files.copy(in, new File(folder, name).toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(in, copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
             }
         } catch (IOException | RuntimeException noRoom) {   // or no storage: the list stays as short as it is
@@ -226,7 +232,7 @@ public final class LauncherSettingsActivity extends RowsActivity {
 
     private void showWallpaperPicker() {
         File dir = Config.dir(this), folder = dir == null ? null : new File(dir, "wallpapers");
-        if (folder != null && WallpaperRotation.images(folder).isEmpty()) ownWallpapers(folder);
+        if (folder != null) ownWallpapers(folder);
         List<File> images = new java.util.ArrayList<>(WallpaperRotation.images(folder));
         java.util.Map<String, String> names = WallpaperCaptions.read(folder);
         boolean several = images.size() > 1;   // then all of them can take turns: the choice before "None"

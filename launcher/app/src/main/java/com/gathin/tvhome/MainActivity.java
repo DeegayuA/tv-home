@@ -2396,7 +2396,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         try {
             open(OwnLists.open(item.link, shelfTile));
-        } catch (URISyntaxException e) {
+        } catch (URISyntaxException | RuntimeException e) {   // an app can write anything into its list
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
         }
     }

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """LEDs behind the virtual TV: python3 lights.py
 
-They answer as a WLED controller does, as far as TV Home asks: /json/info and /json/state over HTTP (port 80), and the colours
-of single LEDs over UDP (port 21324, "DNRGB"). GET /wall is for the test. It tells in one line what is to be seen on the wall:
+They answer as a WLED controller does, as far as TV Home asks: /json/info, /json/state and the beginning of /json/cfg over HTTP
+(port 80), and the colours of single LEDs over UDP (port 21324, "DNRGB"). GET /wall is for the test. It tells in one line what
+is to be seen on the wall:
 
     on live | top green, right blue, bottom yellow, left red | first green, last red
 
@@ -25,6 +26,7 @@ SOUNDS = (129, 156, 135, 130, 136, 134, 148)
 
 info = {"ver": "16.0.1", "leds": {"count": LEDS, "rgbw": False}, "name": "Made-up lights", "udpport": 21324, "live": False,
         "liveseg": -1, "brand": "WLED", "mac": "00005e005301"}
+config = {"rev": [1, 0], "id": {"mdns": "made-up-lights", "name": "Made-up lights"}}
 state = {"on": False, "bri": 128, "transition": 7, "nl": {"on": False, "dur": 60, "mode": 1, "tbri": 0}, "udpn": {"send": False},
          "seg": [{"id": 0, "start": 0, "stop": LEDS, "grp": 1, "spc": 0, "of": 0, "on": True, "frz": False, "bri": 255,
                   "col": [[255, 160, 0], [0, 0, 0], [0, 0, 0]], "fx": 0, "sx": 128, "ix": 128, "pal": 0, "rev": False, "mi": False}]}
@@ -63,8 +65,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/wall":
             self.answer("text/plain", wall())
-        elif self.path in ("/json/info", "/json/state"):
-            self.answer("application/json", json.dumps(info if self.path == "/json/info" else state, separators=(",", ":")))
+        elif self.path in ("/json/info", "/json/state", "/json/cfg"):
+            told = {"/json/info": info, "/json/state": state, "/json/cfg": config}[self.path]
+            self.answer("application/json", json.dumps(told, separators=(",", ":")))
         else:
             self.send_error(404)
 

@@ -105,7 +105,7 @@ public final class StripActivity extends Activity {
                 says.setText(R.string.lightspage_none);
                 about.setText(typed == null ? getString(R.string.strip_type) : getString(R.string.strip_typed, typed));
                 handler.postDelayed(search, SEARCH_AGAIN_MS);
-            } else if (all.size() == 1) {
+            } else if (all.size() == 1 && (asked != null || lights.fits(all.get(0)))) {
                 use();
             } else {
                 step = CHOOSE;
@@ -141,12 +141,13 @@ public final class StripActivity extends Activity {
         });
     }
 
-    /** Several controllers: the chosen one shines. After the last one comes "all of them". */
+    /** Several controllers: the chosen one shines. After the last one comes "all of them". A single one comes here when the
+     *  one behind the TV does not answer: it would lose its corners. */
     private void choose() {
-        boolean all = chosen == boxes.size();
-        found.setText(getString(R.string.strip_several, boxes.size()));
+        boolean other = boxes.size() == 1, all = chosen == boxes.size();
+        found.setText(other ? getString(R.string.strip_other) : getString(R.string.strip_several, boxes.size()));
         says.setText(all ? getString(R.string.strip_all) : name(boxes.get(chosen)));
-        about.setText(all ? R.string.strip_all_about : R.string.strip_choose_about);
+        about.setText(other ? R.string.strip_other_about : all ? R.string.strip_all_about : R.string.strip_choose_about);
         lit = true;
         lights.showStrips(all ? boxes : boxes.subList(chosen, chosen + 1));
     }
@@ -244,7 +245,7 @@ public final class StripActivity extends Activity {
             if (event.getRepeatCount() > 0) return true;
             if (ok) {
                 use();
-            } else {
+            } else if (boxes.size() > 1) {
                 chosen = Math.floorMod(chosen + by, boxes.size() + 1);
                 choose();
             }

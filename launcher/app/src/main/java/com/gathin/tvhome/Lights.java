@@ -30,6 +30,7 @@ import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -624,32 +625,45 @@ final class Lights {
         }
     }
 
-    /** Every controller in the network, and first the one that is in use when the search does not find it. Up to 20 seconds.
+    /** Every controller in the network, and those in use that the search does not find. The one behind the TV comes first. Up to
+     *  20 seconds.
      *  @param typed only the one at this address, for a network in which the search finds nothing; or null */
     void find(String typed, Consumer<List<Strip.Box>> done) {
         network.execute(() -> {
-            List<Strip.Box> boxes = new ArrayList<>();
+            List<Strip.Box> boxes = new ArrayList<>(), known = typed == null ? others() : new ArrayList<>();
             if (typed == null) for (NsdServiceInfo found : scan(null, true)) {
                 Strip.Box box = box(found.getServiceName(), found.getHost().getHostAddress());
                 if (box != null) boxes.add(box);
             }
-            String name = settings.getString(NAME_KEY, ""), address = typed != null ? typed : settings.getString(ADDRESS_KEY, null);
-            if (boxes.stream().noneMatch(one -> one.address.equals(address) || one.service.equals(name))) {
-                Strip.Box box = box(typed != null ? null : name, address);
-                if (box != null) boxes.add(0, box);
+            known.add(typed == null ? used() : new Strip.Box("", "", typed, 0));
+            for (Strip.Box one : known) {
+                Strip.Box box = boxes.stream().anyMatch(one::same) ? null : box(null, one.address);
+                if (box != null && boxes.stream().noneMatch(box::same)) boxes.add(box);
             }
+            boxes.sort(Comparator.comparing(one -> !used().same(one)));
             main.post(() -> done.accept(boxes));
         });
     }
 
-    /** @param service the name under which the search has found it; null: somebody has typed the address, and what it calls
-     *                 itself for good takes the place of the name */
+    /** What is remembered of the controller behind the TV. */
+    private Strip.Box used() {
+        return new Strip.Box(settings.getString(NAME_KEY, ""), "", settings.getString(ADDRESS_KEY, null), 0);
+    }
+
+    /** No other one is behind the TV so far. */
+    boolean fits(Strip.Box box) {
+        return !known() || used().same(box);
+    }
+
+    /** @param service the name under which the search has found it; null: it was not found, and tells its name itself */
     private Strip.Box box(String service, String address) {
         String info = ask(address, "/json/info", null);
+        if (info == null) return null;
         try {
-            JSONObject answer = info == null ? null : new JSONObject(info);
-            return answer == null ? null : new Strip.Box(service != null ? service : answer.optString("mac", address),
-                    answer.getString("name"), address, answer.getJSONObject("leds").getInt("count"));
+            JSONObject answer = new JSONObject(info);
+            int count = answer.getJSONObject("leds").getInt("count");
+            String name = service != null ? service : announced(ask(address, "/json/cfg", null));
+            return new Strip.Box(name != null ? name : answer.optString("mac", address), answer.getString("name"), address, count);
         } catch (JSONException otherDevice) {
             return null;
         }
@@ -672,8 +686,7 @@ final class Lights {
         network.execute(() -> {
             Strip.Box first = boxes.get(0);
             String before = settings.getString(BEFORE_KEY, null);
-            // The search may find one whose address was typed, and the other way round.
-            boolean same = first.service.equals(settings.getString(NAME_KEY, "")) || first.address.equals(settings.getString(ADDRESS_KEY, null));
+            boolean same = used().same(first);
             SharedPreferences.Editor edit = settings.edit();
             if (!same) {
                 if (laid != null) leave(before, ask("/json/cfg", null));
@@ -1324,6 +1337,12 @@ final class Lights {
         if (led == null || gamma == null) return null;
         return "{" + (on ? "\"pin\":\"\"," : "") + (remote == null ? "" : "\"nw\":{" + remote + "},") + "\"hw\":{\"led\":{" + led
                 + "}},\"light\":{" + gamma + "},\"if\":{\"live\":{\"mso\":" + on + "}},\"sv\":false}";
+    }
+
+    /** The name under which the search finds a controller with these settings; null when it does not announce itself. */
+    static String announced(String config) {
+        String name = found("\"mdns\":\"[^\"]+\"", config);
+        return name == null ? null : name.substring(8, name.length() - 1);
     }
 
     /** What the controller says about itself (/json/info): the live colours are for one segment alone (mainOnly). */

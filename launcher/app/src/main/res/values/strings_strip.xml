@@ -14,6 +14,9 @@
     <string name="strip_count_about">No red light? Hold Left until it appears at the end of the strip. Dark LEDs after it? Press Right. OK when it is right.</string>
     <!-- %1$d is the number of controllers that were found. -->
     <string name="strip_several">%1$d strips of lights found</string>
+    <!-- One strip was found, and it is not the one that TV Home knows: the title and the advice. Its name stands between them. -->
+    <string name="strip_other">Your lights do not answer, but others do</string>
+    <string name="strip_other_about">These shine now. OK if they are behind the TV. If not, check that yours have power, and open this page again.</string>
     <string name="strip_choose_about">The strip that shines now. Left and Right show the others. OK for the one behind the TV.</string>
     <string name="strip_all">All of them</string>
     <string name="strip_all_about">The longest one goes around the TV, and the others show the same colours. OK to use them all.</string>

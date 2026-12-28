@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -44,6 +45,22 @@ public class StripTest {
         assertEquals("wled-tv.local", Strip.host("wled-tv.local"));
         assertNull(Strip.host(" "));
         assertNull(Strip.host("http://"));
+    }
+
+    @Test public void theSameLightsAgain() {
+        Strip.Box used = new Strip.Box("wled-tv", "", "192.0.2.6", 0);
+        assertTrue(used.same(new Strip.Box("wled-tv", "TV", "192.0.2.9", 257)));   // a new address
+        assertTrue(used.same(new Strip.Box("00005e005301", "TV", "192.0.2.6", 257)));   // the address was typed
+        assertFalse(used.same(new Strip.Box("wled-kitchen", "Kitchen", "192.0.2.7", 60)));
+        assertFalse(new Strip.Box("", "", null, 0).same(new Strip.Box("wled-tv", "TV", "192.0.2.6", 257)));   // none so far
+    }
+
+    /** The settings of a controller begin like this (WLED 16). */
+    @Test public void theNameUnderWhichTheSearchFindsTheLights() {
+        String config = "{\"rev\":[1,0],\"vid\":2605030,\"id\":{\"mdns\":\"%s\",\"name\":\"TV\",\"inv\":\"Light\",\"sui\":false},\"nw\":{}}";
+        assertEquals("wled-tv", Lights.announced(String.format(config, "wled-tv")));
+        assertNull(Lights.announced(String.format(config, "")));   // it does not announce itself
+        assertNull(Lights.announced(null));   // no answer
     }
 
     @Test public void everyLedGetsItsEdge() {
