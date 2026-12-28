@@ -6,14 +6,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.media.ThumbnailUtils;
 import android.os.AsyncTask;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Behind the gear: the TV's own settings, and everything about Home. What has its own button on Home, the lights and the
@@ -230,6 +240,41 @@ public final class LauncherSettingsActivity extends RowsActivity {
         }
     }
 
+    /** The names of the wallpapers, each with its small picture. */
+    private static ArrayAdapter<String> pictured(Context box, String[] names, Drawable[] small) {
+        return new ArrayAdapter<String>(box, R.layout.row_wallpaper, names) {
+            @Override
+            public View getView(int at, View old, ViewGroup parent) {
+                TextView line = (TextView) super.getView(at, old, parent);
+                line.setCompoundDrawablesRelative(small[at], null, null, null);
+                return line;
+            }
+        };
+    }
+
+    /** Loads the small pictures one after the other until the box closes, the ones in view first. Only their own line changes:
+     *  a list that is told of new data builds every line again, and TalkBack reads the same name again. */
+    private void loadSmall(AlertDialog box, List<File> images, Drawable[] small, int chosen) {
+        Rect place = small[0].copyBounds();
+        ListView list = box.getListView();
+        int first = Math.max(0, Math.min(chosen, images.size() - 6));   // the box opens at the chosen line and shows about six
+        AtomicBoolean open = new AtomicBoolean(true);
+        box.setOnDismissListener(closed -> open.set(false));
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+            for (int i = 0; i < images.size() && open.get(); i++) {
+                int at = (first + i) % images.size();
+                Bitmap picture = ThumbnailUtils.extractThumbnail(ClockScene.decode(images.get(at), place.width(), place.height(), false),
+                        place.width(), place.height());
+                if (picture != null) runOnUiThread(() -> {
+                    small[at] = new BitmapDrawable(getResources(), picture);
+                    small[at].setBounds(place);
+                    TextView line = (TextView) list.getChildAt(at - list.getFirstVisiblePosition());   // null: not in view
+                    if (line != null) line.setCompoundDrawablesRelative(small[at], null, null, null);
+                });
+            }
+        });
+    }
+
     private void showWallpaperPicker() {
         File dir = Config.dir(this), folder = dir == null ? null : new File(dir, "wallpapers");
         if (folder != null) ownWallpapers(folder);
@@ -246,9 +291,14 @@ public final class LauncherSettingsActivity extends RowsActivity {
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
         int checked = "none".equals(current) ? labels.length - 1
                 : several && WallpaperRotation.CHOICE_ALL.equals(current) ? images.size() : indexOf(images, current);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.wallpaper_label)
-                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+        float density = getResources().getDisplayMetrics().density;
+        Drawable grey = new ColorDrawable(0x1FFFFFFF);   // until the picture is there, and for the last lines, which have none
+        grey.setBounds(0, 0, Math.round(96 * density), Math.round(54 * density));
+        Drawable[] small = new Drawable[labels.length];
+        Arrays.fill(small, grey);
+        AlertDialog.Builder box = new AlertDialog.Builder(this);
+        box.setTitle(R.string.wallpaper_label)
+                .setSingleChoiceItems(pictured(box.getContext(), labels, small), checked, (dialog, which) -> {
                     dialog.dismiss();
                     choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, which == labels.length - 1 ? "none"
                             : which == images.size() ? WallpaperRotation.CHOICE_ALL : images.get(which).getName()).apply();
@@ -261,8 +311,8 @@ public final class LauncherSettingsActivity extends RowsActivity {
                     changed();
                     refresh();
                 })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .setNegativeButton(android.R.string.cancel, null);
+        loadSmall(box.show(), images, small, checked);
     }
 
     /** Off, then every app with a TV entry point by name. Saved at once; it is read on the next boot. */

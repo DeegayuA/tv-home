@@ -163,7 +163,7 @@ walk() { # the class of a page, its name, its table: OK on every row from the to
       dialog) see
         if [ "$pkg $act $where" = "$app $app/$own$class other" ]; then   # the same page, but the focus has left its rows
           did=dialog; what="asks \"$first\", and Back closes it"
-          [ "$title" = Wallpaper ] && shot 36-walk-wallpapers   # the photos that come with the app are copied at this moment
+          [ "$title" = Wallpaper ] && sleep 2 && shot 36-walk-wallpapers   # the photos of the app are copied and read at this moment
           for _ in 1 2 3; do tv input keyevent BACK; see; [ "$where" = row ] && break; done   # the first Back may only put a keyboard away
         fi;;
     esac
