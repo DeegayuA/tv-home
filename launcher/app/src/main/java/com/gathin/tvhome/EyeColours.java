@@ -85,6 +85,7 @@ final class EyeColours {
         came = 0;
         every = Lights.of(ctx).lookEvery(0);
         feed = new EyeFeed(ctx, address(ctx), (picture, time) -> look(eye, picture, time));
+        Lights.of(ctx).camera(true);
         main.postDelayed(check, CHECK_MS);
     }
 
@@ -121,6 +122,7 @@ final class EyeColours {
         mark(false);
         if (sees) lights.accept(null);
         sees = false;
+        Lights.of(ctx).camera(false);
     }
 
     /** On the camera's thread. */

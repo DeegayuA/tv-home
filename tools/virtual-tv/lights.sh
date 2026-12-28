@@ -49,6 +49,9 @@ learn() { # the port of the camera
   [ "${sees:-0}" -ge 90 ] || { fail "after $(($(ms) - began)) ms the camera has not learnt at least 90 percent of the edge. The page says: \"$says\""; return; }
   echo "ok: the camera sees $sees percent of the edge ($(($(ms) - began)) ms): $says"
   key BACK; expect "$app/${own}LightsActivity" "Back leaves the page of the camera"
+  # "More settings", and there the last row, "Only after dark": else the lights stay off after standby whenever this runs by day.
+  key DPAD_DOWN DPAD_CENTER; for _ in $(seq 1 15); do in_focus LightsActivity lightsDarkOnly && break; tv input keyevent DPAD_DOWN; done
+  in_focus LightsActivity lightsDarkOnly && key DPAD_CENTER || fail "Down does not reach the row \"Only after dark\""
   key BACK BACK; expect "$app/${own}MainActivity" "Back leads from the lights to Home"
   follow "$1"
 }
@@ -57,21 +60,26 @@ look() { # the port of the camera: it looks at the TV from now on
 }
 no_look() { kill "$camera"; wait "$camera" 2> /dev/null; }   # a "wait" further down would wait for it for ever
 marks() { tv dumpsys window windows | grep -c 'TV Home camera mark'; }
+heard() { wc -l < "$out/36-lights.txt"; }   # so many messages the lights have had
+once() { # what shows() has returned, when that was, and heard() from before it: another look in between makes the lights dark
+  took=$(($(ms) - t)); [ "$1" = 0 ] || return; sleep 1
+  if ! tail -n "+$(($3 + 1))" "$out/36-lights.txt" | grep -q ' {"on":false'; then echo "ok: $2 the lights change once, and are never dark"
+  elif [ $took -lt 7000 ]; then fail "$2 the lights go dark in between, and the camera was not late ($took ms)"
+  else echo "note: $2 the camera was late ($took ms), and the lights went with the sound first"; fi   # they wait for Lights.FIRST_LOOK_MS
+}
 follow() { # the port of the camera, which has learnt the screen: the LEDs show what no app may look at
   helper_back   # the looks at the page have switched it off for a moment
   stand_in com.netflix.ninja Netflix netflix 00B000 0000E0 D0B000 D00000
   stand_in com.amazon.amazonvideo.livingroom "Prime Video" prime D0B000 D00000 00B000 0000E0
-  sleep 3; heard=$(wc -l < "$out/36-lights.txt"); tv am start -W -n com.netflix.ninja/android.app.Activity > /dev/null
-  shows "on live | top green, right blue, bottom yellow, left red" "the LEDs have the colours of an app that only the camera sees" 30; seen=$? took=$(($(ms) - t))
+  sleep 3; before=$(heard); tv am start -W -n com.netflix.ninja/android.app.Activity > /dev/null
+  shows "on live | top green, right blue, bottom yellow, left red" "the LEDs have the colours of an app that only the camera sees" 30; once $? "from Home to the app" "$before"
   shot 36g-camera-app; curl -sf -m 10 -o "$out/36g-camera-sees.jpg" "http://127.0.0.1:$1/picture"
-  # Another look in between makes the lights dark for a moment. They wait for a slow camera only so long (Lights.FIRST_LOOK_MS).
-  if [ $seen != 0 ]; then :
-  elif ! tail -n "+$((heard + 1))" "$out/36-lights.txt" | grep -q '{"on":false'; then echo "ok: from Home to the app the lights change once, and are never dark"
-  elif [ $took -lt 3500 ]; then fail "the lights go dark between Home and the app, and the camera was not late ($took ms)"
-  else echo "note: the camera was late ($took ms), and the lights went with the sound first"; fi
   [ "$(marks)" -gt 0 ] || fail "the grey mark is not on the screen while the camera looks"
   tv am start -W -n com.amazon.amazonvideo.livingroom/android.app.Activity > /dev/null
   shows "on live | top yellow, right red, bottom green, left blue" "and those of the next app" 15
+  tv input keyevent SLEEP; shows "off |" "the lights go off with the TV" 15; sleep 2
+  before=$(heard); tv input keyevent WAKEUP
+  shows "on live | top yellow, right red, bottom green, left blue" "the TV is on again, and so are the colours" 30; once $? "after the switch-on" "$before"
   no_look; shows "on sound" "without the camera the lights go with the sound again" 30
   [ "$(marks)" = 0 ] && echo "ok: the grey mark goes with the camera" || fail "the grey mark stays on the screen without the camera"
   look "$1"; shows "on live | top yellow, right red, bottom green, left blue" "the camera is back, and so are the colours" 30

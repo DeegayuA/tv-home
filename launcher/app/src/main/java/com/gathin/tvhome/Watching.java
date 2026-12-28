@@ -128,8 +128,8 @@ final class Watching implements DisplayManager.DisplayListener {
         if (!awake) return;
         // Not a film on a page of this app either: it may have HDR.
         TvLight.look(ctx, front.equals(ctx.getPackageName()) && Lights.page == null && !dreaming && !TvLight.hdr());
+        camera(source());   // the evening may have begun, and with it the lights: they wait for the camera's first look
         lights.follow();
-        camera(source());   // the evening may have begun, and with it the lights
         main.postDelayed(look, front.equals(TV_SETTINGS) ? LOOK_CLOSELY_MS : LOOK_MS);
     }
 
