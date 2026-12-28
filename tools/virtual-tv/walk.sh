@@ -160,7 +160,9 @@ walk() { # the class of a page, its name, its table: OK on every row from the to
     case $kind in
       next|more) see;;
       page) comes "$app/$own$note" && { did=page; what="opens $note, and Back closes it"; sleep 1; tv input keyevent BACK; comes "$app/$own$class"; }
-        see;;   # no look at the page behind the row: the screen saver never stands still
+        # No look at the page behind the row: the screen saver never stands still. After Back it can stay on the screen for
+        # two seconds, while Android already names this page as the one in front: so up to three looks.
+        for _ in 1 2 3; do see; there && break; done;;
       dialog) see
         if [ "$pkg $act $where" = "$app $app/$own$class other" ]; then   # the same page, but the focus has left its rows
           did=dialog; what="asks \"$first\", and Back closes it"

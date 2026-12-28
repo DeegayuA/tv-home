@@ -60,6 +60,8 @@ look() { # the port of the camera: it looks at the TV from now on
   /usr/bin/python3 "$here/camera.py" "$1" >> "$out/36-camera.txt" 2>&1 & camera=$!   # not another python3, which would not have its libraries
 }
 no_look() { kill "$camera"; wait "$camera" 2> /dev/null; }   # a "wait" further down would wait for it for ever
+shine() { /usr/bin/python3 "$here/lights.py" >> "$out/36-lights.txt" 2>&1 & lights=$!; }
+no_lights() { kill "$lights"; wait "$lights" 2> /dev/null; }
 marks() { tv dumpsys window windows | grep -c 'TV Home camera mark'; }
 heard() { wc -l < "$out/36-lights.txt"; }   # so many messages the lights have had
 once() { # what shows() has returned, when that was, and heard() from before it: another look in between makes the lights dark
@@ -83,6 +85,12 @@ follow() { # the port of the camera, which has learnt the screen: the LEDs show 
   shows "on live | top yellow, right red, bottom green, left blue" "the TV is on again, and so are the colours" 30; once $? "after the switch-on" "$before"
   no_look; shows "on sound" "without the camera the lights go with the sound again" 30
   [ "$(marks)" = 0 ] && echo "ok: the grey mark goes with the camera" || fail "the grey mark stays on the screen without the camera"
+  # The lights lose their power for a moment, and start dark. The app has to see that at its next look, every five minutes, and
+  # nobody touches the remote until then: so no screen saver now.
+  tv settings put system screen_off_timeout 1800000
+  no_lights; shine; for _ in $(seq 1 20); do wall | grep -q '^off |' && break; sleep 0.5; done
+  wall | grep -q '^off |' && echo "ok: the lights have started anew, and are dark" || fail "the lights do not start again: $(wall)"
+  shows "on sound" "they come back by themselves" 360
   look "$1"; shows "on live | top yellow, right red, bottom green, left blue" "the camera is back, and so are the colours" 30
   go_home; sleep 3
   tail -1 "$out/36-camera.txt" | grep -q "nobody looks" && echo "ok: Home closes the camera" || fail "the camera stays open on Home: $(tail -1 "$out/36-camera.txt")"
@@ -93,8 +101,8 @@ follow() { # the port of the camera, which has learnt the screen: the LEDs show 
 apt() { sudo timeout 120 apt-get "$@" < /dev/null > /dev/null; }
 need="python3-numpy python3-pil"; apt install -y -qq $need || { apt update -qq; apt install -y -qq $need; } || fail "the camera's libraries cannot be installed"
 sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=80   # WLED always has port 80
-/usr/bin/python3 "$here/lights.py" > "$out/36-lights.txt" 2>&1 & lights=$!; look 8099
+shine; look 8099
 for _ in $(seq 1 20); do grep -q ready "$out/36-camera.txt" && grep -q ready "$out/36-lights.txt" && break; sleep 0.5; done
 if grep -q ready "$out/36-camera.txt" && grep -q ready "$out/36-lights.txt"; then learn 8099; else fail "the camera or the lights do not start"; fi
-go_home; no_look; kill "$lights"; wait "$lights" 2> /dev/null
+go_home; no_look; no_lights
 echo "--- the camera"; cat "$out/36-camera.txt"; echo "--- the lights"; tail -40 "$out/36-lights.txt" | cut -c1-300

@@ -32,6 +32,7 @@ state = {"on": False, "bri": 128, "transition": 7, "nl": {"on": False, "dur": 60
                   "col": [[255, 160, 0], [0, 0, 0], [0, 0, 0]], "fx": 0, "sx": 128, "ix": 128, "pal": 0, "rev": False, "mi": False}]}
 leds = [(0, 0, 0)] * LEDS
 until = 0.0   # so long the colours for single LEDs count
+born = time.monotonic()
 
 
 def named(some):
@@ -66,6 +67,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/wall":
             self.answer("text/plain", wall())
         elif self.path in ("/json/info", "/json/state", "/json/cfg"):
+            info["uptime"] = int(time.monotonic() - born)
             told = {"/json/info": info, "/json/state": state, "/json/cfg": config}[self.path]
             self.answer("application/json", json.dumps(told, separators=(",", ":")))
         else:

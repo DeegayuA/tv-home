@@ -224,7 +224,7 @@ These are records of what its users did on those TVs. They are not tests of TV H
 
 | Your TV | What to expect |
 | --- | --- |
-| Android TV or Google TV, Android 8 or newer | The home screen is built on the launcher of CleanYourTV, so it should start where that one does. This is expected, not tested: TV Home has changed that launcher and added much to it. The lights, the screen saver and the films are TV Home's own additions, tried on one TV. What the Menu button, the Source button and HDMI do on TVs of other makers was tried on virtual TVs only |
+| Android TV or Google TV, Android 8 or newer | The home screen is built on the launcher of CleanYourTV, so it should start where that one does. This is expected, not tested: TV Home has changed that launcher and added much to it. The lights, the screen saver and the films are TV Home's own additions, tried on one TV. What the Menu button and HDMI do on TVs of other makers was tried on virtual TVs only. The Source button could not be tried there: a virtual TV keeps it for itself |
 | A TV from TCL with Android TV or Google TV | Probably also a few extras, such as light that follows the brightness of the TV, SDR or HDR chosen by the app, and the brightness of the TV by the time of day. They use a part of TCL's own software and have been tried on one TV |
 | Fire TV | Not tried. Fire OS does not let another app be the home screen. CleanYourTV reports one exception, a Fire TV Stick 4K of the second generation (2023, Fire OS 8): there its launcher still runs on top of Amazon's home, with a setting for that. Nearly all its other Fire TV lists only switch apps off |
 | A few TCL sets made for China | They refuse every other home screen, says CleanYourTV |
@@ -396,8 +396,8 @@ The public version before it was 1.0.100. New since then:
   See [A camera for everything else](#a-camera-for-everything-else)
 - **The Menu button** on Home opens the little menu of the gear
 - **For TVs from other makers:** an HDMI tile that cannot open its socket directly opens the TV's own list of sources, or the TV's
-  own home screen. The Source button on Home opens such a list too, where the TV passes this button on to an app. This was tried on
-  virtual TVs only
+  own home screen. This was tried on virtual TVs only. The Source button on Home opens such a list too, where the TV passes this
+  button on to an app. That could not be tried yet: a virtual TV keeps this button for itself
 - **"About this TV" in Settings** shows what the TV is, and the name of each button that you press. Take a photo of it when
   something does not work
 - **The wallpaper list shows a small picture** of every photo, and eight photos from Patagonia are new

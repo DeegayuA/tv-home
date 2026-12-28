@@ -37,6 +37,13 @@ public class MusicLayerTest {
         assertFalse("an old WLED", Lights.alone("{\"live\":true,\"lm\":\"UDP\"}"));
     }
 
+    /** Dark lights whose controller has started after the last look have lost their power: nobody has switched them off. */
+    @Test public void theControllerSaysHowLongItHasBeenRunning() {
+        assertEquals(7_000L, Lights.uptime("{\"ver\":\"16.0.1\",\"uptime\":7,\"time\":\"2026-12-28, 23:15:00\"}"));
+        assertEquals("fifty days", 4_320_000_000L, Lights.uptime("{\"uptime\":4320000}"));
+        assertTrue("one that does not say it has always been running", Lights.uptime("{\"live\":true}") > 1L << 60);
+    }
+
     @Test public void itGoesAndThePictureGetsItsPlaceBack() {
         assertEquals("{\"tt\":0,\"bs\":0,\"udpn\":{\"nn\":true},\"seg\":[{\"id\":0,\"frz\":false,\"start\":0,\"stop\":10,\"len\":10,\"grp\":1,"
                 + "\"spc\":0,\"of\":3,\"rev\":true},{\"id\":1,\"stop\":0}]}", Lights.flat(STATE));

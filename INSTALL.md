@@ -65,8 +65,9 @@ When a TV has no page for a step, the line says so. The script on a computer can
 
 ## What is different on other TVs
 
-This home was made on a TCL TV with Google TV, the only TV on which it has been in long use. What it does for the Menu button, the
-Source button and HDMI on TVs of other makers was tried on virtual TVs only. On other TVs:
+This home was made on a TCL TV with Google TV, the only TV on which it has been in long use. What it does for the Menu button and
+HDMI on TVs of other makers was tried on virtual TVs only. The Source button could not be tried there, because a virtual TV keeps it
+for itself. On other TVs:
 
 - **HDMI:** a socket gets a tile only when the TV tells apps about its sockets. A box or a stick has none. The names you
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the

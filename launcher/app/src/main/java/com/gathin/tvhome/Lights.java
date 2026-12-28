@@ -132,7 +132,7 @@ final class Lights {
     /** The controller goes dark by itself after ALONE minutes: no light burns all night because the TV has lost its power
      *  or the Wi-Fi. While the TV is on it says so every few minutes. */
     private static final int ALONE = 15;
-    private static final long HERE_MS = 5 * 60_000L, SOON_MS = 10_000L, TIMER_MS = 300L;
+    private static final long HERE_MS = 5 * 60_000L, SOON_MS = 10_000L, TIMER_MS = 300L, STEADY_MS = 20_000L;
     private static final long PAUSE_MS = 2_000L, SEARCH_MS = 8_000L, SEARCH_AGAIN_MS = 60_000L;
     private static final int TIMEOUT_MS = 3_000, WIFI_SECONDS = 30, MAX_BYTES = 64 * 1024;
     /** In place of a message: put the lights back as they were. */
@@ -205,6 +205,8 @@ final class Lights {
     private boolean apart;
     /** This app has lit them, and has not switched them off since. */
     private boolean lit;
+    /** When they shone, as far as this app knows. 0: at the last look somebody had switched them off. */
+    private long shoneAt;
 
     private Lights(Context application) {
         this.application = application;
@@ -1014,19 +1016,29 @@ final class Lights {
      *  dark: it would take that for their brightness, and stay dark when somebody switches them on. */
     private void stay() {
         faded();
-        stay(settings.getString(ADDRESS_KEY, null));
+        String address = settings.getString(ADDRESS_KEY, null), info = lit ? ask(address, "/json/info", null) : null;
+        if (info != null) {
+            if (laid != null) apart = alone(info);   // no longer when it has started anew: then the next tell() lays the layer again
+            long now = SystemClock.elapsedRealtime(), runs = uptime(info);
+            if (shoneAt == 0 || now - runs <= shoneAt) shoneAt = stay(address) ? now : 0;
+            // It has lost its power for a moment, and is dark now or shows a look of its own. Whether somebody had switched the
+            // lights off just before that, nobody can tell. One that starts again and again would only flicker: it has to run
+            // for a while first.
+            else if (runs >= STEADY_MS) main.post(() -> show(true));
+        }
         if (SystemClock.elapsedRealtime() >= othersAt) for (Strip.Box box : others()) stay(box.address);
-        String info = laid == null ? null : ask("/json/info", null);
-        if (info != null) apart = alone(info);   // no longer when it has started anew: then the next tell() lays the layer again
         fadedAt = SystemClock.elapsedRealtime() + 200L;
     }
 
-    private void stay(String address) {
+    /** @return whether they shine. No answer says nothing: as at the last look then */
+    private boolean stay(String address) {
         String now = lit ? ask(address, "/json/state", null) : null;
-        if (now == null || !now.startsWith("{\"on\":true")) return;
+        if (now == null) return shoneAt != 0;
+        if (!now.startsWith("{\"on\":true")) return false;
         ask(address, "/json/state", "{" + TIMER_OFF + fade(1) + "}");
         SystemClock.sleep(TIMER_MS);
         ask(address, "/json/state", "{" + TIMER + fade(1) + "}");
+        return true;
     }
 
     /** Delivers the newest message; false when the controller does not answer. */
@@ -1069,7 +1081,10 @@ final class Lights {
                     + (over != null ? "\"seg\":" + over + "}" : apart && strip.wanted() ? layered(look, count(), null) : look);
             if (off) settings.edit().putBoolean(DARK_KEY, true).apply();   // first: they may be dark though the answer gets lost
             if (ask("/json/state", text) == null) return false;
-            if (back || switches) lit = !back && !off;
+            if (back || switches) {
+                lit = !back && !off;
+                shoneAt = SystemClock.elapsedRealtime();
+            }
             fadedAt = SystemClock.elapsedRealtime() + (back || off ? GONE : QUICK) * 100L + 100L;
             if (switches) settings.edit().putBoolean(DARK_KEY, off).apply();
             tellOthers(off ? dark : message, back);
@@ -1138,6 +1153,7 @@ final class Lights {
         dipped = false;
         if (switches) {
             lit = true;
+            shoneAt = SystemClock.elapsedRealtime();
             settings.edit().putBoolean(DARK_KEY, false).apply();
         }
         fadedAt = SystemClock.elapsedRealtime() + COME * 100L + 100L;
@@ -1370,6 +1386,12 @@ final class Lights {
     /** What the controller says about itself (/json/info): the live colours are for one segment alone (mainOnly). */
     static boolean alone(String info) {
         return found("\"liveseg\":\\d", info) != null;   // else -1
+    }
+
+    /** So long the controller has been running (/json/info). One that says nothing about it: always. */
+    static long uptime(String info) {
+        String runs = found("\"uptime\":\\d+", info);
+        return runs == null ? Long.MAX_VALUE / 2 : Long.parseLong(runs.substring(9)) * 1000L;
     }
 
     private static String found(String what, String in) {
