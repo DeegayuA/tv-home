@@ -224,10 +224,10 @@ final class Shelf {
             Bitmap plain = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(plain);
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            paint.setShader(new RadialGradient(w * 0.74f, h * 0.36f, w * 0.7f, 0xFF000000 | colour, 0xFF08090B, Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(w * 0.74f, h * 0.41f, w * 0.7f, 0xFF000000 | colour, 0xFF08090B, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
             boolean banner = mine.getIntrinsicWidth() > mine.getIntrinsicHeight() * 1.3f;
-            int wide = banner ? AppAdapter.POSTER_W_PX : 240, high = banner ? AppAdapter.POSTER_H_PX : 240, left = (int) (w * 0.74f) - wide / 2, top = (int) (h * 0.38f) - high / 2;
+            int wide = banner ? AppAdapter.POSTER_W_PX : 240, high = banner ? AppAdapter.POSTER_H_PX : 240, left = (int) (w * 0.74f) - wide / 2, top = (int) (h * 0.43f) - high / 2;   // clear of the round buttons
             Bitmap sharp = Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888);
             mine.setBounds(0, 0, wide, high);
             mine.draw(new Canvas(sharp));

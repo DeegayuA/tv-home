@@ -7,7 +7,7 @@
 A free launcher for Android TV and Google TV, with ambient light for [WLED](https://kno.wled.ge) strips, a lofi screen saver and your own films.<br>
 Open source, 11.6 MB, without an account, tracking or advertisements of its own. It also works without an LED strip.
 
-**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.1.10](#new-in-version-1110) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
+**[Download](https://github.com/DeegayuA/tv-home/releases/latest)** · **[Install in three steps](#install)** · [Which TVs](#which-tvs) · [New in 1.1.13](#new-in-version-1113) · [What the lights can and cannot follow](#what-the-lights-can-and-cannot-follow) · [Questions](#questions)
 
 [![Version](https://img.shields.io/github/v/release/DeegayuA/tv-home?label=version&color=0E7490)](https://github.com/DeegayuA/tv-home/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/DeegayuA/tv-home/build.yml?branch=main)](https://github.com/DeegayuA/tv-home/actions/workflows/build.yml)
@@ -327,7 +327,7 @@ too late on your TV.
 
 That is WLED, not TV Home: after a power cut or a restart it switches the strip on by itself. In WLED, open Config, "LED &
 Hardware", part "Power up": take away the tick at "Turn LEDs on after power up/reset", and set "Apply preset at boot" to 0. TV Home
-switches the lights on when it needs them. If the controller restarts while the TV is on, the lights come back by themselves within
+switches the lights on when it needs them. If the controller restarts while the TV is on, the lights usually come back by themselves within
 about five minutes (from version 1.1.11 on; before that they stay dark until you open another app).
 
 </details>
@@ -387,6 +387,21 @@ The drawn scenes need none; only the weather asks for its data. Videos from YouT
 In part. Many of the older texts are translated. The newer pages, such as lights, films and the screen saver, are in English.
 
 </details>
+
+## New in version 1.1.13
+
+A small update after 1.1.10. Nobody has tried these changes on a real TV yet. The wallpaper, the lights and "About this TV" were
+tried on virtual TVs, the rest only in tests of the code:
+
+- **Your wallpaper is there after the TV starts**, also on a TV where Home starts before it can read the file
+- **"Continue watching"** appears only with suggestions that you have begun to watch
+- **More menu buttons work.** Where the TV knows the menu button under another name, such as "Settings" or "Contents menu", it opens
+  the little menu of the gear on Home too
+- **HDMI on some TVs from other makers:** where a tile opens the TV's own home screen, TV Home no longer takes the maker's settings app
+  for it
+- **The lights come back by themselves**, usually within about five minutes, when their controller restarts while the TV is on
+- **"About this TV" says more:** the home screens of the TV, the apps that can show HDMI, and the last buttons that you pressed
+- **The newest of CleanYourTV**, up to 29 December 2026
 
 ## New in version 1.1.10
 
@@ -677,7 +692,7 @@ run the tests before you send a pull request.
 ## Thanks and licences
 
 TV Home is built on the launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) by Gathin. Thank you! Without it this
-project would not exist. TV Home also takes over its updates: version 1.1.10 has them up to 27 December 2026.
+project would not exist. TV Home also takes over its updates: version 1.1.13 has them up to 29 December 2026.
 The code is free under the [GPL 3.0](LICENSE).
 
 <details>
