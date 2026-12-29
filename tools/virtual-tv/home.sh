@@ -1,9 +1,11 @@
 # What Home and its pages do with the remote, on the virtual TV. A part of try.sh, which has started Home.
 
 key DPAD_UP; sleep 2; shot 03-button
-key DPAD_RIGHT; sleep 2; shot 04-next-episode
-key DPAD_CENTER; sleep 2; expect com.google.android.youtube.tv "OK on the button opens YouTube"
-tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
+if in_focus MainActivity heroWatch || tv ping -c 1 -W 2 www.youtube.com | grep -q '^PING'; then
+  key DPAD_RIGHT; sleep 2; shot 04-next-episode
+  key DPAD_CENTER; sleep 2; expect com.google.android.youtube.tv "OK on the button opens YouTube"
+  tv dumpsys activity activities | grep -m1 -oE 'dat=https://www.youtube.com/[^ ]*' || fail "no video was handed to YouTube"
+else echo "::warning::this virtual TV has no internet, so Home has no big picture, and its button was not tried"; fi
 button home; expect "$app" "the Home button brings the home screen back"; sleep 2; shot 05-after-home
 # No HDMI here, so no tiles for the TV and the PS5: YouTube is the first one.
 key DPAD_CENTER; expect com.google.android.youtube.tv "OK on the YouTube tile opens YouTube"
@@ -42,7 +44,7 @@ front | grep -q "$app" && fail "after Agree the settings of the TV do not open"
 tv settings put secure enabled_accessibility_services "$helpers"
 helper_back
 # The moon: the page of the screen saver. A quarter of the brightness, seen at once when its first row starts it.
-page SaverSettingsActivity 26a-saver-page 3 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER
+page SaverSettingsActivity 26a-saver-page 3 $saver
 key DPAD_DOWN DPAD_RIGHT; sleep 1; shot 26b-saver-picture
 key DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_LEFT; sleep 1; shot 26c-saver-brightness
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; sleep 1; shot 26d-saver-below

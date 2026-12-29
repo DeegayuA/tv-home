@@ -35,7 +35,11 @@ page() { # class, picture, seconds, the keys that open it from Home
   go_home; name=$1; picture=$2; wait=$3; shift 3
   key "$@"; expect "$app/$own$name" "the remote opens $name"; sleep "$wait"; shot "$picture"
 }
-settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER"   # the gear
+# The gear is the last of the round buttons, and Right stops there. So this does not depend on where Up arrives: that is another
+# button when there is no internet, because Home then has no big picture with a button of its own. Five times Right is enough for
+# six buttons, the most that Home shows here: sources, Wi-Fi, lights, house, moon, gear.
+settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER"
+saver="${settings% *} DPAD_LEFT DPAD_CENTER"   # the moon, next to the gear
 in_focus() { tv dumpsys activity "$app/$own$1" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:[a-z]+/$2[ }]"; }   # a page, a row: see focused
 
 # Stand-ins for the apps of the first row: they have the real package names and only show an empty screen, or a colour along

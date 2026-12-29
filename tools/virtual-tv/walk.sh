@@ -8,9 +8,9 @@
 # PART TWO presses the arrows on Home faster than a hand can. Then Home has to show the tile that has the focus.
 # PART THREE opens "My films" and its page "Home servers", which has to end its search with the row "Look again".
 #
-# The time, counted for the virtual TV (28, 20 and 10 rows, six tiles on Home): 445 seconds.
+# The time, counted for the virtual TV (28, 20 and 10 rows, six tiles on Home): 457 seconds.
 #   92 looks at the screen of 3.2 s: Android waits a second for a still screen, and needs two to start and to read   294 s
-#   the three pages, opened as try.sh opens them: Home 5.2 s, 1 s for each of 17 keys, 1 s to stand, the picture      39 s
+#   the three pages, opened as try.sh opens them: Home 5.2 s, 1 s for each of 29 keys, 1 s to stand, the picture      51 s
 #   83 commands with keys of 0.3 s, and the 11 quick ones of part two                                                 30 s
 #   the six pages behind rows: until they are in front, a second there, until they are gone                           12 s
 #   part two: Home at its beginning and at its end, two slow presses                                                  12 s
@@ -190,7 +190,7 @@ walk() { # the class of a page, its name, its table: OK on every row from the to
 }
 page LightsActivity 31-walk-lights 1 $settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; walk LightsActivity Lights "$rows_lights"
 page LauncherSettingsActivity 32-walk-settings 1 $settings; walk LauncherSettingsActivity Settings "$rows_settings"
-page SaverSettingsActivity 33-walk-saver 1 DPAD_UP DPAD_UP DPAD_RIGHT DPAD_CENTER; walk SaverSettingsActivity "Screen saver" "$rows_saver"
+page SaverSettingsActivity 33-walk-saver 1 $saver; walk SaverSettingsActivity "Screen saver" "$rows_saver"
 
 # PART TWO. First slowly from the left to the right, for the name that Home shows large for each tile: the name of a new
 # video where the tile has one, else the name of the tile. Then the quick presses: r l u d are Right, Left, Up and Down,

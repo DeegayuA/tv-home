@@ -5,8 +5,17 @@
 changes() { tv "end=\$((\$(date +%s) + 6)); while [ \$(date +%s) -lt \$end ]; do pm disable-user --user 0 com.example.changes$1; sleep $2; pm enable com.example.changes$1; sleep $2; done" > /dev/null; }
 
 echo "--- 1500 random presses on the remote"
-timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tail -4
+# Without the helper for the buttons, Home has no row "Restart". That row opens Android's power menu, which breaks down on this
+# virtual TV and ends the random presses, and a press on "Power off" there would end the whole test.
+tv settings delete secure enabled_accessibility_services > /dev/null; sleep 3
+says=$(timeout 300 adb shell monkey -p $app -c android.intent.category.HOME --throttle 40 --pct-nav 45 --pct-majornav 45 --pct-appswitch 10 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-anyevent 0 --pct-rotation 0 --pct-flip 0 --pct-pinchzoom 0 1500 </dev/null | tr -d '\r' | tail -8)
+echo "$says"; did=$(echo "$says" | sed -n 's/^Events injected: //p')
+[ "${did:-0}" -ge 1500 ] && echo "ok: all of the random presses arrived" || fail "only ${did:-0} of the 1500 random presses arrived"
+tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService
+helper_back || fail "the helper for the Home button does not come back"
 button home; expect "$app/${own}MainActivity" "Home still works afterwards"; sleep 3; shot 16-after-random-presses
+on_top() { tv dumpsys window | grep -m1 mCurrentFocus; }   # a menu of Android's own is no page: "front" does not see it
+on_top | grep -q "$app/" || { echo "something lies over Home, so Back: $(on_top)"; key BACK; on_top | grep -q "$app/" || fail "after the random presses something stays over Home: $(on_top)"; }
 # Apps that change in the very moment in which Home starts, as Google's own apps do after a restart of the TV: a tile
 # gets the focus all the same. Two more apps with a tile change for that, in two rhythms, because Android tells a home
 # screen only about apps that it can see. Twenty-four starts, each a little later among the changes, because it takes
