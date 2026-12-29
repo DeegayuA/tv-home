@@ -31,11 +31,28 @@ in that folder and type this, with the address of your TV:
 The first time the TV asks "Allow USB debugging?". Tick "Always allow from this computer" and choose Allow with the remote.
 At the end the script lists what worked and what your TV refused.
 
-- With the lofi screen saver too: `bash install.sh 192.0.2.10 --screensaver`
-- A newer version later: the same command again. An update switches the helper for the Home button off, and the script
-  switches it on again.
+**If the script does not find the TV:** some TVs let a computer in only through "Wireless debugging". It stands in "Developer
+options" too. Leave "USB debugging" on, switch "Wireless debugging" on as well, open it and choose to pair with a code. The TV
+shows an address with a port and a code. Type them like this:
 
-Afterwards switch "USB debugging" off again. While it is on, a computer in your network can ask to be let in.
+    adb pair 192.0.2.10:37000 123456
+
+If `adb` does not know the word `pair`, it is older than version 30. Some Linux systems still bring such a one. Then remove it,
+take the newer one from Google's page in step 2, and let the computer find it: `export PATH="/path/to/platform-tools:$PATH"`.
+
+Then start the script with the other port, the one on the page "Wireless debugging" itself:
+
+    bash install.sh 192.0.2.10:41000
+
+After a restart of the TV "Wireless debugging" can be off, and each time it is switched on the port is a new one. We know this from
+the notes of CleanYourTV and have not tried our script on such a TV.
+
+- With the lofi screen saver too: `bash install.sh 192.0.2.10 --screensaver`
+- A newer version later: switch "USB debugging" on again, then the same command (with "Wireless debugging": with its new port).
+  An update switches the helper for the Home button off, and the script switches it on again.
+
+Afterwards switch "USB debugging" off again, and "Wireless debugging" too. While one of them is on, a computer in your network
+can ask to be let in. Some cheap TVs and projectors do not even ask: there, every device in your network gets in.
 
 ## Without a computer
 
@@ -81,8 +98,10 @@ for itself. On other TVs:
   play opens in VLC, if you install it, or in another player on the TV. On this TCL that can be the TV's own film player,
   which does not exist elsewhere.
 - **Apps:** a tile for an app that is not on your TV is left out, and another app takes its place.
-- **After a restart** the TV's own home may show first. Press Home once. Where the TV lets you choose this home in the step
-  "Home screen", it comes up by itself.
+- **After a restart** the TV's own home may show first. Press Home once. If the TV then asks which home screen to use, choose
+  "Home" and then "Always". Where the TV lets you choose this home in the step "Home screen", it comes up by itself.
+- **Volume:** on some TVs, holding the volume button moves the sound by one step only while the helper for the Home button is
+  on. Press the button several times instead.
 - **A TV with 1 GB of memory:** the videos of the screen saver come in Full HD at most, unless you choose more under
   Settings, Screen saver, "Quality".
 - **The lights** need a WLED controller in the same network as the TV, set up and working. Other lights, such as Philips
@@ -94,6 +113,9 @@ for itself. On other TVs:
 With the computer (switch "USB debugging" on again first):
 
     bash install.sh 192.0.2.10 --undo
+
+If you needed "Wireless debugging" for the installation, switch that on again too, and use the address with the port that it
+shows now.
 
 Before the first change the script writes down the old values, in the file `tv-home-before-….txt` next to it. Keep that
 file: `--undo` puts these values back.

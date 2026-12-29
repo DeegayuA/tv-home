@@ -84,7 +84,8 @@ reach() {
     "1. The TV is on, and it is in the same network (Wi-Fi) as this computer." \
     "2. The address is right. You find it in the settings of the TV, under Network & Internet, on the page of your network." \
     "3. The TV lets a computer in. In its settings under System (or Device Preferences), About, press OK seven times on" \
-    "   \"Build\". Go one page back, open \"Developer options\" and switch on \"USB debugging\"."
+    "   \"Build\". Go one page back, open \"Developer options\" and switch on \"USB debugging\"." \
+    "4. Some TVs need \"Wireless debugging\" too. INSTALL.md shows how: \"If the script does not find the TV\"."
 }
 
 # ---- how the TV is now ------------------------------------------------------------------------------
@@ -205,7 +206,9 @@ install() {
   fi
   tell "Now press Home on the remote: the new home screen comes. If it is still the old one, open the new one there like" \
     "any other app (its name is Home), then Home screen settings, Set up this TV, and do step 1." \
-    "You can switch \"USB debugging\" off on the TV again. To go back: bash install.sh ${address%:5555} --undo"
+    "You can switch \"USB debugging\" off on the TV again. To go back, switch it on and type:" \
+    "    bash install.sh ${address%:5555} --undo"
+  [ "${address##*:}" = 5555 ] || echo "The same goes for \"Wireless debugging\". It has another port then: use that one."
 }
 
 # ---- and back ---------------------------------------------------------------------------------------

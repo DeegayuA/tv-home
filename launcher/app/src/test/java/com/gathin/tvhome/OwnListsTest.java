@@ -30,6 +30,20 @@ public class OwnListsTest {
         assertEquals("a list of videos is no video", LINK, OwnLists.item(APP, "Mix", "", still, LINK, true, "").link);
     }
 
+    @Test public void onlyWhatWasBegunSaysSo() {
+        long now = 1_800_000_000_000L, day = 86_400_000L;
+        int begun = 0, next = 1, saved = 3;   // Android's numbers for why an entry is there
+        assertEquals("Go on", OwnLists.note(600, 1000, begun, now, now, "Go on"));
+        assertEquals("an app that says nothing more", "Go on", OwnLists.note(0, 0, begun, 0, now, "Go on"));
+        assertEquals("a next episode that somebody has begun", "Go on", OwnLists.note(600, 1000, next, now, now, "Go on"));
+        assertEquals("", OwnLists.note(0, 1000, next, now, now, "Go on"));
+        assertEquals("", OwnLists.note(0, 0, saved, now, now, "Go on"));
+        assertEquals("the end is still to come", "Go on", OwnLists.note(950, 1000, begun, now, now, "Go on"));
+        assertNull("as good as finished", OwnLists.note(951, 1000, begun, now, now, "Go on"));
+        assertEquals("Go on", OwnLists.note(600, 1000, begun, now - 90 * day, now, "Go on"));
+        assertNull("forgotten", OwnLists.note(600, 1000, begun, now - 91 * day, now, "Go on"));
+    }
+
     @Test public void whatCannotBeShownIsLeftOut() {
         assertNull(OwnLists.item(APP, "", "x", PICTURE, LINK, false, ""));
         assertNull(OwnLists.item(APP, "x", "x", PICTURE, "", false, ""));

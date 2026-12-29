@@ -352,6 +352,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             onStorageMounted();
         }
     };
+    /** The folder with the wallpaper could not be read when Home was built (Config.themeFolderReady). */
+    private boolean folderMissing;
+    private int folderTries;
+    /**
+     * Looks for that folder every 2 s while Home is in front, for 3 minutes at most. Nothing but the pictures lies only
+     * there, so only the wallpaper is made anew. Building all of Home anew would close an open menu, drop the tile that
+     * somebody is moving, and forget the app that is to open after a start of the TV.
+     */
+    private final Runnable folderCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (Config.themeFolderReady(MainActivity.this)) {
+                folderMissing = false;
+                wallpaperPlayer.close();   // it had no picture, so nothing of it is on the screen
+                wallpaperPlayer = new WallpaperPlayer(MainActivity.this, root, Config.load(MainActivity.this));
+                wallpaperPlayer.start();
+            } else if (++folderTries < 90) {
+                handler.postDelayed(this, 2000);
+            }
+        }
+    };
     /** hidden_apps as the adapter sees them (config.xml or a theme's config.json): a hidden app gets no card either. */
     private Set<String> hiddenApps = Collections.emptySet();
     /** library_excluded_apps: packages the App library catalogue never offers. */
@@ -539,7 +560,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
+        boolean folderReady = Config.themeFolderReady(this);   // asked first: the folder can come while the next line runs
         Config cfg = Config.load(this);
+        folderMissing = !folderReady && cfg.wallpapers.isEmpty();
         homeAppKeys = RemoteKeys.parseAppKeys(cfg.appKeys);
         clockFormat = cfg.clockFormat;
         ClockFormat.apply(getWindow().getDecorView(), clockFormat);
@@ -1302,6 +1325,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (gameDay != null) gameDay.start();
         sky.update();
         wallpaperPlayer.start();
+        if (folderMissing) folderCheck.run();
         handler.postDelayed(minuteTick, MINUTE_MS);
         boolean snows = festive ? Festival.CHRISTMAS.equals(festival.name) : season.equals("christmas");
         if (snows && animations && !reducedMotion && snow == null) {   // behind the text and the tiles
@@ -1494,6 +1518,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         endEditing();
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
+        handler.removeCallbacks(folderCheck);
         if (snow != null) root.removeView(snow);   // an app gets all of the TV's power
         snow = null;
         stopAmbientAnimation();
@@ -4299,7 +4324,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     // active source, which wakes it.
                     for (TvInputInfo device : devices) {
                         CharSequence name = InputNames.tidy(device.loadCustomLabel(this));
-                        if (name == null || name.length() == 0) name = named ? custom : device.loadLabel(this);
+                        if (name == null || name.length() == 0) {
+                            name = named ? custom : InputNames.device(device.loadLabel(this),
+                                    device.getServiceInfo().loadLabel(getPackageManager()));
+                        }
                         String deviceLabel = name == null || name.length() == 0 ? label : name + " \u00B7 " + label;
                         final String deviceId = device.getId();
                         int state = hdmiStateBogus && !inputsCecStateOnly ? -1 : tim.getInputState(deviceId);

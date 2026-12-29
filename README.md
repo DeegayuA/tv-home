@@ -206,8 +206,8 @@ TV Home itself has been in long use on one TV only: a 65-inch TCL C645 with Goog
 also installed on one TV of another maker, and there the Menu button and HDMI did not work. Version 1.1.10 has a repair for both,
 but so far it has been tried on virtual TVs only, with stand-ins for the parts of such a TV. Its home screen is built on the
 launcher of [CleanYourTV](https://github.com/Gathin23/cleanyourtv), though, and that project has records of many more TVs. Its
-users have sent it lists for **565 models from 153 brands**. Each list says which preinstalled apps one owner switched off on
-that TV. Many notes also say how its launcher went there, and about 50 say that it was not installed or could not be. 529 of
+users have sent it lists for **568 models from 156 brands**. Each list says which preinstalled apps one owner switched off on
+that TV. Many notes also say how its launcher went there, and about 50 say that it was not installed or could not be. 532 of
 the lists are for Android 8 or newer without Fire OS. The README of CleanYourTV names anything with Android TV or Google TV as
 supported, and Android 8 as the lowest version for its launcher.
 
@@ -219,7 +219,7 @@ supported, and Android 8 as the lowest version for its launcher.
 | Philips | 29 | BenQ | 8 | NVIDIA Shield | 4 |
 | Hisense | 22 | JVC | 8 | Google | 3 |
 
-<sub>Fifteen of the 153 brands, with the number of lists of each in December 2026, from [the README of CleanYourTV](https://github.com/Gathin23/cleanyourtv#supported-tvs): the thirteen with the most lists apart from Amazon's Fire TV (9) and XGIMI, whose nine lists are for projectors, and two more that many people ask about. The numbers count every list of a brand, also the few for Fire TV and for Android 7 or older. All models are in [its table](https://github.com/Gathin23/cleanyourtv/blob/main/examples/README.md).<br>
+<sub>Fifteen of the 156 brands, with the number of lists of each in December 2026, from [the README of CleanYourTV](https://github.com/Gathin23/cleanyourtv#supported-tvs): the thirteen with the most lists apart from Amazon's Fire TV (9) and XGIMI, whose nine lists are for projectors, and two more that many people ask about. The numbers count every list of a brand, also the few for Fire TV and for Android 7 or older. All models are in [its table](https://github.com/Gathin23/cleanyourtv/blob/main/examples/README.md).<br>
 These are records of what its users did on those TVs. They are not tests of TV Home.</sub>
 
 | Your TV | What to expect |

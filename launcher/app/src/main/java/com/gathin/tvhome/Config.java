@@ -469,6 +469,22 @@ final class Config {
     }
 
     /**
+     * False while something of Home lies in that folder and the folder cannot be read yet: a pushed theme (readOverlay kept
+     * a private copy of its config.json, but not of its pictures), or the wallpaper chosen in Launcher settings. At boot some
+     * TVs start Home before shared storage is up (Xiaomi MiTV-MOEU0, Google TV 14), and Home came up without its wallpaper
+     * until it was restarted. Storage is asked first, because asking for the folder can take long (see above).
+     */
+    static boolean themeFolderReady(Context ctx) {
+        boolean theme = new File(ctx.getFilesDir(), FILE_NAME).isFile();
+        String wallpaper = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(WALLPAPER_CHOICE_KEY, WallpaperRotation.CHOICE_NONE);
+        if (!theme && WallpaperRotation.CHOICE_NONE.equals(wallpaper)) return true;
+        if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) return false;
+        File dir = dir(ctx);
+        return dir != null && (!theme || new File(dir, FILE_NAME).isFile());
+    }
+
+    /**
      * The app of this name, or on a TV of another maker, which has no such app, the one that came with the TV for the same
      * task: the one Android opens now, else the first. An empty name leaves the task out on purpose.
      */
@@ -648,7 +664,8 @@ final class Config {
 
         File dir = dir(ctx);
         File file = dir != null ? new File(dir, FILE_NAME) : null;
-        boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
+        // Without the folder it is not there yet, whatever Android says a moment later: a theme would look deleted.
+        boolean mounted = dir != null && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
         JSONObject json = readOverlay(ctx, file, mounted);
         if (json != null) {
             applied = true;

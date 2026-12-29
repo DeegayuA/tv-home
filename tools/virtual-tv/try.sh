@@ -36,7 +36,7 @@ page() { # class, picture, seconds, the keys that open it from Home
   key "$@"; expect "$app/$own$name" "the remote opens $name"; sleep "$wait"; shot "$picture"
 }
 settings="DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_CENTER"   # the gear
-in_focus() { tv dumpsys activity "$app/$own$1" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:id/$2[ }]"; }   # a page, a row: see focused
+in_focus() { tv dumpsys activity "$app/$own$1" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:[a-z]+/$2[ }]"; }   # a page, a row: see focused
 
 # Stand-ins for the apps of the first row: they have the real package names and only show an empty screen, or a colour along
 # each edge of it.

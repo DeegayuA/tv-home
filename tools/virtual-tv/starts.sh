@@ -29,3 +29,32 @@ done
 [ $lost = 0 ] && echo "ok: twenty-four starts while apps change, and a tile has the focus each time" || fail "$lost of twenty-four starts left Home without a tile in focus while apps changed"
 times=$(met)
 [ "$times" -gt 0 ] && echo "ok: $times times in these starts the apps changed in the very moment that could cost the focus" || echo "::warning::in none of these starts did the apps change in the very moment that could cost the focus, so this run does not show that the focus survives it"
+
+# On some TVs the shared storage comes later than Home when they start (a Xiaomi with Google TV 14 is one). A wallpaper that
+# somebody has chosen lies there. So Home has to start without it, and to show it by itself as soon as the storage is there.
+photo() { tv dumpsys activity $app/${own}MainActivity | grep -cE 'ImageView\{[0-9a-f]+ V[^ ]* [^ ]* 0,0-1920,1080( aid=[0-9]+)?\}'; }   # it has no name
+storage() { tv "sm $1 'emulated;0' 2>&1; sm list-volumes emulated" | tr '\n' ' '; }
+tile() { tv dumpsys activity $app/${own}MainActivity | grep -oE '\{[0-9a-f]+ [^ ]+ [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:id/card' | cut -d' ' -f1; }   # the one in focus: a tile that is made anew has another number
+echo "--- the shared storage comes after Home"
+page LauncherSettingsActivity 33-settings 1 $settings
+for _ in $(seq 1 25); do in_focus LauncherSettingsActivity wallpaper_label && break; tv input keyevent DPAD_DOWN; done
+in_focus LauncherSettingsActivity wallpaper_label || fail "Settings has no row Wallpaper"
+[ "$(photo)" = 0 ] || fail "Home has a wallpaper before anybody chose one, so the next lines show nothing"
+key DPAD_CENTER; sleep 4; shot 33a-wallpapers; key DPAD_CENTER; sleep 1; go_home; sleep 2; shot 33b-wallpaper
+[ "$(photo)" = 1 ] && echo "ok: the chosen wallpaper is on Home" || fail "the chosen wallpaper is not on Home"
+tv am force-stop $app; sleep 1; gone=$(storage unmount); echo "the storage: $gone"
+tv settings put secure enabled_accessibility_services $app/${own}HomeKeyService; sleep 1
+tv am start -W -n $app/${own}MainActivity | grep -E 'TotalTime|Status'; sleep 5; shot 34-no-storage
+case $gone in
+  *unmounted*)
+    expect "$app/${own}MainActivity" "Home starts without the shared storage"
+    [ "$(focused)" = 1 ] && echo "ok: and a tile has the focus" || fail "without the shared storage $(focused) tiles have the focus"
+    [ "$(photo)" = 0 ] || fail "the wallpaper is there without its storage, so the next line shows nothing"
+    key DPAD_RIGHT; sleep 1; before=$(tile)   # somebody is choosing something at that moment
+    t=$(ms); echo "the storage: $(storage mount)"
+    for _ in $(seq 1 20); do [ "$(photo)" = 1 ] && break; sleep 1; done
+    [ "$(photo)" = 1 ] && echo "ok: the wallpaper came by itself with the storage ($(($(ms) - t)) ms)" || fail "the storage is there, and Home still has no wallpaper"
+    sleep 1; after=$(tile); shot 35-storage-came
+    [ -n "$before" ] && [ "$after" = "$before" ] && echo "ok: and the same tile has the focus as before" || fail "the wallpaper came, and the focus went from tile $before to ${after:-none}";;
+  *) echo "::warning::this virtual TV keeps its shared storage, so this run does not show what Home does without it"; storage mount;;
+esac

@@ -61,7 +61,7 @@ go_home
 
 echo "--- About this TV"
 page LauncherSettingsActivity 45-settings 1 $settings
-about() { tv dumpsys activity "$app/${own}LauncherSettingsActivity" | grep -qE " [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:string/about_tv[ }]"; }
+about() { in_focus LauncherSettingsActivity about_tv; }
 windows() { tv dumpsys window windows | grep -c 'Window #.*LauncherSettingsActivity'; }   # a dialog is a window more
 tv input keyevent $(printf 'DPAD_DOWN %.0s' $(seq 40)); sleep 1; for _ in 1 2 3 4 5; do about && break; key DPAD_UP; done
 about || fail "Settings has no row About this TV"

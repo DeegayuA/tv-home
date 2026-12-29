@@ -81,9 +81,10 @@ final class WallpaperPlayer {
         latitude = moods.isEmpty() ? "" : context.getString(R.string.latitude);
         longitude = moods.isEmpty() ? "" : context.getString(R.string.longitude);
         // Playback state belongs to one collection. Changing the collection starts from its first
-        // picture instead of resuming a filename that belonged to the previous one.
+        // picture instead of resuming a filename that belonged to the previous one. No files is no other
+        // collection: they can come later (MainActivity.folderCheck), and go on where they were.
         String collection = collectionKey(files);
-        if (!collection.equals(preferences.getString("collection", ""))) {
+        if (!files.isEmpty() && !collection.equals(preferences.getString("collection", ""))) {
             preferences.edit().putString("collection", collection)
                     .remove("image").remove("changed").apply();
         }
