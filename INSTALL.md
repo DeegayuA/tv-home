@@ -90,10 +90,13 @@ for itself. On other TVs:
   gave the sockets in the TV's own menu come along only when the maker passes them on, as this TCL does. Otherwise the
   tile says "HDMI 1", and you can rename it: Settings, Edit home screen. A tile that cannot open its socket directly opens
   the TV's own list of sources, or the TV's own home screen where TV Home does not know such a list.
-- **Menu and Source:** on Home, Menu opens the little menu of the gear. On TVs without Google's home screen, Source opens
-  the list of sources, where the TV passes this button on to an app. The round button with the plug opens it on every TV.
-- **When something does not work:** open Settings, "About this TV", and press the button in question. Take a photo of the page
-  and [send it to us](https://github.com/DeegayuA/tv-home/issues/new). Issues are public.
+- **Menu and Source:** on Home, Menu opens the little menu of the gear. When the remote has no such button, or the TV keeps it for
+  itself, hold OK on the gear instead. On TVs without Google's home screen, Source opens the list of sources, where the TV
+  passes this button on to an app. The round button with the plug opens it on every TV.
+- **When something does not work:** open Settings, "About this TV", and press the button in question: its name appears at the
+  top. When no name appears, the TV keeps this button for itself. A Settings button opens the TV's own settings instead, while
+  the helper for the Home button is on. Take a photo of the page and
+  [send it to us](https://github.com/DeegayuA/tv-home/issues/new). Issues are public.
 - **Your own films** play in TV Home's own player, which is part of the app and not of the TV. A film that this player cannot
   play opens in VLC, if you install it, or in another player on the TV. On this TCL that can be the TV's own film player,
   which does not exist elsewhere.

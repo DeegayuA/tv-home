@@ -1669,7 +1669,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Menu opens the little menu of the gear. Source opens the list of the round button, on a TV of another maker: some
      *  leave this button to the home screen (CVTE boards). A TV with Google's home answers it by itself. */
     private boolean menuOrSource(KeyEvent event) {
-        boolean menu = event.getKeyCode() == KeyEvent.KEYCODE_MENU;
+        boolean menu = RemoteKeys.isMenuKey(event.getKeyCode());
         if (!menu && (event.getKeyCode() != KeyEvent.KEYCODE_TV_INPUT || stockHome() == null && !ownListOnly())) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (event.getRepeatCount() == 0) pressedOnHome = event.getKeyCode();

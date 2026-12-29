@@ -341,6 +341,12 @@ final class RemoteKeys {
         return keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN;
     }
 
+    /** A button that asks for a menu, under each name that Android has for it. Not INFO, which changes the lights. */
+    static boolean isMenuKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS
+                || keyCode == KeyEvent.KEYCODE_TV_CONTENTS_MENU || keyCode == KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU;
+    }
+
     /** True for the UP that ends a Menu press: not cancelled, or cancelled only as Xiaomi's injected short press is. */
     static boolean menuReleased(int action, int flags) {
         if (action != KeyEvent.ACTION_UP) return false;

@@ -2,8 +2,10 @@ package com.gathin.tvhome;
 
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -14,6 +16,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.ThumbnailUtils;
+import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
 import android.os.AsyncTask;
@@ -190,23 +193,49 @@ public final class LauncherSettingsActivity extends RowsActivity {
                 .append(HomeKeyService.running == null ? "" : ", helper on")
                 .append("\nThe TV's own home: ").append(config.stockHomeRedirect)
                 .append("\nTelevision: ").append(config.liveTvPackage)
-                .append("\nSource list: ").append(config.sourcePanelService);
+                .append("\nSource list: ").append(config.sourcePanelService).append("\nSources: ");
+        try {   // what such a list may be called here, as source_panels in config.xml wants it
+            facts.append(pm.getInstalledPackages(PackageManager.MATCH_SYSTEM_ONLY | PackageManager.GET_ACTIVITIES).stream()
+                    .filter(one -> one.activities != null).flatMap(one -> Arrays.stream(one.activities))
+                    .filter(one -> one.exported && one.name.matches("(?i).*(source|input|hdmi)[^.]*"))
+                    .map(LauncherSettingsActivity::screen).collect(Collectors.joining(", ")));
+        } catch (RuntimeException tooMuch) {   // an app with very many screens does not fit into one answer of Android
+            facts.append("?");
+        }
+        facts.append("\nHDMI opens in: ").append(screens(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(TvContract.buildChannelUriForPassthroughInput("any"), TvContract.Channels.CONTENT_ITEM_TYPE)))
+                .append("\nHomes: ").append(screens(home));
         TvInputManager tv = getSystemService(TvInputManager.class);
         if (tv != null) for (TvInputInfo one : tv.getTvInputList()) {
             facts.append("\n").append(one.loadLabel(this)).append(": ").append(one.getId());
         }
-        // The first two words of a name say whose it is: com.cvte, com.toptech.
+        // The first two words of a name say whose it is: com.cvte, com.toptech. From Android 11 on, an app sees only those that have
+        // a tile, are a home or open HDMI, and those in the manifest's <queries>; the same goes for the sources above.
         facts.append("\nFrom: ").append(pm.getInstalledPackages(PackageManager.MATCH_SYSTEM_ONLY).stream()
                 .map(one -> one.packageName.split("\\.")).filter(name -> name.length > 1 && !name[1].equals("android") && !name[1].equals("google"))
                 .map(name -> name[0] + "." + name[1]).distinct().sorted().collect(Collectors.joining(", ")));
         AlertDialog box = new AlertDialog.Builder(this).setTitle(R.string.about_tv_press).setMessage(facts)
                 .setPositiveButton(android.R.string.ok, null).create();
+        List<String> pressed = new ArrayList<>();   // the newest first, so that one photo can show Menu and Source
         box.setOnKeyListener((dialog, code, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) box.setTitle(KeyEvent.keyCodeToString(code) + ", " + code + ", " + event.getScanCode());
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                pressed.add(0, KeyEvent.keyCodeToString(code) + ", " + code + ", " + event.getScanCode());
+                box.setTitle(String.join("; ", pressed));
+            }
             return false;
         });
         box.show();
         box.<TextView>findViewById(android.R.id.message).setTextSize(12);
+    }
+
+    /** The screens that say they do this, by the names their makers gave them. */
+    private String screens(Intent task) {
+        return getPackageManager().queryIntentActivities(task, PackageManager.MATCH_ALL).stream()
+                .map(one -> screen(one.activityInfo)).collect(Collectors.joining(", "));
+    }
+
+    private static String screen(ActivityInfo one) {
+        return new ComponentName(one.packageName, one.name).flattenToShortString();
     }
 
     /** What cannot be taken back is asked first. */

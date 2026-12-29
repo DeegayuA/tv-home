@@ -25,4 +25,13 @@ public class OwnAppsTest {
             assertTrue(app, Config.forPeople(app));
         }
     }
+
+    @Test
+    public void aSettingsAppIsNoHome() {
+        assertTrue(Config.settingsApp("com.kgzn.setting"));
+        assertTrue(Config.settingsApp("com.android.tv.settings"));
+        for (String home : new String[]{"com.kgzn.mslauncher", "com.cvte.tv.launcher.space", "com.zeasn.oriontv.open.launcher"}) {
+            assertFalse(home, Config.settingsApp(home));
+        }
+    }
 }

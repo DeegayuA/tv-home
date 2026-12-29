@@ -32,6 +32,11 @@ times=$(met)
 
 # On some TVs the shared storage comes later than Home when they start (a Xiaomi with Google TV 14 is one). A wallpaper that
 # somebody has chosen lies there. So Home has to start without it, and to show it by itself as soon as the storage is there.
+# How bright the left edge of the screen is, where nothing but the wallpaper is: 11 without one, 152 with the first photo. The
+# value in the middle of all, because it can snow there.
+brightness() { timeout 60 adb exec-out screencap | python3 -I -c 'import statistics, struct, sys
+d = sys.stdin.buffer.read(); w, h = struct.unpack("<II", d[:8]); start = len(d) - w * h * 4
+print(int(statistics.median(sum(d[start + (y * w + x) * 4:][:3]) for y in range(h * 3 // 10, h // 2, 7) for x in range(0, 40, 3))))'; }
 photo() { tv dumpsys activity $app/${own}MainActivity | grep -cE 'ImageView\{[0-9a-f]+ V[^ ]* [^ ]* 0,0-1920,1080( aid=[0-9]+)?\}'; }   # it has no name
 storage() { tv "sm $1 'emulated;0' 2>&1; sm list-volumes emulated" | tr '\n' ' '; }
 tile() { tv dumpsys activity $app/${own}MainActivity | grep -oE '\{[0-9a-f]+ [^ ]+ [A-Z.]F[A-Za-z.]{6} [-0-9,]+ #[0-9a-f]+ app:id/card' | cut -d' ' -f1; }   # the one in focus: a tile that is made anew has another number
@@ -50,11 +55,12 @@ case $gone in
     expect "$app/${own}MainActivity" "Home starts without the shared storage"
     [ "$(focused)" = 1 ] && echo "ok: and a tile has the focus" || fail "without the shared storage $(focused) tiles have the focus"
     [ "$(photo)" = 0 ] || fail "the wallpaper is there without its storage, so the next line shows nothing"
-    key DPAD_RIGHT; sleep 1; before=$(tile)   # somebody is choosing something at that moment
+    key DPAD_RIGHT; sleep 1; before=$(tile); dark=$(brightness)   # somebody is choosing something at that moment
     t=$(ms); echo "the storage: $(storage mount)"
     for _ in $(seq 1 20); do [ "$(photo)" = 1 ] && break; sleep 1; done
     [ "$(photo)" = 1 ] && echo "ok: the wallpaper came by itself with the storage ($(($(ms) - t)) ms)" || fail "the storage is there, and Home still has no wallpaper"
-    sleep 1; after=$(tile); shot 35-storage-came
+    sleep 1; after=$(tile); shot 35-storage-came; bright=$(brightness)
+    [ -n "$dark" ] && [ "${bright:-0}" -gt $((dark + 60)) ] && echo "ok: and its picture is drawn (the edge of the screen: $dark before, $bright now)" || fail "the wallpaper came without a picture: the edge of the screen has $dark before and $bright now"
     [ -n "$before" ] && [ "$after" = "$before" ] && echo "ok: and the same tile has the focus as before" || fail "the wallpaper came, and the focus went from tile $before to ${after:-none}";;
   *) echo "::warning::this virtual TV keeps its shared storage, so this run does not show what Home does without it"; storage mount;;
 esac

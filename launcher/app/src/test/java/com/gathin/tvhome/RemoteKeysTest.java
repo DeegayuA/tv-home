@@ -384,6 +384,11 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("tap", "hold"), remote.opened);
     }
 
+    @Test public void aMenuButtonHasFourNames() {
+        for (int code : new int[]{82, 176, 256, 257}) assertTrue("" + code, RemoteKeys.isMenuKey(code));
+        for (int code : new int[]{3, 4, 23, 165, 178}) assertFalse("" + code, RemoteKeys.isMenuKey(code));   // Home, Back, OK, Info, Source
+    }
+
     @Test public void menuReleasedTakesXiaomisInjectedShortPress() {
         // ACTION_DOWN 0, ACTION_UP 1; FLAG_CANCELED 0x20, FLAG_CANCELED_LONG_PRESS 0x100, FLAG_FROM_SYSTEM 0x8.
         assertTrue(RemoteKeys.menuReleased(1, 0));

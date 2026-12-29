@@ -491,6 +491,7 @@ final class Config {
     private static String inThisTv(Context ctx, String named, Intent task) {
         if (named.isEmpty() || installed(ctx, named)) return named;
         List<String> apps = ownApps(ctx, task);
+        if (task.hasCategory(Intent.CATEGORY_HOME)) apps.removeIf(Config::settingsApp);
         // Among all apps: asked for the TV's own alone, Android 8 to 10 forget what somebody has chosen for good. The
         // answer can also be this app, or Android's question "which one?".
         ResolveInfo now = ctx.getPackageManager().resolveActivity(task, PackageManager.MATCH_DEFAULT_ONLY);
@@ -517,6 +518,11 @@ final class Config {
     /** Some that say they are the home of a TV are a factory menu (Hisense's com.hisense.uifac, Philips's com.dfm), the first
      *  set-up (com.haier.tv.provision) or a page for the seconds in which the TV starts. No button may lead there. */
     private static final Pattern NOT_FOR_PEOPLE = Pattern.compile("(?i)\\.(ui)?fac|factory|provision|setup|directboot|fallback|\\.dfm\\b");
+
+    /** KGZN's settings say that they are a home, beside the real one (Vityas). */
+    static boolean settingsApp(String packageName) {
+        return packageName.matches(".*\\.settings?");
+    }
 
     static boolean forPeople(ActivityInfo app) {
         return forPeople(app.packageName + "/" + app.name);

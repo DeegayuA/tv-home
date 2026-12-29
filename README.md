@@ -327,7 +327,8 @@ too late on your TV.
 
 That is WLED, not TV Home: after a power cut or a restart it switches the strip on by itself. In WLED, open Config, "LED &
 Hardware", part "Power up": take away the tick at "Turn LEDs on after power up/reset", and set "Apply preset at boot" to 0. TV Home
-switches the lights on when it needs them. If the controller restarts while the TV is on, they stay dark until you open another app.
+switches the lights on when it needs them. If the controller restarts while the TV is on, the lights come back by themselves within
+about five minutes (from version 1.1.11 on; before that they stay dark until you open another app).
 
 </details>
 <details>

@@ -69,6 +69,8 @@ alone=$(windows); key DPAD_CENTER; sleep 1; key MENU; sleep 1; shot 46-about-thi
 tv "uiautomator dump /data/local/tmp/about.xml > /dev/null; cat /data/local/tmp/about.xml" > "$out/46-about-this-tv.xml"
 grep -q 'KEYCODE_MENU, 82' "$out/46-about-this-tv.xml" && echo "ok: the page About this TV names the button that was pressed" || fail "About this TV does not name the Menu button"
 grep -oE 'text="[^"]*own home[^"]*"' "$out/46-about-this-tv.xml" | head -3
+grep -q 'Homes: [^&]*com.google.android.tvlauncher/' "$out/46-about-this-tv.xml" && grep -q 'HDMI opens in: [^&]*com.example.files/' "$out/46-about-this-tv.xml" \
+  && echo "ok: and every home, and who opens HDMI" || fail "About this TV does not say which homes there are and who opens HDMI"
 [ "$(windows)" -gt "$alone" ] || fail "About this TV is no window of its own"
 key BACK; sleep 1; expect "$app/${own}LauncherSettingsActivity" "Back leads to the page again"
 [ "$(windows)" = "$alone" ] && echo "ok: and closes the box" || fail "Back does not close About this TV"
